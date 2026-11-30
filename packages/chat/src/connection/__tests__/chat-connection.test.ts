@@ -1,3 +1,4 @@
+import { parseMarkdown } from 'chat'
 import { describe, expect, it } from 'vitest'
 import {
   BOT_USER,
@@ -11,7 +12,8 @@ import {
   type ApprovalClick,
   type ChatPrompt,
   type OrchestratorRoute,
-  type ThreadRoute
+  type ThreadRoute,
+  type WordsOf
 } from '#/connection/chat-connection.ts'
 
 const STARTER = 'U_STARTER'
@@ -84,17 +86,20 @@ function recordWorkerRoute(hold: Promise<null> = Promise.resolve(null)) {
 type OpenTestConnectionParams = {
   orchestrator: OrchestratorRoute
   workerRoute?: ThreadRoute
+  wordsOf?: WordsOf
 }
 
 async function openTestConnection({
   orchestrator,
-  workerRoute
+  workerRoute,
+  wordsOf
 }: OpenTestConnectionParams) {
   const slackChat = openSlackChat()
   const connection = await openChatConnection({
     chat: slackChat.chat,
     orchestrator,
     logger: SILENT_CHAT_LOGGER,
+    wordsOf,
     routeThread: (threadId) => {
       return threadId === WORKER_THREAD ? workerRoute : undefined
     }
@@ -208,6 +213,26 @@ describe('the chat connection of the orchestrator', () => {
         inputId: `chat:slack:${CHANNEL}:100.0001:100.0002`
       }
     ])
+  })
+
+  it('hands the orchestrator the words that the platform of the project reads in a message', async () => {
+    const recorded = recordOrchestrator()
+    await using connection = await openTestConnection({
+      orchestrator: recorded.orchestrator,
+      wordsOf: () => {
+        return parseMarkdown('what runs?')
+      }
+    })
+
+    await connection.deliverEvent(
+      mention('what runs? *Sent using* <@U_APP>', { ts: '100.0001' })
+    )
+
+    expect(
+      recorded.calls.map(({ text }) => {
+        return text
+      })
+    ).toStrictEqual(['what runs?'])
   })
 
   it('hands the orchestrator the URL behind each shortened link, and the files of the message', async () => {

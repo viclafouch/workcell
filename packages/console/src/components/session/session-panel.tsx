@@ -2,12 +2,13 @@ import type React from 'react'
 import { cn } from 'cn'
 import type { SessionView } from '@tanstack/ai-harness/view'
 import { useSelector } from '@tanstack/react-store'
-import type { FeedbackPluginState } from '@workcell/core'
+import type { FeedbackPluginState, Intervention } from '@workcell/core'
 import { ChatPlaceHeader } from '#/components/chat/chat-place-header.tsx'
 import { FeedbackList } from '#/components/feedback/feedback-list.tsx'
 import { PanelTab, PanelTabsList } from '#/components/tabs/panel-tabs.tsx'
 import { Skeleton } from '#/components/ui/skeleton.tsx'
 import { Tabs, TabsContent } from '#/components/ui/tabs.tsx'
+import { InterventionList } from '#/components/worker/intervention-list.tsx'
 import { useChatSpeakers } from '#/hooks/use-chat-speakers.ts'
 import { useIsWideScreen } from '#/hooks/use-is-wide-screen.ts'
 import { useSessionView } from '#/hooks/use-session-view.ts'
@@ -34,7 +35,7 @@ type SessionBodyProps = {
   startedWorkers?: React.ReactNode
   ticket?: React.ReactNode
   pullRequest?: React.ReactNode
-  interventions?: React.ReactNode
+  interventions?: readonly Intervention[]
 }
 
 const EMPTY_FEEDBACK: FeedbackPluginState['reports'] = []
@@ -167,7 +168,12 @@ const SessionBody = ({
           <Pane value="work" className="flex flex-col gap-8">
             <PlanStep state={todos} />
             {interventions === undefined ? null : (
-              <PanelSection title="Interventions">{interventions}</PanelSection>
+              <PanelSection title="Interventions">
+                <InterventionList
+                  interventions={interventions}
+                  personNamed={speakers.personNamed}
+                />
+              </PanelSection>
             )}
             <PanelSection title="Sandbox setup">
               <SetupSteps events={setupEvents} />
@@ -281,7 +287,7 @@ type SessionPanelProps = {
   startedWorkers?: React.ReactNode
   ticket?: React.ReactNode
   pullRequest?: React.ReactNode
-  interventions?: React.ReactNode
+  interventions?: readonly Intervention[]
 }
 
 export const SessionPanel = ({

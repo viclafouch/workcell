@@ -7,7 +7,8 @@ export {
   type ApprovalClick,
   type ChatPrompt,
   type OrchestratorRoute,
-  type ThreadRoute
+  type ThreadRoute,
+  type WordsOf
 } from './connection/chat-connection.ts'
 export {
   toChatLogger,
