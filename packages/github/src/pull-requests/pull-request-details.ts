@@ -1,16 +1,21 @@
-import { z } from 'zod'
 import type {
   Actor,
+  Bot,
+  IssueCommentConnection,
   Label,
+  Mannequin,
   Maybe,
   MergeStateStatus,
   PatchStatus,
   PullRequest,
   PullRequestReviewState as GithubReviewState,
   PullRequestChangedFile,
+  PullRequestCommitConnection,
   StatusCheckRollupContextConnection,
   StatusContext,
-  StatusState
+  StatusState,
+  Team,
+  User
 } from '@octokit/graphql-schema'
 import type {
   PullRequestCheck,
@@ -23,7 +28,11 @@ import type {
   PullRequestReviewState,
   PullRequests
 } from '@workcell/core'
-import { undefinedOnStatus, type GithubOctokit } from '#/api/github-octokit.ts'
+import {
+  dataOnNotFound,
+  undefinedOnStatus,
+  type GithubOctokit
+} from '#/api/github-octokit.ts'
 import { GITHUB_MARK } from './github-mark.ts'
 
 const FILES_SHOWN = 100
@@ -128,9 +137,9 @@ const FILE_STATUSES = {
 type Person = Maybe<Pick<Actor, 'login'> & { avatarUrl: string }>
 
 type RequestedReviewer = Maybe<
-  | { __typename: 'User'; login: string; avatarUrl: string }
-  | { __typename: 'Team'; name: string }
-  | { __typename: 'Bot' | 'Mannequin' }
+  | (Required<Pick<User, '__typename' | 'login'>> & { avatarUrl: string })
+  | Required<Pick<Team, '__typename' | 'name'>>
+  | Required<Pick<Bot | Mannequin, '__typename'>>
 >
 
 type DetailsNode = Pick<
@@ -150,7 +159,7 @@ type DetailsNode = Pick<
 > & {
   url: string
   updatedAt: string
-  comments: { totalCount: number }
+  comments: Pick<IssueCommentConnection, 'totalCount'>
   assignees: { nodes: NonNullable<Person>[] }
   labels: Maybe<{ nodes: Pick<Label, 'name' | 'color'>[] }>
   reviewRequests: Maybe<{
@@ -159,7 +168,7 @@ type DetailsNode = Pick<
   latestReviews: Maybe<{
     nodes: Maybe<{ state: GithubReviewState; author: Person }>[] | null
   }>
-  commitCount: { totalCount: number }
+  commitCount: Pick<PullRequestCommitConnection, 'totalCount'>
   mergedAt: Maybe<string>
   closedAt: Maybe<string>
   headRefOid: string
@@ -196,10 +205,6 @@ type DetailsData = { repository: Maybe<{ pullRequest: Maybe<DetailsNode> }> }
 type PullRequestRef = { owner: string; repo: string; number: number }
 
 type ActionsChecks = { shown: PullRequestCheck[]; seen: number }
-
-const notFoundSchema = z.object({
-  errors: z.array(z.object({ type: z.literal('NOT_FOUND') })).nonempty()
-})
 
 function refOf(url: string): PullRequestRef | undefined {
   const link = PULL_REQUEST_LINK.exec(url)?.pathname.groups
@@ -298,29 +303,24 @@ function mergeStatusOf(node: DetailsNode) {
 
 export function githubPullRequests(octokit: GithubOctokit): PullRequests {
   const readNode = async ({ owner, repo, number }: PullRequestRef) => {
-    try {
-      const { repository } = await octokit.graphql<DetailsData>(
-        PULL_REQUEST_QUERY,
-        { owner, name: repo, number }
-      )
+    const { repository } = await dataOnNotFound(
+      octokit.graphql<DetailsData>(PULL_REQUEST_QUERY, {
+        owner,
+        name: repo,
+        number
+      })
+    )
 
-      return repository?.pullRequest ?? null
-    } catch (error) {
-      if (notFoundSchema.safeParse(error).success) {
-        return null
-      }
-
-      throw error
-    }
+    return repository?.pullRequest ?? null
   }
 
   const readActionsChecks = async (
     { owner, repo }: PullRequestRef,
     headSha: string
   ): Promise<ActionsChecks> => {
-    const found = await undefinedOnStatus(
+    const workflowRuns = await undefinedOnStatus(
       FORBIDDEN_STATUS,
-      octokit.request('GET /repos/{owner}/{repo}/actions/runs', {
+      octokit.paginate('GET /repos/{owner}/{repo}/actions/runs', {
         owner,
         repo,
         head_sha: headSha,
@@ -328,16 +328,16 @@ export function githubPullRequests(octokit: GithubOctokit): PullRequests {
       })
     )
 
-    if (found === undefined) {
+    if (workflowRuns === undefined) {
       return NO_ACTIONS_CHECKS
     }
 
-    const newestFirst = found.data.workflow_runs.toSorted((first, second) => {
+    const newestFirst = workflowRuns.toSorted((first, second) => {
       return Number(second.id) - Number(first.id)
     })
     const runs = await Promise.all(
       newestFirst.map(async (run, index) => {
-        const { data: jobsOfRun } = await octokit.request(
+        const jobs = await octokit.paginate(
           'GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs',
           {
             owner,
@@ -352,13 +352,13 @@ export function githubPullRequests(octokit: GithubOctokit): PullRequests {
             return workflow_id === run.workflow_id && event === run.event
           }) === index
         const shown = isLatestOfItsWorkflow
-          ? jobsOfRun.jobs.filter(({ run_attempt }) => {
+          ? jobs.filter(({ run_attempt }) => {
               return run_attempt === run.run_attempt
             })
           : []
 
         return {
-          seen: jobsOfRun.total_count,
+          seen: jobs.length,
           shown: shown.map(({ name, status, conclusion, html_url }) => {
             return {
               name,

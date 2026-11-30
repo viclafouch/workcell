@@ -1,14 +1,17 @@
+import type { PullRequestMergeMethod } from '@octokit/graphql-schema'
 import type { WatchedPullRequest } from '#/api/github-api.ts'
 
 const MERGE_METHODS = {
   SQUASH: { flag: '--squash', setting: 'squashMergeAllowed' },
   REBASE: { flag: '--rebase', setting: 'rebaseMergeAllowed' },
   MERGE: { flag: '--merge', setting: 'mergeCommitAllowed' }
-} as const
+} as const satisfies Record<PullRequestMergeMethod, unknown>
 
-type MergeMethod = keyof typeof MERGE_METHODS
-
-const MERGE_METHOD_ORDER: readonly MergeMethod[] = ['SQUASH', 'REBASE', 'MERGE']
+const MERGE_METHOD_ORDER: readonly PullRequestMergeMethod[] = [
+  'SQUASH',
+  'REBASE',
+  'MERGE'
+]
 
 function rulesOf({ baseRef }: WatchedPullRequest) {
   return baseRef?.rules?.nodes ?? []
@@ -26,7 +29,10 @@ function requiresLinearHistory(pullRequest: WatchedPullRequest) {
   )
 }
 
-function isAllowed(method: MergeMethod, pullRequest: WatchedPullRequest) {
+function isAllowed(
+  method: PullRequestMergeMethod,
+  pullRequest: WatchedPullRequest
+) {
   const { baseRepository } = pullRequest
 
   if (
@@ -41,15 +47,13 @@ function isAllowed(method: MergeMethod, pullRequest: WatchedPullRequest) {
   }
 
   return rulesOf(pullRequest).every((rule) => {
-    return (
-      rule?.parameters?.allowedMergeMethods?.some((allowed) => {
-        return allowed.toUpperCase() === method
-      }) ?? true
-    )
+    return rule?.parameters?.allowedMergeMethods?.includes(method) ?? true
   })
 }
 
-function mergeMethodOf(pullRequest: WatchedPullRequest): MergeMethod {
+function mergeMethodOf(
+  pullRequest: WatchedPullRequest
+): PullRequestMergeMethod {
   const viewerDefault =
     pullRequest.baseRepository?.viewerDefaultMergeMethod ?? 'MERGE'
 

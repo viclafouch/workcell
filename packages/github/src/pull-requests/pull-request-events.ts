@@ -1,3 +1,11 @@
+import type {
+  CheckRunState,
+  Maybe,
+  MergeStateStatus,
+  PullRequestReviewDecision,
+  PullRequestReviewState,
+  StatusState
+} from '@octokit/graphql-schema'
 import type { TaskEnd, WakeWorkerParams } from '@workcell/core'
 import type {
   Author,
@@ -14,13 +22,23 @@ import {
 } from '#/prompts/github.ts'
 import { mergeCommandOf } from './merge-command.ts'
 
-const RED_STATES = new Set(['FAILURE', 'ERROR'])
+const RED_STATES = new Set<StatusState>(['FAILURE', 'ERROR'])
 
-const FAILED_CHECK_RUN_STATES = new Set(['FAILURE', 'TIMED_OUT'])
+const FAILED_CHECK_RUN_STATES = new Set<CheckRunState>(['FAILURE', 'TIMED_OUT'])
 
-const REVIEW_STATES_THAT_WAKE = new Set(['CHANGES_REQUESTED', 'COMMENTED'])
+const REVIEW_STATES_THAT_WAKE = new Set<PullRequestReviewState>([
+  'CHANGES_REQUESTED',
+  'COMMENTED'
+])
 
 const END_TURN = 'Then end your turn.'
+
+function isOneOf<Value>(
+  values: ReadonlySet<Value>,
+  value: Maybe<Value> | undefined
+) {
+  return value !== null && value !== undefined && values.has(value)
+}
 
 type PullRequestEventKind =
   | 'red-check'
@@ -124,7 +142,7 @@ function statusesOf({ commits }: WatchedPullRequest): StatusContext[] {
 }
 
 export function failedCheckRunCount({ statusCheckRollup }: WatchedPullRequest) {
-  if (!RED_STATES.has(statusCheckRollup?.state ?? '')) {
+  if (!isOneOf(RED_STATES, statusCheckRollup?.state)) {
     return 0
   }
 
@@ -196,7 +214,7 @@ function currentRedChecks(
   reviewGate: ReviewGate | undefined,
   failedJobs: readonly FailedJob[]
 ): RedCheck[] {
-  if (!RED_STATES.has(pullRequest.statusCheckRollup?.state ?? '')) {
+  if (!isOneOf(RED_STATES, pullRequest.statusCheckRollup?.state)) {
     return []
   }
 
@@ -262,12 +280,15 @@ function redCheckEvents(
   return [...wakeEvents, ...personEvents]
 }
 
-const REVIEW_DECISIONS_THAT_WAIT = new Set([
+const REVIEW_DECISIONS_THAT_WAIT = new Set<PullRequestReviewDecision>([
   'REVIEW_REQUIRED',
   'CHANGES_REQUESTED'
 ])
 
-const MERGE_STATES_THAT_MERGE = new Set(['CLEAN', 'HAS_HOOKS'])
+const MERGE_STATES_THAT_MERGE = new Set<MergeStateStatus>([
+  'CLEAN',
+  'HAS_HOOKS'
+])
 
 function isGreen(
   { statusCheckRollup }: WatchedPullRequest,
@@ -278,7 +299,7 @@ function isGreen(
   return (
     state === undefined ||
     state === 'SUCCESS' ||
-    (RED_STATES.has(state) && redChecks.length === 0)
+    (isOneOf(RED_STATES, state) && redChecks.length === 0)
   )
 }
 
@@ -305,7 +326,7 @@ function isReady(
     isGreen(pullRequest, redChecks) &&
     !isDraft &&
     !isInMergeQueue &&
-    !REVIEW_DECISIONS_THAT_WAIT.has(reviewDecision ?? '') &&
+    !isOneOf(REVIEW_DECISIONS_THAT_WAIT, reviewDecision) &&
     reviewThreads.nodes.every(({ isResolved }) => {
       return isResolved
     })

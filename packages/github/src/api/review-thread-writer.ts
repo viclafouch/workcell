@@ -1,6 +1,15 @@
+import type {
+  Maybe,
+  PullRequest,
+  PullRequestReviewThread
+} from '@octokit/graphql-schema'
 import { REVIEW_THREADS_TEXT } from '#/prompts/github.ts'
 import type { PullRequestHeadRef } from './github-api.ts'
-import { splitRepository, type GithubOctokit } from './github-octokit.ts'
+import {
+  dataOnNotFound,
+  splitRepository,
+  type GithubOctokit
+} from './github-octokit.ts'
 
 const REVIEW_THREAD_TARGET_QUERY = `query ReviewThreadTarget($owner: String!, $name: String!, $branch: String!, $threadId: ID!) {
   repository(owner: $owner, name: $name) {
@@ -22,14 +31,17 @@ const RESOLVE_MUTATION = `mutation ResolveReviewThread($threadId: ID!) {
 }`
 
 type ReviewThreadTargetData = {
-  repository: {
-    pullRequests: { nodes: { id: string; number: number }[] }
-  } | null
-  node: Partial<{
-    isResolved: boolean
-    pullRequest: { id: string }
-    comments: { nodes: { fullDatabaseId: string }[] }
-  }> | null
+  repository: Maybe<{
+    pullRequests: { nodes: Pick<PullRequest, 'id' | 'number'>[] }
+  }>
+  node: Maybe<
+    Partial<
+      Pick<PullRequestReviewThread, 'isResolved'> & {
+        pullRequest: Pick<PullRequest, 'id'>
+        comments: { nodes: { fullDatabaseId: string }[] }
+      }
+    >
+  >
 }
 
 export type ReviewThreadRef = PullRequestHeadRef & { threadId: string }
@@ -37,9 +49,13 @@ export type ReviewThreadRef = PullRequestHeadRef & { threadId: string }
 export function createReviewThreadWriter(octokit: GithubOctokit) {
   const readTarget = async ({ threadId, ...head }: ReviewThreadRef) => {
     const { owner, repo } = splitRepository(head.repository)
-    const { repository, node } = await octokit.graphql<ReviewThreadTargetData>(
-      REVIEW_THREAD_TARGET_QUERY,
-      { owner, name: repo, branch: head.branch, threadId }
+    const { repository, node } = await dataOnNotFound(
+      octokit.graphql<ReviewThreadTargetData>(REVIEW_THREAD_TARGET_QUERY, {
+        owner,
+        name: repo,
+        branch: head.branch,
+        threadId
+      })
     )
     const [pullRequest] = repository?.pullRequests.nodes ?? []
 

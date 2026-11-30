@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { PullRequestAllowedMergeMethods } from '@octokit/graphql-schema'
 import type { WatchedPullRequest } from '#/api/github-api.ts'
 import {
   EVERY_MERGE_METHOD,
@@ -304,7 +305,9 @@ const NO_SQUASH = {
   rebaseMergeAllowed: true
 } as const
 
-function pullRequestRule(allowedMergeMethods: string[]): Partial<BaseRef> {
+function pullRequestRule(
+  allowedMergeMethods: PullRequestAllowedMergeMethods[]
+): Partial<BaseRef> {
   return {
     rules: {
       nodes: [{ type: 'PULL_REQUEST', parameters: { allowedMergeMethods } }]

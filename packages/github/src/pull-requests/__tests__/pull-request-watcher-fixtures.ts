@@ -9,7 +9,11 @@ import type {
   WakeWorkerParams,
   WorkerFinish
 } from '@workcell/core'
-import { testOctokit } from '#/api/__tests__/test-octokit.ts'
+import {
+  notFoundError,
+  refuseInvalidQuery,
+  testOctokit
+} from '#/api/__tests__/test-octokit.ts'
 import {
   createGithubApi,
   type Author,
@@ -25,6 +29,8 @@ import {
 export const GITHUB_TOKEN = 'github_pat_watch_test_token'
 
 const GITHUB_API = 'https://api.github.com'
+
+const DEFAULT_PAGE_SIZE = 30
 
 export const VIEWER = 'host-developer'
 
@@ -93,6 +99,7 @@ type GithubFake = {
   requests: number
   actionsReads: string[]
   actionsRefused: boolean
+  missingRepositories: string[]
 }
 
 export const githubFake: GithubFake = {
@@ -100,7 +107,8 @@ export const githubFake: GithubFake = {
   workflowRuns: [],
   requests: 0,
   actionsReads: [],
-  actionsRefused: false
+  actionsRefused: false,
+  missingRepositories: []
 }
 
 const variablesSchema = z.record(z.string(), z.union([z.string(), z.number()]))
@@ -266,21 +274,51 @@ function selectionOf(
   return { pullRequest: fake?.pullRequest ?? null }
 }
 
+function watchAnswer(variables: z.infer<typeof variablesSchema>) {
+  const count = Object.keys(variables).filter((key) => {
+    return key.startsWith('owner')
+  }).length
+  const indexes = Array.from({ length: count }, (_, index) => {
+    return index
+  })
+  const isMissing = (index: number) => {
+    return githubFake.missingRepositories.includes(
+      `${variables[`owner${index}`]}/${variables[`name${index}`]}`
+    )
+  }
+  const data = Object.fromEntries(
+    indexes.map((index) => {
+      return [
+        `pr${index}`,
+        isMissing(index) ? null : selectionOf(variables, index)
+      ]
+    })
+  )
+  const errors = indexes.filter(isMissing).map((index) => {
+    return notFoundError([`pr${index}`], 'Could not resolve to a Repository.')
+  })
+
+  return HttpResponse.json({
+    data: { viewer: { login: VIEWER }, ...data },
+    ...(errors.length === 0 ? {} : { errors })
+  })
+}
+
 const network = setupServer(
   http.get(`${GITHUB_API}/repos/acme/app/actions/runs`, ({ request }) => {
     const headSha = new URL(request.url).searchParams.get('head_sha')
 
+    const runs = githubFake.workflowRuns
+      .filter(({ head_sha }) => {
+        return head_sha === headSha
+      })
+      .map(({ jobs, ...run }) => {
+        return run
+      })
+
     return (
       actionsRead(request) ??
-      HttpResponse.json({
-        workflow_runs: githubFake.workflowRuns
-          .filter(({ head_sha }) => {
-            return head_sha === headSha
-          })
-          .map(({ jobs, ...run }) => {
-            return run
-          })
-      })
+      HttpResponse.json({ total_count: runs.length, workflow_runs: runs })
     )
   }),
   http.get(
@@ -290,8 +328,24 @@ const network = setupServer(
         return String(id) === params.runId
       })
 
+      const { searchParams } = new URL(request.url)
+      const perPage = Number(searchParams.get('per_page') ?? DEFAULT_PAGE_SIZE)
+      const page = Number(searchParams.get('page') ?? 1)
+      const jobs = run?.jobs ?? []
+      const nextPage = new URL(request.url)
+      nextPage.searchParams.set('page', String(page + 1))
+
       return (
-        actionsRead(request) ?? HttpResponse.json({ jobs: run?.jobs ?? [] })
+        actionsRead(request) ??
+        HttpResponse.json(
+          {
+            total_count: jobs.length,
+            jobs: jobs.slice((page - 1) * perPage, page * perPage)
+          },
+          page * perPage < jobs.length
+            ? { headers: { link: `<${nextPage.href}>; rel="next"` } }
+            : {}
+        )
       )
     }
   ),
@@ -302,19 +356,10 @@ const network = setupServer(
       return HttpResponse.json({ message: 'Bad credentials' }, { status: 401 })
     }
 
-    const { variables } = z
-      .object({ variables: variablesSchema })
+    const { query, variables } = z
+      .object({ query: z.string(), variables: variablesSchema })
       .parse(await request.json())
-    const count = Object.keys(variables).filter((key) => {
-      return key.startsWith('owner')
-    }).length
-    const data = Object.fromEntries(
-      Array.from({ length: count }, (_, index) => {
-        return [`pr${index}`, selectionOf(variables, index)]
-      })
-    )
-
-    return HttpResponse.json({ data: { viewer: { login: VIEWER }, ...data } })
+    return refuseInvalidQuery(query) ?? watchAnswer(variables)
   })
 )
 
@@ -411,6 +456,7 @@ export function serveGithubPerTest() {
     githubFake.workflowRuns = []
     githubFake.actionsReads = []
     githubFake.actionsRefused = false
+    githubFake.missingRepositories = []
     githubFake.requests = 0
   })
 

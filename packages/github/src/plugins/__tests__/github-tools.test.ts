@@ -13,7 +13,10 @@ import {
   TEST_STARTER,
   type ToolCall
 } from '@workcell/core/testing'
-import { testOctokit } from '#/api/__tests__/test-octokit.ts'
+import {
+  refuseInvalidQuery,
+  testOctokit
+} from '#/api/__tests__/test-octokit.ts'
 import { createGithubReader } from '#/api/github-reader.ts'
 import { githubTools } from '#/plugins/github-tools.ts'
 
@@ -197,9 +200,10 @@ const network = setupServer(
       : HttpResponse.json({ message: 'Not Found' }, { status: 404 })
   }),
   http.post(`${GITHUB_API}/graphql`, async ({ request }) => {
-    graphqlBodies.push(graphqlBodySchema.parse(await request.json()))
+    const body = graphqlBodySchema.parse(await request.json())
+    graphqlBodies.push(body)
 
-    return HttpResponse.json(FILE_HISTORY)
+    return refuseInvalidQuery(body.query) ?? HttpResponse.json(FILE_HISTORY)
   })
 )
 
