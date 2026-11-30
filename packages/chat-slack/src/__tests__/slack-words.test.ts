@@ -13,47 +13,73 @@ const WORDS = 'keep the tone of the other pages, short sentences'
 
 const FOOTER = '*Sent using* <@U0APPUSER>'
 
-function wordsOf(event: Record<string, unknown>) {
-  const message = slack.parseMessage({
+const FOOTER_BLOCKS = [
+  {
+    type: 'rich_text',
+    block_id: 'words',
+    elements: [
+      {
+        type: 'rich_text_section',
+        elements: [{ type: 'text', text: WORDS }]
+      }
+    ]
+  },
+  {
+    type: 'context',
+    block_id: 'mcp_attribution_footer',
+    elements: [{ type: 'mrkdwn', text: FOOTER, verbatim: false }]
+  }
+]
+
+function eventOf(fields: Record<string, unknown>) {
+  return {
     type: 'message',
     user: 'U0PERSON',
     channel: 'C0CHANNEL',
     ts: '1796048695.100409',
     thread_ts: '1796048663.591029',
-    ...event
-  })
+    ...fields
+  }
+}
 
-  return stringifyMarkdown(slackWords(slack)(message)).trimEnd()
+function wordsAsRead(
+  raw: Record<string, unknown>,
+  resolvedText = String(raw.text)
+) {
+  const message = slack.parseMessage(eventOf({ ...raw, text: resolvedText }))
+
+  return stringifyMarkdown(
+    slackWords(Object.assign(message, { raw: eventOf(raw) }))
+  ).trimEnd()
 }
 
 describe('the words of a person on Slack', () => {
   it('leaves out the footer that Slack adds to a message an app sends for a person', () => {
     expect(
-      wordsOf({
+      wordsAsRead({
         app_id: 'A0APP',
         text: `${WORDS} ${FOOTER}`,
-        blocks: [
-          {
-            type: 'rich_text',
-            block_id: 'words',
-            elements: [
-              {
-                type: 'rich_text_section',
-                elements: [{ type: 'text', text: WORDS }]
-              }
-            ]
-          },
-          {
-            type: 'context',
-            block_id: 'mcp_attribution_footer',
-            elements: [{ type: 'mrkdwn', text: FOOTER, verbatim: false }]
-          }
-        ]
+        blocks: FOOTER_BLOCKS
       })
     ).toBe(WORDS)
   })
 
+  it('keeps the names that the chat resolved in the words before the footer', () => {
+    expect(
+      wordsAsRead(
+        {
+          app_id: 'A0APP',
+          text: `<@U0BOT> ${WORDS} ${FOOTER}`,
+          blocks: FOOTER_BLOCKS
+        },
+        `<@U0BOT|r2-d2> ${WORDS} ${FOOTER}`
+      )
+    ).toBe(`@r2-d2 ${WORDS}`)
+  })
+
   it('keeps every word of a message a person typed', () => {
-    expect(wordsOf({ text: `${WORDS} *really*` })).toBe(`${WORDS} **really**`)
+    expect(wordsAsRead({ text: `${WORDS} *really*` })).toBe(
+      `${WORDS} **really**`
+    )
   })
 })
