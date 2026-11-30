@@ -4,7 +4,7 @@ The read-only page of the host: the queue of the tracker, the running workers, t
 
 ## Mount it
 
-A distribution builds the package once, then passes `consoleRoute` of `@workcell/host` to the operator listener of `openHttpLayer`. The host hands the app what it reads through the request context of the server entry: the harness handlers, the worker views, the diff of one worker, the recent feedback, the logger and an optional link to the trace of a thread. The app never reaches the database.
+A distribution builds the package once, then passes `consoleRoute` of `@workcell/host` to the operator listener of `openHttpLayer`. The host hands the app what it reads through the request context of the server entry: the harness handlers, the worker views, one worker by its thread, the tasks that finished since an instant, the diff of one worker, the recent feedback, the logger and an optional link to the trace of a thread. The app never reaches the database.
 
 ## Bring your design system
 

@@ -13,6 +13,7 @@ const WORKER_VIEW: WorkerView = {
   name: 'Alpha',
   repository: 'acme/app',
   topic: 'TASK-7',
+  startedAt: 0,
   phase: 'tool',
   command: 'pnpm test',
   turnUsd: 0.4,
@@ -56,6 +57,16 @@ async function openServedConsole({
       workers: { capacity: 2 },
       orchestrator: { harness },
       viewWorkers,
+      viewWorker: async (threadId) => {
+        const workers = await viewWorkers()
+
+        return (
+          workers.find((worker) => {
+            return worker.threadId === threadId
+          }) ?? null
+        )
+      },
+      viewFinishedWorkers: viewWorkers,
       inspectWorkers: viewWorkers,
       readWorkerDiff: async () => {
         return null

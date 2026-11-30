@@ -19,7 +19,8 @@ import {
 import {
   BOT_THREADS_IN_SIDEBAR,
   OVERVIEW_ITEMS,
-  UPCOMING_ITEMS
+  UPCOMING_ITEMS,
+  type NavigationItem
 } from '#/constants/navigation.ts'
 import { groupWorkers } from '#/constants/worker-status.ts'
 import {
@@ -34,11 +35,11 @@ import { BrandMark } from './brand-mark.tsx'
 import { SidebarResizer } from './sidebar-resizer.tsx'
 import { SidebarAsleepWorkers, SidebarWorkerGroup } from './sidebar-workers.tsx'
 
-const BADGE_MEANINGS = {
+const BADGE_MEANINGS: Partial<Record<NavigationItem['to'], string>> = {
   '/': 'Workers that work or wait for you',
   '/queue': 'Tickets that wait for a worker',
   '/feedback': 'Reports'
-} as const
+}
 
 type AppSidebarProps = {
   brand: ConsoleBrand
@@ -52,7 +53,7 @@ export const AppSidebar = ({ brand }: AppSidebarProps) => {
   const botThreadsQuery = useQuery(listBotThreadsQueryOpts())
   const queueQuery = useQuery(getQueueQueryOpts())
   const groups = groupWorkers(workersQuery.data ?? [])
-  const badges = {
+  const badges: Partial<Record<NavigationItem['to'], number>> = {
     '/': (groups.needsYou?.length ?? 0) + (groups.working?.length ?? 0),
     '/queue':
       queueQuery.data === null ||
@@ -91,13 +92,17 @@ export const AppSidebar = ({ brand }: AppSidebarProps) => {
           <SidebarGroup>
             <SidebarMenu>
               {navigationItems.map(({ to, label, icon: Icon }) => {
+                const count = badges[to] ?? 0
+                const meaning = BADGE_MEANINGS[to]
+                const hasBadge = count > 0 && meaning !== undefined
+
                 return (
                   <SidebarMenuItem key={to}>
                     <SidebarMenuButton
                       tooltip={
-                        badges[to] === 0
-                          ? label
-                          : `${label}: ${badges[to]} ${BADGE_MEANINGS[to].toLowerCase()}`
+                        hasBadge
+                          ? `${label}: ${count} ${meaning.toLowerCase()}`
+                          : label
                       }
                       isActive={Boolean(matchRoute({ to }))}
                       render={<Link to={to} onClick={closeOnPhone} />}
@@ -105,12 +110,12 @@ export const AppSidebar = ({ brand }: AppSidebarProps) => {
                       <Icon aria-hidden />
                       <span>{label}</span>
                     </SidebarMenuButton>
-                    {badges[to] === 0 ? null : (
+                    {hasBadge ? (
                       <SidebarMenuBadge className="tabular">
-                        <span className="sr-only">{BADGE_MEANINGS[to]}: </span>
-                        {badges[to]}
+                        <span className="sr-only">{meaning}: </span>
+                        {count}
                       </SidebarMenuBadge>
-                    )}
+                    ) : null}
                   </SidebarMenuItem>
                 )
               })}

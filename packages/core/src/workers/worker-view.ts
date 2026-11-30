@@ -10,7 +10,7 @@ import {
 } from '#/session/metadata.ts'
 import type { WorkerHarness } from './harness.ts'
 import type { WorkerLifecycle } from './lifecycle.ts'
-import type { ListedWorker } from './live-workers.ts'
+import { listedWorkerOf, type ListedWorker } from './live-workers.ts'
 import type { TurnActivity, WorkerActivity } from './worker-activity.ts'
 import type {
   SandboxInSetup,
@@ -22,9 +22,11 @@ export const workerViewSchema = z.object({
   threadId: z.string(),
   name: z.string(),
   repository: z.string(),
+  model: z.string().optional(),
   topic: z.string(),
   subject: z.string().optional(),
   originThreadId: z.string().optional(),
+  startedAt: z.number(),
   lastActiveAt: z.number().optional(),
   phase: z.enum([
     'setup',
@@ -99,7 +101,8 @@ type CreateWorkerViewParams = {
   host: HarnessHost
   harness: WorkerHarness
   readWorkers: () => Promise<ListedWorker[]>
-  readFinishedWorkers: () => Promise<FinishedWorker[]>
+  readFinishedWorkers: (since: Temporal.Instant) => Promise<FinishedWorker[]>
+  finishedTaskDays: number
   lifecycle: Pick<WorkerLifecycle, 'isQueued'>
   activity: Pick<WorkerActivity, 'activityOf'>
   workerSandbox: Pick<
@@ -179,9 +182,11 @@ export function workerViewOf(facts: WorkerFacts): WorkerView {
     threadId: worker.threadId,
     name: worker.name,
     repository: worker.repository,
+    model: worker.model,
     topic: worker.subject ?? firstLine(worker.task),
     subject: worker.subject,
     originThreadId: worker.originThreadId,
+    startedAt: worker.createdAt,
     lastActiveAt: worker.updatedAt,
     phase: phaseOf(facts),
     command: activity?.command,
@@ -208,9 +213,11 @@ export function finishedWorkerViewOf({
     threadId: worker.threadId,
     name: worker.name,
     repository: worker.repository,
+    model: worker.model,
     topic: worker.subject ?? firstLine(worker.task),
     subject: worker.subject,
     originThreadId: worker.originThreadId,
+    startedAt: worker.createdAt,
     lastActiveAt: worker.updatedAt,
     phase: 'finished',
     spentUsd: costUsd,
@@ -239,6 +246,7 @@ export function createWorkerView({
   harness,
   readWorkers,
   readFinishedWorkers,
+  finishedTaskDays,
   lifecycle,
   activity,
   workerSandbox,
@@ -277,16 +285,42 @@ export function createWorkerView({
     return Promise.all(workers.map(viewOf))
   }
 
-  const viewFinishedWorkers = async () => {
-    const workers = await readFinishedWorkers()
+  const viewWorker = async (threadId: string) => {
+    const entry = await host.sessions.get({ threadId })
+    const worker =
+      entry?.harness === harness.name ? listedWorkerOf(entry) : undefined
+
+    if (worker === undefined) {
+      return null
+    }
+
+    if (entry?.archived !== true) {
+      return viewOf(worker)
+    }
+
+    return worker.outcome === undefined
+      ? null
+      : finishedWorkerViewOf({ ...worker, outcome: worker.outcome })
+  }
+
+  const viewFinishedWorkers = async (since: Temporal.Instant) => {
+    const workers = await readFinishedWorkers(since)
 
     return workers.map(finishedWorkerViewOf)
+  }
+
+  const recentFinishedWorkers = () => {
+    return viewFinishedWorkers(
+      Temporal.Now.zonedDateTimeISO('UTC')
+        .subtract({ days: finishedTaskDays })
+        .toInstant()
+    )
   }
 
   const withFinishedWorkers = async (liveViews: Promise<WorkerView[]>) => {
     const [live, finished] = await Promise.all([
       liveViews,
-      viewFinishedWorkers()
+      recentFinishedWorkers()
     ])
 
     return [...live, ...finished]
@@ -316,7 +350,13 @@ export function createWorkerView({
     return diff === null ? null : scrubSecrets(diff, secretValues)
   }
 
-  return { viewWorkers, inspectWorkers, readWorkerDiff }
+  return {
+    viewWorkers,
+    viewWorker,
+    viewFinishedWorkers,
+    inspectWorkers,
+    readWorkerDiff
+  }
 }
 
 export type ViewWorkers = ReturnType<typeof createWorkerView>['viewWorkers']

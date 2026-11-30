@@ -49,6 +49,7 @@ type WorkersOptions = {
   logger: WorkerLogger
   readMessage: MessageReader
   capacity: number
+  model: string
   onWorkerStart?: OnWorkerStart
 }
 
@@ -251,6 +252,7 @@ export function createWorkers({
   logger,
   readMessage,
   capacity,
+  model,
   onWorkerStart = noStartMetadata
 }: WorkersOptions) {
   const locks = new InMemoryLockStore()
@@ -316,6 +318,7 @@ export function createWorkers({
     )
     const metadata: WorkerMetadata = {
       name: pickFreeName(workerNames, liveNames),
+      model,
       ...taskFields
     }
     const session = await host.open(harness, {

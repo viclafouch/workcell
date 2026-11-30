@@ -2,7 +2,7 @@ import type { WorkerView } from '@workcell/core'
 
 export type StatusTone = 'running' | 'waiting' | 'success' | 'failed' | 'idle'
 
-type Outcome = NonNullable<WorkerView['outcome']>['value']
+export type Outcome = NonNullable<WorkerView['outcome']>['value']
 
 type Phase = WorkerView['phase']
 
@@ -50,14 +50,14 @@ const PHASE_STATUSES = {
   }
 } as const satisfies Record<Phase, WorkerStatus>
 
-const OUTCOME_STATUSES = {
+export const OUTCOME_STATUSES = {
   success: {
     tone: 'success',
     label: 'Merged',
     hint: 'A person merged its pull request as it was.'
   },
   flawed: {
-    tone: 'success',
+    tone: 'waiting',
     label: 'Merged after changes',
     hint: 'A person asked for changes before merging its pull request.'
   },
@@ -73,6 +73,13 @@ const OUTCOME_STATUSES = {
   }
 } as const satisfies Record<Outcome, WorkerStatus>
 
+export const OUTCOMES = [
+  'success',
+  'flawed',
+  'blocked',
+  'manual'
+] as const satisfies readonly Outcome[]
+
 const OUTCOME_STATUSES_WITHOUT_PULL_REQUEST = {
   ...OUTCOME_STATUSES,
   success: {
@@ -81,7 +88,7 @@ const OUTCOME_STATUSES_WITHOUT_PULL_REQUEST = {
     hint: 'It finished its task with nothing to merge.'
   },
   flawed: {
-    tone: 'success',
+    tone: 'waiting',
     label: 'Done after changes',
     hint: 'A person asked for changes before it finished.'
   }

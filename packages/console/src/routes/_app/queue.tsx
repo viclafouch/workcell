@@ -26,7 +26,7 @@ const QueueTickets = ({ tracker, tickets }: QueueTicketsProps) => {
   const workersQuery = useSuspenseQuery(listWorkersQueryOpts())
 
   return (
-    <div className="mx-auto flex w-full max-w-panel flex-col gap-8 px-4 py-8 sm:px-6">
+    <div className="page">
       <div className="flex flex-col gap-2">
         <h1 className="text-3xl leading-tight font-semibold sm:text-4xl">
           {waitSentence(tracker, tickets.length)}
@@ -59,7 +59,7 @@ const QueuePage = () => {
 
   if (queueQuery.data === null) {
     return (
-      <div className="mx-auto flex w-full max-w-panel flex-col gap-6 px-4 py-8 sm:px-6">
+      <div className="page">
         <EmptySection
           icon={TicketIcon}
           title="This host reads no tracker"
@@ -71,7 +71,7 @@ const QueuePage = () => {
 
   if ('failure' in queueQuery.data) {
     return (
-      <div className="mx-auto flex w-full max-w-panel flex-col gap-6 px-4 py-8 sm:px-6">
+      <div className="page">
         <EmptySection
           icon={TriangleAlertIcon}
           title={`${queueQuery.data.tracker} gave no queue`}

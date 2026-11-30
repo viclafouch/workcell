@@ -65,6 +65,8 @@ export type ConsoleContext = {
   workers: {
     capacity: number
     view: () => Promise<WorkerView[]>
+    find: (threadId: string) => Promise<WorkerView | null>
+    finished: (since: Temporal.Instant) => Promise<WorkerView[]>
     inspect: () => Promise<WorkerView[]>
     diff: (threadId: string) => Promise<string | null>
   }

@@ -407,19 +407,21 @@ export async function openWorkcell({
     logger,
     readMessage: messageReaderOf(models.worker),
     capacity,
+    model: String(models.worker.model),
     onWorkerStart
   })
-  const { viewWorkers, inspectWorkers, readWorkerDiff } = createWorkerView({
+  const {
+    viewWorkers,
+    viewWorker,
+    viewFinishedWorkers,
+    inspectWorkers,
+    readWorkerDiff
+  } = createWorkerView({
     host,
     harness,
     readWorkers: workers.readWorkers,
-    readFinishedWorkers: async () => {
-      return workers.readFinishedWorkers(
-        Temporal.Now.zonedDateTimeISO('UTC')
-          .subtract({ days: finishedTaskDays })
-          .toInstant()
-      )
-    },
+    readFinishedWorkers: workers.readFinishedWorkers,
+    finishedTaskDays,
     lifecycle,
     activity,
     workerSandbox,
@@ -469,6 +471,8 @@ export async function openWorkcell({
       readMessage: messageReaderOf(models.orchestrator)
     }),
     viewWorkers,
+    viewWorker,
+    viewFinishedWorkers,
     inspectWorkers,
     readWorkerDiff,
     listRecentFeedback: async () => {

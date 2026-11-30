@@ -5,18 +5,14 @@ import { SessionPanel } from '#/components/session/session-panel.tsx'
 import { TicketPanel } from '#/components/ticket/ticket-panel.tsx'
 import { useIsThreadActive } from '#/hooks/use-host-status.ts'
 import { openSessionView } from '#/lib/session-views.ts'
-import { listWorkersQueryOpts } from '#/queries/workers.ts'
+import { getWorkerQueryOpts } from '#/queries/workers.ts'
 import { WorkerHeader } from './-components/worker-header.tsx'
 
 const WorkerPage = () => {
   const { threadId } = Route.useParams()
-  const workersQuery = useSuspenseQuery(listWorkersQueryOpts())
+  const workerQuery = useSuspenseQuery(getWorkerQueryOpts(threadId))
   const isThreadActive = useIsThreadActive('worker', threadId)
-  const worker = workersQuery.data.find((candidate) => {
-    return candidate.threadId === threadId
-  })
-
-  if (worker === undefined) {
+  if (workerQuery.data === null) {
     return null
   }
 
@@ -26,23 +22,23 @@ const WorkerPage = () => {
       harness="worker"
       threadId={threadId}
       isThreadActive={isThreadActive}
-      agentName={worker.name}
-      header={<WorkerHeader worker={worker} />}
+      agentName={workerQuery.data.name}
+      header={<WorkerHeader worker={workerQuery.data} />}
       ticket={
         <TicketPanel
-          subject={worker.subject}
-          workerActiveAt={worker.lastActiveAt}
+          subject={workerQuery.data.subject}
+          workerActiveAt={workerQuery.data.lastActiveAt}
         />
       }
       pullRequest={
         <PullRequestPanel
-          repository={worker.repository}
-          url={worker.pullRequest}
-          revision={worker.pullRequestRevision}
-          branch={worker.branch}
+          repository={workerQuery.data.repository}
+          url={workerQuery.data.pullRequest}
+          revision={workerQuery.data.pullRequestRevision}
+          branch={workerQuery.data.branch}
         />
       }
-      interventions={worker.interventions}
+      interventions={workerQuery.data.interventions}
     />
   )
 }
@@ -51,12 +47,11 @@ export const Route = createFileRoute('/_app/workers/$threadId')({
   staticData: { section: 'Workers' },
   loader: async ({ context, params }) => {
     openSessionView({ harness: 'worker', threadId: params.threadId })
-    const workers = await context.queryClient.query(listWorkersQueryOpts())
-    const worker = workers.find(({ threadId }) => {
-      return threadId === params.threadId
-    })
+    const worker = await context.queryClient.query(
+      getWorkerQueryOpts(params.threadId)
+    )
 
-    if (worker === undefined) {
+    if (worker === null) {
       throw notFound()
     }
 

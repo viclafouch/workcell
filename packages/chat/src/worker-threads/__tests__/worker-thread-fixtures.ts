@@ -69,6 +69,7 @@ export const COLLEAGUE = 'U_COLLEAGUE'
 
 export const STARTED_WORKER: LiveWorker = {
   threadId: 'worker-1',
+  createdAt: 0,
   updatedAt: 0,
   name: 'Alpha',
   task: 'Do the task TASK-7.',

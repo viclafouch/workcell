@@ -22,6 +22,7 @@ import {
   fixtureDataOf,
   matchIsFixtureDataset
 } from './fixture-datasets.ts'
+import { fixtureHistoryOf } from './fixture-history.ts'
 import {
   BOT_FIXTURE_THREAD,
   FIXTURE_CAPACITY,
@@ -104,10 +105,14 @@ const DEMO_DATA = {
   pullRequests: FIXTURE_PULL_REQUESTS
 }
 
-const fixtureData = () => {
+const fixtureDataset = () => {
   const dataset = getCookie(FIXTURE_DATASET_COOKIE)
 
-  return fixtureDataOf(matchIsFixtureDataset(dataset) ? dataset : 'demo', {
+  return matchIsFixtureDataset(dataset) ? dataset : 'demo'
+}
+
+const fixtureData = () => {
+  return fixtureDataOf(fixtureDataset(), {
     demo: DEMO_DATA,
     liveThread: LIVE_FIXTURE_THREAD,
     mergedThread: MERGED_FIXTURE_THREAD
@@ -181,6 +186,19 @@ export const createFixtureContext = async (): Promise<ConsoleContext> => {
       capacity: FIXTURE_CAPACITY,
       view: async () => {
         return fixtureData().workers
+      },
+      find: async (threadId) => {
+        return (
+          [
+            ...fixtureData().workers,
+            ...fixtureHistoryOf(fixtureDataset(), 0)
+          ].find((candidate) => {
+            return candidate.threadId === threadId
+          }) ?? null
+        )
+      },
+      finished: async (since) => {
+        return fixtureHistoryOf(fixtureDataset(), since.epochMilliseconds)
       },
       inspect: async () => {
         return fixtureData().workers

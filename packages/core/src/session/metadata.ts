@@ -9,7 +9,9 @@ export const taskOutcomeSchema = z.object({
 
 export type TaskOutcome = z.infer<typeof taskOutcomeSchema>
 
-export type TaskEnd = Pick<TaskOutcome, 'value' | 'cause'>
+export type TaskEnd = Pick<TaskOutcome, 'value' | 'cause'> & {
+  endedAt?: number
+}
 
 export const interventionSchema = z.object({
   id: z.string(),
@@ -35,6 +37,7 @@ export const workerMetadataSchema = z.looseObject({
   task: z.string(),
   entrySkill: z.string().optional(),
   repository: z.string(),
+  model: z.string().optional(),
   subject: z.string().optional(),
   originThreadId: z.string().optional(),
   branch: z.string().optional(),

@@ -203,10 +203,10 @@ const SessionBody = ({
   )
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-gutter">
       <WaitsForPeople approvals={approvals} questions={questions} />
       {isWide ? (
-        <div className="grid min-h-0 flex-1 gap-6 grid-cols-panel">
+        <div className="grid min-h-0 flex-1 gap-gutter grid-cols-panel">
           {chat}
           <Tabs
             defaultValue={isWorker ? 'work' : 'workers'}
@@ -255,7 +255,7 @@ const SessionSkeleton = () => {
     <div
       aria-busy
       aria-label="Loading the transcript"
-      className="appear-when-slow grid min-h-0 flex-1 gap-6 lg:grid-cols-panel"
+      className="appear-when-slow grid min-h-0 flex-1 gap-gutter lg:grid-cols-panel"
     >
       <div className="flex flex-col gap-6 rounded-xl border bg-card p-4 sm:p-6">
         {SKELETON_TURNS.map((width) => {
@@ -304,7 +304,7 @@ export const SessionPanel = ({
   const view = useSessionView({ harness, threadId, isThreadActive })
 
   return (
-    <div className="mx-auto flex h-panel w-full max-w-panel flex-col gap-4 px-4 py-4 sm:px-6 sm:py-6">
+    <div className="mx-auto flex h-panel w-full max-w-panel flex-col gap-gutter p-gutter">
       <header className="flex shrink-0 flex-col gap-3">{header}</header>
       {view === null ? (
         <SessionSkeleton />

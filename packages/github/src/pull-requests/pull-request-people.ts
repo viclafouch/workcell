@@ -32,13 +32,17 @@ export function isAnAsk({ state, body }: IsAnAskParams) {
 }
 
 export function mergeOutcome(
-  { commits, reviewThreads, comments, reviews }: WatchedPullRequest,
+  { commits, reviewThreads, comments, reviews, mergedAt }: WatchedPullRequest,
   viewerLogin: string
 ): TaskEnd {
   const lastCommit = commits.nodes.at(-1)?.commit.committedDate
+  const endedAt =
+    mergedAt === null
+      ? {}
+      : { endedAt: Temporal.Instant.from(mergedAt).epochMilliseconds }
 
   if (lastCommit === undefined) {
-    return { value: 'success' }
+    return { value: 'success', ...endedAt }
   }
 
   const lastCommitAt = Temporal.Instant.from(lastCommit)
@@ -57,5 +61,5 @@ export function mergeOutcome(
     )
   })
 
-  return { value: isFixedAfterAnAsk ? 'flawed' : 'success' }
+  return { value: isFixedAfterAnAsk ? 'flawed' : 'success', ...endedAt }
 }

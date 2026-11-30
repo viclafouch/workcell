@@ -400,6 +400,7 @@ describe('the Linear tools', () => {
       repositories: [HOST_FREE_REPOSITORY],
       workerNames: ['Alpha'],
       capacity: 1,
+      model: 'fake',
       permissionMode: 'bypass',
       readMessage: createMessageReader({
         modalities: undefined,

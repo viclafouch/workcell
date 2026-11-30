@@ -30,6 +30,8 @@ const SANDBOX_FAILURE_AGE = Temporal.Duration.from({ minutes: 5 })
 
 const ANSWER_AGE = Temporal.Duration.from({ minutes: 50 })
 
+const STARTED_AGE = Temporal.Duration.from({ hours: 30 })
+
 const PERSON_COMMIT_AGE = Temporal.Duration.from({ minutes: 30 })
 
 const agoInMs = (age: Temporal.Duration) => {
@@ -45,6 +47,7 @@ export const FIXTURE_CAPACITY = 5
 export const FIXTURE_WORKERS: WorkerView[] = [
   {
     threadId: LIVE_FIXTURE_THREAD,
+    startedAt: agoInMs(STARTED_AGE),
     name: 'Alpha',
     repository: 'acme/web',
     topic: 'ENG-128',
@@ -81,6 +84,7 @@ export const FIXTURE_WORKERS: WorkerView[] = [
   },
   {
     threadId: 'worker-bravo-flaky-upload',
+    startedAt: agoInMs(STARTED_AGE),
     name: 'Bravo',
     repository: 'acme/api',
     topic: 'Make the upload test stop failing one run in ten',
@@ -94,6 +98,7 @@ export const FIXTURE_WORKERS: WorkerView[] = [
   },
   {
     threadId: 'worker-charlie-docs-links',
+    startedAt: agoInMs(STARTED_AGE),
     name: 'Charlie',
     repository: 'acme/docs',
     topic: 'Fix the dead links of the API reference',
@@ -109,6 +114,7 @@ export const FIXTURE_WORKERS: WorkerView[] = [
   },
   {
     threadId: 'worker-foxtrot-readme',
+    startedAt: agoInMs(STARTED_AGE),
     name: 'Foxtrot',
     repository: 'acme/docs',
     topic: 'Fix the typos of the package READMEs',
@@ -121,6 +127,7 @@ export const FIXTURE_WORKERS: WorkerView[] = [
   },
   {
     threadId: 'worker-golf-node-version',
+    startedAt: agoInMs(STARTED_AGE),
     name: 'Golf',
     repository: 'acme/api',
     topic: 'Say which Node version the repository asks for',
@@ -139,6 +146,7 @@ export const FIXTURE_WORKERS: WorkerView[] = [
   },
   {
     threadId: MERGED_FIXTURE_THREAD,
+    startedAt: agoInMs(STARTED_AGE),
     name: 'Delta',
     repository: 'acme/web',
     topic: 'ENG-97',
@@ -154,6 +162,7 @@ export const FIXTURE_WORKERS: WorkerView[] = [
   },
   {
     threadId: 'worker-echo-cache-key',
+    startedAt: agoInMs(STARTED_AGE),
     name: 'Echo',
     repository: 'acme/api',
     topic: 'Key the price cache on the currency',

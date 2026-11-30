@@ -13,7 +13,7 @@ import type { WorkerHarness } from './harness.ts'
 import type { WorkerLifecycle, WorkerLogger } from './lifecycle.ts'
 
 export type ListedWorker = WorkerMetadata &
-  Pick<SessionIndexEntry, 'threadId' | 'updatedAt' | 'usage'> & {
+  Pick<SessionIndexEntry, 'threadId' | 'createdAt' | 'updatedAt' | 'usage'> & {
     starterId?: string
   }
 
@@ -38,6 +38,7 @@ type TrackWorkerChangesParams = {
 
 export function listedWorkerOf({
   threadId,
+  createdAt,
   updatedAt,
   usage,
   members,
@@ -49,7 +50,7 @@ export function listedWorkerOf({
   })?.userId
 
   return parsed.success
-    ? { threadId, updatedAt, usage, starterId, ...parsed.data }
+    ? { threadId, createdAt, updatedAt, usage, starterId, ...parsed.data }
     : undefined
 }
 

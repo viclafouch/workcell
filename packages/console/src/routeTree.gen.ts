@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppFeedbackRouteImport } from './routes/_app/feedback'
+import { Route as AppNumbersRouteImport } from './routes/_app/numbers'
 import { Route as AppQueueRouteImport } from './routes/_app/queue'
 import { Route as ApiWorkersRouteImport } from './routes/api/workers'
 import { Route as AppThreadsThreadIdRouteImport } from './routes/_app/threads.$threadId'
@@ -31,6 +32,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppFeedbackRoute = AppFeedbackRouteImport.update({
   id: '/feedback',
   path: '/feedback',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppNumbersRoute = AppNumbersRouteImport.update({
+  id: '/numbers',
+  path: '/numbers',
   getParentRoute: () => AppRoute,
 } as any)
 const AppQueueRoute = AppQueueRouteImport.update({
@@ -67,6 +73,7 @@ const ApiHarnessHarnessSplatRoute = ApiHarnessHarnessSplatRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/feedback': typeof AppFeedbackRoute
+  '/numbers': typeof AppNumbersRoute
   '/queue': typeof AppQueueRoute
   '/api/workers': typeof ApiWorkersRouteWithChildren
   '/threads/$threadId': typeof AppThreadsThreadIdRoute
@@ -76,6 +83,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/feedback': typeof AppFeedbackRoute
+  '/numbers': typeof AppNumbersRoute
   '/queue': typeof AppQueueRoute
   '/api/workers': typeof ApiWorkersRouteWithChildren
   '/': typeof AppIndexRoute
@@ -88,6 +96,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/_app/feedback': typeof AppFeedbackRoute
+  '/_app/numbers': typeof AppNumbersRoute
   '/_app/queue': typeof AppQueueRoute
   '/api/workers': typeof ApiWorkersRouteWithChildren
   '/_app/': typeof AppIndexRoute
@@ -101,6 +110,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/feedback'
+    | '/numbers'
     | '/queue'
     | '/api/workers'
     | '/threads/$threadId'
@@ -110,6 +120,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/feedback'
+    | '/numbers'
     | '/queue'
     | '/api/workers'
     | '/'
@@ -121,6 +132,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/_app/feedback'
+    | '/_app/numbers'
     | '/_app/queue'
     | '/api/workers'
     | '/_app/'
@@ -157,6 +169,13 @@ declare module '@tanstack/react-router' {
       path: '/feedback'
       fullPath: '/feedback'
       preLoaderRoute: typeof AppFeedbackRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/numbers': {
+      id: '/_app/numbers'
+      path: '/numbers'
+      fullPath: '/numbers'
+      preLoaderRoute: typeof AppNumbersRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/queue': {
@@ -206,6 +225,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppFeedbackRoute: typeof AppFeedbackRoute
+  AppNumbersRoute: typeof AppNumbersRoute
   AppQueueRoute: typeof AppQueueRoute
   AppIndexRoute: typeof AppIndexRoute
   AppThreadsThreadIdRoute: typeof AppThreadsThreadIdRoute
@@ -214,6 +234,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppFeedbackRoute: AppFeedbackRoute,
+  AppNumbersRoute: AppNumbersRoute,
   AppQueueRoute: AppQueueRoute,
   AppIndexRoute: AppIndexRoute,
   AppThreadsThreadIdRoute: AppThreadsThreadIdRoute,
