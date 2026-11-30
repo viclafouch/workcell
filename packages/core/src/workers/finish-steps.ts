@@ -69,13 +69,14 @@ export function finishSteps({
           }
 
           const recorded = current.metadata.outcome
+          const { endedAt, ...end } = outcome
           const taskOutcome =
             recorded?.value === outcome.value
               ? recorded
               : {
-                  ...outcome,
+                  ...end,
                   costUsd: spentUsdOf(pricing, spending),
-                  changedAt: Temporal.Now.instant().epochMilliseconds
+                  changedAt: endedAt ?? Temporal.Now.instant().epochMilliseconds
                 }
 
           const endInterventions = [

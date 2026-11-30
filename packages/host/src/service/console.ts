@@ -22,6 +22,8 @@ export type ConsoleWorkcell = Pick<
   | 'host'
   | 'harness'
   | 'viewWorkers'
+  | 'viewWorker'
+  | 'viewFinishedWorkers'
   | 'inspectWorkers'
   | 'readWorkerDiff'
   | 'listRecentFeedback'
@@ -66,6 +68,8 @@ export async function consoleRoute({
     workers: {
       capacity: workcell.workers.capacity,
       view: workcell.viewWorkers,
+      find: workcell.viewWorker,
+      finished: workcell.viewFinishedWorkers,
       inspect: workcell.inspectWorkers,
       diff: workcell.readWorkerDiff
     },

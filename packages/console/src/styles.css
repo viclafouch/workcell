@@ -107,6 +107,7 @@
   --container-measure: 72ch;
   --container-panel: 88rem;
   --container-panel-aside: 28rem;
+  --spacing-gutter: calc(var(--spacing) * 6);
   --height-code: 18rem;
 
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
@@ -275,6 +276,21 @@
 
 @utility max-h-code {
   max-block-size: var(--height-code);
+}
+
+@utility page {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-content: start;
+  gap: var(--spacing-gutter);
+  inline-size: 100%;
+  max-inline-size: var(--container-panel);
+  margin-inline: auto;
+  padding: var(--spacing-gutter);
+
+  :where(&) > * {
+    grid-column: 1 / -1;
+  }
 }
 
 @utility grid-cols-panel {

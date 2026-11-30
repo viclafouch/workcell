@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import {
   getCapacity,
+  getWorker,
   getWorkerDiff,
   listWorkerIdentities,
   listWorkers
@@ -13,6 +14,15 @@ export const listWorkersQueryOpts = () => {
     queryKey: WORKERS_QUERY_KEY,
     queryFn: () => {
       return listWorkers()
+    }
+  })
+}
+
+export const getWorkerQueryOpts = (threadId: string) => {
+  return queryOptions({
+    queryKey: [...WORKERS_QUERY_KEY, threadId],
+    queryFn: () => {
+      return getWorker({ data: { threadId } })
     }
   })
 }

@@ -36,7 +36,7 @@ const NowPage = () => {
   } = groupWorkers(workersQuery.data)
 
   return (
-    <div className="mx-auto flex w-full max-w-panel flex-col gap-12 px-4 py-8 sm:px-6">
+    <div className="page">
       <NowHeadline working={working} needsYou={needsYou} asleep={asleep} />
       {needsYou.length === 0 ? null : (
         <section

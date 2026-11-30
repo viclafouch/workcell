@@ -262,6 +262,24 @@ describe('the outcome of a task that the host ends', () => {
     })
   })
 
+  it('dates the outcome at the end the host was told, such as a merge it read after a restart, and not at the time it writes it', async () => {
+    const url = await createMigratedDatabase()
+    const { threadId } = await workOnABranch(url, origin.url)
+    await using agent = await openWorkers(url, [], { originUrl: origin.url })
+    const mergedAt = Temporal.Now.instant().subtract({ hours: 5 })
+
+    await agent.workers.finishWorker({
+      threadId,
+      report: 'Merged.',
+      outcome: { value: 'success', endedAt: mergedAt.epochMilliseconds }
+    })
+
+    await expect(outcomeOf(agent, threadId)).resolves.toMatchObject({
+      value: 'success',
+      changedAt: mergedAt.epochMilliseconds
+    })
+  })
+
   it('keeps the outcome of a merge when the host stops before its write, once the next poll ends the worker', async () => {
     const url = await createMigratedDatabase()
     const { threadId } = await workOnABranch(url, origin.url)

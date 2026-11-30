@@ -6,6 +6,7 @@ import { withSandboxView, workerViewOf } from '#/workers/worker-view.ts'
 
 const WORKER: ListedWorker = {
   threadId: 'view-thread',
+  createdAt: 1,
   updatedAt: 1,
   name: 'Alpha',
   task: 'Fix the ticket.\nThen open a pull request.',
@@ -107,9 +108,11 @@ describe('the view of a worker', () => {
       threadId: 'view-thread',
       name: 'Alpha',
       repository: 'acme/app',
+      model: undefined,
       topic: 'Fix the ticket.',
       subject: undefined,
       originThreadId: undefined,
+      startedAt: WORKER.createdAt,
       lastActiveAt: WORKER.updatedAt,
       phase: 'tool',
       command: 'pnpm test',

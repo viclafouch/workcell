@@ -13,6 +13,16 @@ export const listWorkers = createServerFn({ method: 'GET' }).handler(
   }
 )
 
+export const getWorker = createServerFn({ method: 'GET' })
+  .validator(threadInputSchema)
+  .handler(async ({ context, data }) => {
+    const worker = await context.workers.find(data.threadId)
+
+    return worker === null
+      ? null
+      : { ...worker, traceUrl: context.traceUrl?.(worker.threadId) }
+  })
+
 export const getCapacity = createServerFn({ method: 'GET' }).handler(
   ({ context }) => {
     return context.workers.capacity

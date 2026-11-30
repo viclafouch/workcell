@@ -371,6 +371,27 @@ describe('the interventions of a person in a pull request', () => {
     ])
   })
 
+  it('ends the task at the merge time of its pull request, however late the host reads it', () => {
+    const [end] = pullRequestEvents({
+      repository: REPOSITORY,
+      pullRequest: pullRequestWith({
+        merged: true,
+        mergeCommit: { oid: 'merge-1' },
+        mergedAt: '2026-11-20T11:00:00Z'
+      }),
+      viewerLogin: 'host-developer',
+      workerRanMerge: true
+    })
+
+    expect(end?.action).toMatchObject({
+      type: 'finish',
+      outcome: {
+        value: 'success',
+        endedAt: Temporal.Instant.from('2026-11-20T11:00:00Z').epochMilliseconds
+      }
+    })
+  })
+
   it('hands a merge that the worker did not run to the end of the task, as a merge by hand at its merge time', () => {
     const mergedByHand = pullRequestWith({
       merged: true,

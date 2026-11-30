@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 
 export type NavigationItem = {
-  to: '/' | '/queue' | '/feedback'
+  to: '/' | '/queue' | '/numbers' | '/feedback'
   label: string
   icon: LucideIcon
 }
@@ -21,11 +21,11 @@ export type UpcomingItem = {
 export const OVERVIEW_ITEMS = [
   { to: '/', label: 'Now', icon: ActivityIcon },
   { to: '/queue', label: 'Queue', icon: ListOrderedIcon },
+  { to: '/numbers', label: 'Numbers', icon: ChartLineIcon },
   { to: '/feedback', label: 'Feedback', icon: MessageSquareWarningIcon }
 ] as const satisfies readonly NavigationItem[]
 
 export const UPCOMING_ITEMS = [
-  { label: 'History and cost', icon: ChartLineIcon },
   { label: 'Eval set', icon: FlaskConicalIcon }
 ] as const satisfies readonly UpcomingItem[]
 

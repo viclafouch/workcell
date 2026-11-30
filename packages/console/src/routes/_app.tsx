@@ -21,7 +21,7 @@ const AppLayout = () => {
     <TooltipProvider delay={TOOLTIP_DELAY_MS}>
       <SidebarProvider defaultOpen={readIsSidebarOpen()}>
         <AppSidebar brand={brand} />
-        <SidebarInset id="main-content" className="min-w-0">
+        <SidebarInset id="main-content" className="@container/main min-w-0">
           <AppHeader />
           <Outlet />
         </SidebarInset>
