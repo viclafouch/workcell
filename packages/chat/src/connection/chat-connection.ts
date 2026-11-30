@@ -4,6 +4,7 @@ import {
   type Attachment,
   type Chat,
   type Message,
+  type Root,
   type Thread
 } from 'chat'
 import type { MessageFile, WorkerApproval } from '@workcell/core'
@@ -49,12 +50,15 @@ export type ThreadRoute = {
 
 type ConnectionLog = { info: LogLine; warn: LogLine }
 
+export type WordsOf = (message: Message) => Root
+
 type OpenChatConnectionParams = {
   chat: Chat
   orchestrator: OrchestratorRoute
   logger: { child: (bindings: Record<string, unknown>) => ConnectionLog }
   routeThread?: (threadId: string) => ThreadRoute | undefined
   lines?: ChatLines
+  wordsOf?: WordsOf
 }
 
 function fileOf({ name, mimeType, size, type, fetchData }: Attachment) {
@@ -72,11 +76,19 @@ function fileOf({ name, mimeType, size, type, fetchData }: Attachment) {
   }
 }
 
-function promptOf(thread: Thread, message: Message): ChatPrompt {
+function formattedWords(message: Message) {
+  return message.formatted
+}
+
+function promptOf(
+  thread: Thread,
+  message: Message,
+  wordsOf: WordsOf
+): ChatPrompt {
   return {
     thread,
     user: message.author.userId,
-    text: stringifyMarkdown(message.formatted).trimEnd(),
+    text: stringifyMarkdown(wordsOf(message)).trimEnd(),
     files: message.attachments.map(fileOf),
     inputId: chatInputId(thread.id, message.id)
   }
@@ -96,7 +108,8 @@ export async function openChatConnection({
   orchestrator,
   logger,
   routeThread,
-  lines = CHAT_LINES
+  lines = CHAT_LINES,
+  wordsOf = formattedWords
 }: OpenChatConnectionParams) {
   const log = logger.child({ module: 'chat' })
 
@@ -134,13 +147,13 @@ export async function openChatConnection({
 
     if (route !== undefined) {
       await thread.subscribe()
-      await route.reply(promptOf(thread, message))
+      await route.reply(promptOf(thread, message, wordsOf))
 
       return
     }
 
     await thread.subscribe()
-    await orchestrator.ask(promptOf(thread, message))
+    await orchestrator.ask(promptOf(thread, message, wordsOf))
   })
 
   chat.onDirectMessage(async (thread, message) => {
@@ -148,7 +161,7 @@ export async function openChatConnection({
       return
     }
 
-    await orchestrator.ask(promptOf(thread, message))
+    await orchestrator.ask(promptOf(thread, message, wordsOf))
   })
 
   chat.onSubscribedMessage(async (thread, message) => {
@@ -157,7 +170,7 @@ export async function openChatConnection({
     }
 
     const route = routeOf(thread.id)
-    const prompt = promptOf(thread, message)
+    const prompt = promptOf(thread, message, wordsOf)
 
     await (route === undefined
       ? orchestrator.reply(prompt)

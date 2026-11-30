@@ -33,9 +33,13 @@ const KIND_HINTS = {
 
 type InterventionListProps = {
   interventions: readonly Intervention[]
+  personNamed: (userId: string) => { name: string } | undefined
 }
 
-export const InterventionList = ({ interventions }: InterventionListProps) => {
+export const InterventionList = ({
+  interventions,
+  personNamed
+}: InterventionListProps) => {
   if (interventions.length === 0) {
     return <p className="text-sm text-muted-foreground">Nobody stepped in.</p>
   }
@@ -53,7 +57,7 @@ export const InterventionList = ({ interventions }: InterventionListProps) => {
               </Hint>
               {intervention.by === undefined ? null : (
                 <span dir="auto" className="min-w-0 truncate text-sm">
-                  {intervention.by}
+                  {personNamed(intervention.by)?.name ?? intervention.by}
                 </span>
               )}
               <time

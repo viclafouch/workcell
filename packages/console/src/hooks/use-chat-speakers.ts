@@ -91,6 +91,10 @@ export const useChatSpeakers = ({
     }
   }
 
+  const personNamed = (userId: string) => {
+    return people.get(userId)
+  }
+
   return {
     details: chatThreadQuery.data ?? null,
     chatMark,
@@ -101,7 +105,8 @@ export const useChatSpeakers = ({
           name: agentName,
           avatarUrl: identity?.iconUrl
         },
-    personOf
+    personOf,
+    personNamed
   }
 }
 
