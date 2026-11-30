@@ -20,7 +20,8 @@ const WORKER_VIEW: WorkerView = {
   budgetUsd: 5,
   branch: 'task-7-fix',
   pullRequest: 'https://example.com/acme/app/pull/7',
-  waits: []
+  waits: [],
+  interventions: []
 }
 
 const OK = 200

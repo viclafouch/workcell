@@ -157,6 +157,7 @@ describe('the pull request watch', () => {
       finishWorker: async () => {
         return true
       },
+      recordIntervention: async () => {},
       pollIntervalMs: 60_000,
       logger: { info: () => {}, error: () => {} }
     })

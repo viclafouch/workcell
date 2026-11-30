@@ -28,6 +28,10 @@ const ASLEEP_AGE = Temporal.Duration.from({ hours: 26 })
 
 const SANDBOX_FAILURE_AGE = Temporal.Duration.from({ minutes: 5 })
 
+const ANSWER_AGE = Temporal.Duration.from({ minutes: 50 })
+
+const PERSON_COMMIT_AGE = Temporal.Duration.from({ minutes: 30 })
+
 const agoInMs = (age: Temporal.Duration) => {
   return Temporal.Now.instant().subtract(age).epochMilliseconds
 }
@@ -56,7 +60,24 @@ export const FIXTURE_WORKERS: WorkerView[] = [
     pullRequest: LIVE_FIXTURE_PULL_REQUEST,
     pullRequestRevision: 'revision-1',
     waits: [],
-    startupMs: 41_000
+    startupMs: 41_000,
+    interventions: [
+      {
+        id: 'person:slack:draft-or-ready',
+        kind: 'answer',
+        by: 'starter-ada',
+        at: agoInMs(ANSWER_AGE),
+        cause: 'Open the pull request as a draft or ready?'
+      },
+      {
+        id: 'commit:5f1c9e2',
+        kind: 'commit',
+        by: 'octo-reviewer',
+        at: agoInMs(PERSON_COMMIT_AGE),
+        cause:
+          'Rename the redirect helper: https://github.com/acme/web/commit/5f1c9e2a7d3b8e4f6a0c1d2e3f4a5b6c7d8e9f01'
+      }
+    ]
   },
   {
     threadId: 'worker-bravo-flaky-upload',
@@ -68,6 +89,7 @@ export const FIXTURE_WORKERS: WorkerView[] = [
     budgetUsd: 4,
     branch: 'bravo/flaky-upload',
     waits: ['approval'],
+    interventions: [],
     startupMs: 38_000
   },
   {
@@ -78,6 +100,7 @@ export const FIXTURE_WORKERS: WorkerView[] = [
     phase: 'setup',
     spentUsd: 0,
     waits: [],
+    interventions: [],
     sandbox: {
       state: 'setup',
       step: 'clone',
@@ -93,7 +116,8 @@ export const FIXTURE_WORKERS: WorkerView[] = [
     phase: 'idle',
     spentUsd: 0.3,
     budgetUsd: 5,
-    waits: []
+    waits: [],
+    interventions: []
   },
   {
     threadId: 'worker-golf-node-version',
@@ -105,6 +129,7 @@ export const FIXTURE_WORKERS: WorkerView[] = [
     spentUsd: 0.04,
     budgetUsd: 5,
     waits: [],
+    interventions: [],
     sandboxFailure: {
       step: 'create',
       cause:
@@ -124,6 +149,7 @@ export const FIXTURE_WORKERS: WorkerView[] = [
     pullRequest: MERGED_FIXTURE_PULL_REQUEST,
     pullRequestRevision: 'revision-9',
     waits: [],
+    interventions: [],
     outcome: { value: 'success', changedAt: agoInMs(MERGED_AGE) }
   },
   {
@@ -135,6 +161,7 @@ export const FIXTURE_WORKERS: WorkerView[] = [
     spentUsd: 4.02,
     branch: 'echo/cache-key',
     waits: [],
+    interventions: [],
     outcome: {
       value: 'blocked',
       cause: 'The staging database refused the sandbox address.',

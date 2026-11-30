@@ -59,6 +59,9 @@ function pullRequestWith(
       contexts: { checkRunCountsByState: [] }
     },
     commits: { nodes: [] },
+    history: { nodes: [] },
+    mergedBy: null,
+    mergedAt: null,
     reviewThreads: { nodes: [] },
     comments: { nodes: [] },
     reviews: { nodes: [] },
@@ -129,7 +132,8 @@ function actionsOf(
     viewerLogin: 'host-developer',
     subject: 'TASK-7',
     lines,
-    merge
+    merge,
+    workerRanMerge: true
   }).map(({ action }) => {
     return action
   })
@@ -264,7 +268,8 @@ describe('the events of a pull request', () => {
     const events = pullRequestEvents({
       repository: REPOSITORY,
       pullRequest: MERGED,
-      viewerLogin: 'host-developer'
+      viewerLogin: 'host-developer',
+      workerRanMerge: true
     })
 
     expect(events).toStrictEqual([
@@ -307,5 +312,147 @@ describe('the events of a pull request', () => {
         }
       }
     ])
+  })
+})
+
+const WORKER_COMMIT = {
+  commit: {
+    oid: 'worker-1',
+    url: 'https://github.com/acme/app/commit/worker-1',
+    messageHeadline: 'Fix the login',
+    message: 'Fix the login\n\nCo-Authored-By: Alpha <bots@example.com>',
+    committedDate: '2026-11-20T09:00:00Z',
+    author: { name: 'Host Developer', user: { login: 'host-developer' } }
+  }
+}
+
+const PERSON_COMMIT = {
+  commit: {
+    oid: 'person-1',
+    url: 'https://github.com/acme/app/commit/person-1',
+    messageHeadline: 'Tweak the copy',
+    message: 'Tweak the copy',
+    committedDate: '2026-11-20T10:00:00Z',
+    author: { name: 'Host Developer', user: { login: 'host-developer' } }
+  }
+}
+
+function interventionsOf(
+  pullRequest: WatchedPullRequest,
+  workerRanMerge?: boolean
+) {
+  return pullRequestEvents({
+    repository: REPOSITORY,
+    pullRequest,
+    viewerLogin: 'host-developer',
+    workerName: 'Alpha',
+    workerRanMerge
+  }).flatMap(({ action }) => {
+    return 'intervention' in action && action.intervention !== undefined
+      ? [action.intervention]
+      : []
+  })
+}
+
+describe('the interventions of a person in a pull request', () => {
+  it('records each commit with no co-author trailer of its worker, keyed by its sha, at its commit time', () => {
+    const pullRequest = pullRequestWith({
+      history: { nodes: [WORKER_COMMIT, PERSON_COMMIT] }
+    })
+
+    expect(interventionsOf(pullRequest)).toStrictEqual([
+      {
+        id: 'commit:person-1',
+        kind: 'commit',
+        by: 'host-developer',
+        at: Temporal.Instant.from('2026-11-20T10:00:00Z').epochMilliseconds,
+        cause: 'Tweak the copy: https://github.com/acme/app/commit/person-1'
+      }
+    ])
+  })
+
+  it('hands a merge that the worker did not run to the end of the task, as a merge by hand at its merge time', () => {
+    const mergedByHand = pullRequestWith({
+      merged: true,
+      mergeCommit: { oid: 'merge-1' },
+      mergedBy: { login: 'host-developer' },
+      mergedAt: '2026-11-20T11:00:00Z'
+    })
+    const [end] = pullRequestEvents({
+      repository: REPOSITORY,
+      pullRequest: mergedByHand,
+      viewerLogin: 'host-developer',
+      workerName: 'Alpha'
+    })
+
+    expect(end?.kind).toBe('merged')
+    expect(end?.action).toMatchObject({
+      type: 'finish',
+      intervention: {
+        id: 'merge:merge-1',
+        kind: 'merge',
+        by: 'host-developer',
+        at: Temporal.Instant.from('2026-11-20T11:00:00Z').epochMilliseconds,
+        cause: PULL_REQUEST_URL
+      }
+    })
+  })
+
+  it('records the comment and the review of a person as a message, and not the finding of a bot', () => {
+    const commented = pullRequestWith({
+      comments: {
+        nodes: [
+          {
+            id: 'comment-1',
+            url: `${PULL_REQUEST_URL}#issuecomment-1`,
+            createdAt: '2026-11-20T10:30:00Z',
+            author: { __typename: 'User', login: 'colleague' }
+          },
+          {
+            id: 'comment-2',
+            url: `${PULL_REQUEST_URL}#issuecomment-2`,
+            createdAt: '2026-11-20T10:31:00Z',
+            author: { __typename: 'Bot', login: 'review-bot' }
+          }
+        ]
+      },
+      reviewThreads: {
+        nodes: [
+          {
+            isResolved: false,
+            comments: {
+              nodes: [
+                {
+                  id: 'thread-comment-1',
+                  url: `${PULL_REQUEST_URL}#discussion_r1`,
+                  createdAt: '2026-11-20T10:32:00Z',
+                  author: { __typename: 'Bot', login: 'review-bot' }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    })
+
+    expect(interventionsOf(commented)).toStrictEqual([
+      {
+        id: 'comment:comment-1',
+        kind: 'message',
+        by: 'colleague',
+        at: Temporal.Instant.from('2026-11-20T10:30:00Z').epochMilliseconds,
+        cause: `${PULL_REQUEST_URL}#issuecomment-1`
+      }
+    ])
+  })
+
+  it('records no intervention for a merge that the worker ran, nor for its own commits', () => {
+    const mergedByTheWorker = pullRequestWith({
+      merged: true,
+      mergeCommit: { oid: 'merge-1' },
+      history: { nodes: [WORKER_COMMIT] }
+    })
+
+    expect(interventionsOf(mergedByTheWorker, true)).toStrictEqual([])
   })
 })

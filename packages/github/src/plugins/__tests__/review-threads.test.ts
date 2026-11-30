@@ -372,6 +372,9 @@ describe('the review threads tool of a worker', () => {
           contexts: { checkRunCountsByState: [] }
         },
         commits: { nodes: [] },
+        history: { nodes: [] },
+        mergedBy: null,
+        mergedAt: null,
         reviewThreads: {
           nodes: [
             {

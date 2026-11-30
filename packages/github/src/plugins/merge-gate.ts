@@ -101,6 +101,26 @@ export const pullRequestMergeGate = definePlugin({
         ?.mergeCommand
     }
 
+    const recordRanMerge = async () => {
+      await context.session.updateIndexEntry((current) => {
+        return current.metadata === undefined
+          ? {}
+          : { metadata: { ...current.metadata, workerRanMerge: true } }
+      })
+    }
+
+    const recordRefusal = async (mergeRefusal: string) => {
+      await context.session.updateIndexEntry((current) => {
+        if (current.metadata === undefined) {
+          return {}
+        }
+
+        const { workerRanMerge, ...metadata } = current.metadata
+
+        return { metadata: { ...metadata, mergeRefusal } }
+      })
+    }
+
     const guard: ChatMiddleware = {
       name: MERGE_GATE,
       onGuardToolCall: async (_ctx, { toolName, args }) => {
@@ -119,9 +139,13 @@ export const pullRequestMergeGate = definePlugin({
           return recorded !== undefined && isRecordedMerge(segment, recorded)
         })
 
-        return isTheRecordedMerge
-          ? undefined
-          : { type: 'skip', result: { error: mergeGateRefusal(recorded) } }
+        if (isTheRecordedMerge) {
+          await recordRanMerge()
+
+          return
+        }
+
+        return { type: 'skip', result: { error: mergeGateRefusal(recorded) } }
       },
       onAfterToolCall: async (_ctx, { toolName, toolCall, result }) => {
         const mergeRefusal = failureOf(result)
@@ -139,11 +163,7 @@ export const pullRequestMergeGate = definePlugin({
           return
         }
 
-        await context.session.updateIndexEntry((current) => {
-          return current.metadata === undefined
-            ? {}
-            : { metadata: { ...current.metadata, mergeRefusal } }
-        })
+        await recordRefusal(mergeRefusal)
       }
     }
 

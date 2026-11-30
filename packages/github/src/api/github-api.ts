@@ -56,6 +56,15 @@ type Comment = Pick<IssueComment, 'id'> & {
   author: Author
 }
 
+export type PushedCommit = {
+  oid: string
+  url: string
+  messageHeadline: string
+  message: string
+  committedDate: string
+  author: Maybe<{ name: string | null; user: Maybe<{ login: string }> }>
+}
+
 type TimelineItem =
   | Required<Pick<AddedToMergeQueueEvent, '__typename' | 'id'>>
   | (Required<Pick<RemovedFromMergeQueueEvent, '__typename' | 'id'>> &
@@ -125,6 +134,9 @@ export type WatchedPullRequest = Pick<
       }
     }[]
   }
+  history: { nodes: { commit: PushedCommit }[] }
+  mergedBy: Maybe<Pick<Actor, 'login'>>
+  mergedAt: string | null
   reviewThreads: {
     nodes: (Pick<PullRequestReviewThread, 'isResolved'> & {
       comments: { nodes: Comment[] }
@@ -185,6 +197,11 @@ const WATCHED_PULL_REQUEST_FIELDS = `number url merged closed mergeable headRefO
       commits(last: 1) {
         nodes { commit { committedDate status { contexts { id context state description targetUrl } } } }
       }
+      history: commits(last: 100) {
+        nodes { commit { oid url messageHeadline message committedDate author { name user { login } } } }
+      }
+      mergedBy { login }
+      mergedAt
       reviewThreads(last: 50) {
         nodes { isResolved comments(last: 20) { nodes { id url createdAt author { __typename login } } } }
       }

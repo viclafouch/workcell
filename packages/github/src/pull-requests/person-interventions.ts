@@ -1,0 +1,84 @@
+import type { NewIntervention } from '@workcell/core'
+import type { Author, WatchedPullRequest } from '#/api/github-api.ts'
+import type { EventOf } from './pull-request-events.ts'
+import { isAPerson } from './pull-request-people.ts'
+import { isMergedByHand, isWorkerCommit } from './until-a-github-app.ts'
+
+type HandMergeParams = {
+  pullRequest: WatchedPullRequest
+  mergeId: string
+  workerRanMerge: boolean | undefined
+}
+
+type PersonComment = {
+  id: string
+  url: string
+  createdAt: string
+  author: Author
+}
+
+function timeOf(isoDate: string) {
+  return Temporal.Instant.from(isoDate).epochMilliseconds
+}
+
+export function personCommitEvents(
+  { history }: WatchedPullRequest,
+  workerName: string | undefined,
+  eventOf: EventOf
+) {
+  if (workerName === undefined) {
+    return []
+  }
+
+  return history.nodes
+    .filter(({ commit }) => {
+      return !isWorkerCommit(commit, workerName)
+    })
+    .map(({ commit: { oid, url, messageHeadline, committedDate, author } }) => {
+      return eventOf({
+        kind: 'person-commit',
+        id: oid,
+        action: {
+          type: 'intervene',
+          intervention: {
+            id: `commit:${oid}`,
+            kind: 'commit',
+            by: author?.user?.login ?? author?.name ?? undefined,
+            at: timeOf(committedDate),
+            cause: `${messageHeadline}: ${url}`
+          }
+        }
+      })
+    })
+}
+
+export function handMergeOf({
+  pullRequest: { url, mergedBy, mergedAt },
+  mergeId,
+  workerRanMerge
+}: HandMergeParams): NewIntervention | undefined {
+  return isMergedByHand(workerRanMerge)
+    ? {
+        id: `merge:${mergeId}`,
+        kind: 'merge',
+        by: mergedBy?.login,
+        at: mergedAt === null ? undefined : timeOf(mergedAt),
+        cause: url
+      }
+    : undefined
+}
+
+export function personCommentOf(
+  { id, url, createdAt, author }: PersonComment,
+  viewerLogin: string
+): NewIntervention | undefined {
+  return isAPerson(author, viewerLogin)
+    ? {
+        id: `comment:${id}`,
+        kind: 'message',
+        by: author?.login,
+        at: timeOf(createdAt),
+        cause: url
+      }
+    : undefined
+}

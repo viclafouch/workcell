@@ -34,6 +34,7 @@ type SessionBodyProps = {
   startedWorkers?: React.ReactNode
   ticket?: React.ReactNode
   pullRequest?: React.ReactNode
+  interventions?: React.ReactNode
 }
 
 const EMPTY_FEEDBACK: FeedbackPluginState['reports'] = []
@@ -75,7 +76,8 @@ const SessionBody = ({
   agentName,
   startedWorkers,
   ticket,
-  pullRequest
+  pullRequest,
+  interventions
 }: SessionBodyProps) => {
   const isWide = useIsWideScreen()
   const messages = useSelector(view.store, (state) => {
@@ -164,6 +166,9 @@ const SessionBody = ({
         <>
           <Pane value="work" className="flex flex-col gap-8">
             <PlanStep state={todos} />
+            {interventions === undefined ? null : (
+              <PanelSection title="Interventions">{interventions}</PanelSection>
+            )}
             <PanelSection title="Sandbox setup">
               <SetupSteps events={setupEvents} />
             </PanelSection>
@@ -276,6 +281,7 @@ type SessionPanelProps = {
   startedWorkers?: React.ReactNode
   ticket?: React.ReactNode
   pullRequest?: React.ReactNode
+  interventions?: React.ReactNode
 }
 
 export const SessionPanel = ({
@@ -286,7 +292,8 @@ export const SessionPanel = ({
   agentName,
   startedWorkers,
   ticket,
-  pullRequest
+  pullRequest,
+  interventions
 }: SessionPanelProps) => {
   const view = useSessionView({ harness, threadId, isThreadActive })
 
@@ -304,6 +311,7 @@ export const SessionPanel = ({
           startedWorkers={startedWorkers}
           ticket={ticket}
           pullRequest={pullRequest}
+          interventions={interventions}
         />
       )}
     </div>

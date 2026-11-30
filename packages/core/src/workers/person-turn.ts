@@ -29,17 +29,20 @@ function answerWordsOf(response: unknown) {
     : undefined
 }
 
-type PersonTurn = { isPerson: boolean; words?: string }
+type PersonTurn = { isPerson: boolean; words?: string; sender?: string }
 
 export function createPersonTurn() {
   let turn: PersonTurn = { isPerson: false }
 
   const start = ({
     inputId,
-    message
-  }: Pick<TurnInfo, 'inputId' | 'message'>) => {
+    message,
+    sender
+  }: Pick<TurnInfo, 'inputId' | 'message' | 'sender'>) => {
     const isPerson = inputId?.startsWith(PERSON_INPUT) === true
-    turn = { isPerson, words: isPerson ? wordsOf(message) : undefined }
+    turn = isPerson
+      ? { isPerson, words: wordsOf(message), sender: sender?.id }
+      : { isPerson }
   }
 
   const answers: ChatMiddleware<
@@ -80,6 +83,9 @@ export function createPersonTurn() {
     },
     withTheirWords: ({ value, cause }: TaskEnd): TaskEnd => {
       return { value, cause: value === 'success' ? turn.words : cause }
+    },
+    sender: () => {
+      return turn.sender
     }
   }
 }
