@@ -2,6 +2,7 @@ import { setTimeout } from 'node:timers/promises'
 import { z } from 'zod'
 import {
   startLoop,
+  type RecordInterventionParams,
   type ThreadLine,
   type UpdateWorkerParams,
   type WakeWorkerParams,
@@ -27,6 +28,7 @@ type LogLine = (details: Record<string, unknown>, message: string) => void
 
 export type WatchedWorker = {
   threadId: string
+  name?: string
   repository: string
   subject?: string
   branch?: string
@@ -35,6 +37,7 @@ export type WatchedWorker = {
   redCommits?: unknown
   mergeCommand?: unknown
   mergeRefusal?: unknown
+  workerRanMerge?: unknown
   starterId?: string
 }
 
@@ -45,6 +48,7 @@ type PullRequestWatcherParams = {
   wakeWorker: (wake: WakeWorkerParams) => Promise<void>
   postLine: (line: ThreadLine) => Promise<void>
   finishWorker: (finish: WorkerFinish) => Promise<boolean>
+  recordIntervention: (params: RecordInterventionParams) => Promise<void>
   pollIntervalMs: number
   logger: { info: LogLine; error: LogLine }
   lines?: PullRequestLines
@@ -136,32 +140,31 @@ async function recordRevision({
   }
 }
 
-export function createPullRequestWatcher({
-  github,
-  liveWorkers,
-  updateWorker,
+type ActionHandlerParams = Pick<
+  PullRequestWatcherParams,
+  | 'wakeWorker'
+  | 'postLine'
+  | 'updateWorker'
+  | 'finishWorker'
+  | 'recordIntervention'
+>
+
+function actionHandler({
   wakeWorker,
   postLine,
+  updateWorker,
   finishWorker,
-  pollIntervalMs,
-  logger,
-  lines,
-  reviewGate,
-  personChecks,
-  maxRedRounds,
-  merge
-}: PullRequestWatcherParams) {
-  const pullRequestNumbers = new Map<string, number>()
-  let sentInputIds = new Set<string>()
-  let failedJobsByRedHead = new Map<string, readonly FailedJob[]>()
-
-  const handle = async (
-    threadId: string,
-    { inputId, action }: PullRequestEvent
-  ) => {
+  recordIntervention
+}: ActionHandlerParams) {
+  return async (threadId: string, { inputId, action }: PullRequestEvent) => {
     switch (action.type) {
       case 'wake': {
-        const { delivery, message } = action
+        const { delivery, message, intervention } = action
+
+        if (intervention !== undefined) {
+          await recordIntervention({ threadId, intervention })
+        }
+
         await wakeWorker({ threadId, inputId, message, delivery })
 
         return true
@@ -185,15 +188,54 @@ export function createPullRequestWatcher({
 
         return true
       }
-      case 'finish': {
-        return finishWorker({
+      case 'intervene': {
+        await recordIntervention({
           threadId,
-          report: action.report,
-          outcome: action.outcome
+          intervention: action.intervention
         })
+
+        return true
+      }
+      case 'finish': {
+        const { report, outcome, intervention } = action
+
+        return finishWorker(
+          intervention === undefined
+            ? { threadId, report, outcome }
+            : { threadId, report, outcome, intervention }
+        )
       }
     }
   }
+}
+
+export function createPullRequestWatcher({
+  github,
+  liveWorkers,
+  updateWorker,
+  wakeWorker,
+  postLine,
+  finishWorker,
+  recordIntervention,
+  pollIntervalMs,
+  logger,
+  lines,
+  reviewGate,
+  personChecks,
+  maxRedRounds,
+  merge
+}: PullRequestWatcherParams) {
+  const pullRequestNumbers = new Map<string, number>()
+  let sentInputIds = new Set<string>()
+  let failedJobsByRedHead = new Map<string, readonly FailedJob[]>()
+
+  const handle = actionHandler({
+    wakeWorker,
+    postLine,
+    updateWorker,
+    finishWorker,
+    recordIntervention
+  })
 
   const send = async (
     threadId: string,
@@ -346,8 +388,11 @@ export function createPullRequestWatcher({
       // oxlint-disable-next-line no-await-in-loop -- the revision is recorded before the events of the pull request reach the worker
       await recordRevision({ updateWorker, logger, worker, pullRequest })
 
+      const mergeMetadata = mergeMetadataSchema.safeParse(worker).data
       const events = pullRequestEvents({
         repository: worker.repository,
+        workerName: worker.name,
+        workerRanMerge: mergeMetadata?.workerRanMerge,
         pullRequest,
         viewerLogin,
         subject: worker.subject,
@@ -357,7 +402,7 @@ export function createPullRequestWatcher({
         failedJobs: await failedJobsOf(worker, pullRequest, redHeadsRead),
         personChecks,
         merge,
-        mergeRefusal: mergeMetadataSchema.safeParse(worker).data?.mergeRefusal,
+        mergeRefusal: mergeMetadata?.mergeRefusal,
         starterId: worker.starterId,
         redCommits:
           maxRedRounds === undefined

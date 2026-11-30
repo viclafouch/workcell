@@ -11,6 +11,25 @@ export type TaskOutcome = z.infer<typeof taskOutcomeSchema>
 
 export type TaskEnd = Pick<TaskOutcome, 'value' | 'cause'>
 
+export const interventionSchema = z.object({
+  id: z.string(),
+  kind: z.enum([
+    'message',
+    'answer',
+    'budget',
+    'approval',
+    'stop',
+    'commit',
+    'merge',
+    'takeover'
+  ]),
+  by: z.string().optional(),
+  at: z.number(),
+  cause: z.string().optional()
+})
+
+export type Intervention = z.infer<typeof interventionSchema>
+
 export const workerMetadataSchema = z.looseObject({
   name: z.string(),
   task: z.string(),
@@ -24,7 +43,8 @@ export const workerMetadataSchema = z.looseObject({
   inputId: z.string().optional(),
   report: z.string().optional(),
   startupMs: z.number().optional(),
-  outcome: taskOutcomeSchema.optional()
+  outcome: taskOutcomeSchema.optional(),
+  interventions: z.array(interventionSchema).optional()
 })
 
 export type WorkerMetadata = z.infer<typeof workerMetadataSchema>

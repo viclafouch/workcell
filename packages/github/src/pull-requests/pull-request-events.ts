@@ -3,12 +3,10 @@ import type {
   Maybe,
   MergeStateStatus,
   PullRequestReviewDecision,
-  PullRequestReviewState,
   StatusState
 } from '@octokit/graphql-schema'
-import type { TaskEnd, WakeWorkerParams } from '@workcell/core'
+import type { NewIntervention, TaskEnd, WakeWorkerParams } from '@workcell/core'
 import type {
-  Author,
   FailedJob,
   StatusContext,
   WatchedPullRequest
@@ -21,15 +19,22 @@ import {
   type PullRequestLines
 } from '#/prompts/github.ts'
 import { mergeCommandOf } from './merge-command.ts'
+import {
+  handMergeOf,
+  personCommentOf,
+  personCommitEvents
+} from './person-interventions.ts'
+import {
+  isAnAsk,
+  isAPerson,
+  isBot,
+  isOwnOrGhost,
+  mergeOutcome
+} from './pull-request-people.ts'
 
 const RED_STATES = new Set<StatusState>(['FAILURE', 'ERROR'])
 
 const FAILED_CHECK_RUN_STATES = new Set<CheckRunState>(['FAILURE', 'TIMED_OUT'])
-
-const REVIEW_STATES_THAT_WAKE = new Set<PullRequestReviewState>([
-  'CHANGES_REQUESTED',
-  'COMMENTED'
-])
 
 const END_TURN = 'Then end your turn.'
 
@@ -57,12 +62,24 @@ type PullRequestEventKind =
   | 'merged'
   | 'closed'
   | 'merge-refused'
+  | 'person-commit'
 
 type PullRequestAction =
-  | { type: 'wake'; delivery: WakeWorkerParams['delivery']; message: string }
+  | {
+      type: 'wake'
+      delivery: WakeWorkerParams['delivery']
+      message: string
+      intervention?: NewIntervention
+    }
   | { type: 'post'; line: string }
   | { type: 'merge'; command: string; message: string }
-  | { type: 'finish'; report: string; outcome: TaskEnd }
+  | { type: 'intervene'; intervention: NewIntervention }
+  | {
+      type: 'finish'
+      report: string
+      outcome: TaskEnd
+      intervention?: NewIntervention
+    }
 
 export type PullRequestEvent = {
   kind: PullRequestEventKind
@@ -71,16 +88,11 @@ export type PullRequestEvent = {
   redCommit?: string
 }
 
-type IsAnAskParams = Pick<
-  WatchedPullRequest['reviews']['nodes'][number],
-  'state' | 'body'
->
-
 type EventFacts = Pick<PullRequestEvent, 'kind' | 'action' | 'redCommit'> & {
   id: string
 }
 
-type EventOf = (facts: EventFacts) => PullRequestEvent
+export type EventOf = (facts: EventFacts) => PullRequestEvent
 
 export type ReviewGate = {
   context: string
@@ -107,6 +119,8 @@ type PullRequestEventsParams = {
   merge?: boolean
   mergeRefusal?: string
   starterId?: string
+  workerName?: string
+  workerRanMerge?: boolean
 }
 
 type RedCheckParams = {
@@ -118,21 +132,16 @@ type RedCheckParams = {
 
 function wake(
   delivery: WakeWorkerParams['delivery'],
-  message: string
+  message: string,
+  intervention?: NewIntervention
 ): PullRequestAction {
-  return { type: 'wake', delivery, message }
+  return intervention === undefined
+    ? { type: 'wake', delivery, message }
+    : { type: 'wake', delivery, message, intervention }
 }
 
 function post(line: string): PullRequestAction {
   return { type: 'post', line }
-}
-
-function isBot(author: Author) {
-  return author?.__typename === 'Bot'
-}
-
-function isOwnOrGhost(author: Author, viewerLogin: string) {
-  return author === null || author.login === viewerLogin
 }
 
 function statusesOf({ commits }: WatchedPullRequest): StatusContext[] {
@@ -466,13 +475,16 @@ function commentEvents(
     .filter(({ author }) => {
       return !isOwnOrGhost(author, viewerLogin)
     })
-    .map(({ id, url: commentUrl, author }) => {
+    .map((comment) => {
+      const { id, url: commentUrl, author } = comment
+
       return eventOf({
         kind: 'review-comment',
         id,
         action: wake(
           'steer',
-          `${author?.login} commented on a review thread of the pull request ${url}: ${commentUrl}. Read the thread with ${REVIEW_THREADS_TOOL_NAME}. Push a fix, or keep the code with a reason. Reply on the thread with ${REPLY_TOOL_NAME}, then resolve it with ${RESOLVE_TOOL_NAME}. ${END_TURN}`
+          `${author?.login} commented on a review thread of the pull request ${url}: ${commentUrl}. Read the thread with ${REVIEW_THREADS_TOOL_NAME}. Push a fix, or keep the code with a reason. Reply on the thread with ${REPLY_TOOL_NAME}, then resolve it with ${RESOLVE_TOOL_NAME}. ${END_TURN}`,
+          personCommentOf(comment, viewerLogin)
         )
       })
     })
@@ -480,13 +492,16 @@ function commentEvents(
     .filter(({ author }) => {
       return !isOwnOrGhost(author, viewerLogin) && !isBot(author)
     })
-    .map(({ id, url: commentUrl, author }) => {
+    .map((comment) => {
+      const { id, url: commentUrl, author } = comment
+
       return eventOf({
         kind: 'comment',
         id,
         action: wake(
           'steer',
-          `${author?.login} commented on the pull request ${url}: ${commentUrl}. Read the comment, then push a fix, or reply on the pull request. ${END_TURN}`
+          `${author?.login} commented on the pull request ${url}: ${commentUrl}. Read the comment, then push a fix, or reply on the pull request. ${END_TURN}`,
+          personCommentOf(comment, viewerLogin)
         )
       })
     })
@@ -494,7 +509,8 @@ function commentEvents(
     .filter((review) => {
       return isAPerson(review.author, viewerLogin) && isAnAsk(review)
     })
-    .map(({ id, url: reviewUrl, author, state }) => {
+    .map((review) => {
+      const { id, url: reviewUrl, author, state } = review
       const verdict =
         state === 'CHANGES_REQUESTED' ? ' and asked for changes' : ''
 
@@ -503,52 +519,13 @@ function commentEvents(
         id,
         action: wake(
           'steer',
-          `${author?.login} reviewed the pull request ${url}${verdict}: ${reviewUrl}. Read the review, then push a fix, or reply on the pull request. ${END_TURN}`
+          `${author?.login} reviewed the pull request ${url}${verdict}: ${reviewUrl}. Read the review, then push a fix, or reply on the pull request. ${END_TURN}`,
+          personCommentOf(review, viewerLogin)
         )
       })
     })
 
   return [...threadEvents, ...conversationEvents, ...reviewEvents]
-}
-
-function isAPerson(author: Author, viewerLogin: string) {
-  return !isOwnOrGhost(author, viewerLogin) && !isBot(author)
-}
-
-function isAnAsk({ state, body }: IsAnAskParams) {
-  return (
-    REVIEW_STATES_THAT_WAKE.has(state) &&
-    (state === 'CHANGES_REQUESTED' || body.trim() !== '')
-  )
-}
-
-function mergeOutcome(
-  { commits, reviewThreads, comments, reviews }: WatchedPullRequest,
-  viewerLogin: string
-): TaskEnd {
-  const lastCommit = commits.nodes.at(-1)?.commit.committedDate
-
-  if (lastCommit === undefined) {
-    return { value: 'success' }
-  }
-
-  const lastCommitAt = Temporal.Instant.from(lastCommit)
-  const asks = [
-    ...reviewThreads.nodes.flatMap(({ comments: threadComments }) => {
-      return threadComments.nodes
-    }),
-    ...comments.nodes,
-    ...reviews.nodes.filter(isAnAsk)
-  ]
-  const isFixedAfterAnAsk = asks.some(({ author, createdAt }) => {
-    return (
-      isAPerson(author, viewerLogin) &&
-      Temporal.Instant.compare(Temporal.Instant.from(createdAt), lastCommitAt) <
-        0
-    )
-  })
-
-  return { value: isFixedAfterAnAsk ? 'flawed' : 'success' }
 }
 
 function mergeQueueEvents(
@@ -574,40 +551,39 @@ function mergeQueueEvents(
   })
 }
 
-export function pullRequestEvents({
-  repository,
-  pullRequest,
-  viewerLogin,
-  subject,
-  lines = PULL_REQUEST_LINES,
-  reviewGate,
-  failedJobs = [],
-  personChecks = [],
-  redCommits,
-  merge = true,
-  mergeRefusal,
-  starterId
-}: PullRequestEventsParams): PullRequestEvent[] {
-  const { number, url, merged, closed, mergeCommit, mergeable, headRefOid } =
+function stateEvents(
+  {
+    pullRequest,
+    viewerLogin,
+    subject,
+    lines = PULL_REQUEST_LINES,
+    reviewGate,
+    failedJobs = [],
+    personChecks = [],
+    redCommits,
+    merge = true,
+    mergeRefusal,
+    starterId,
+    workerRanMerge
+  }: PullRequestEventsParams,
+  eventOf: EventOf
+): PullRequestEvent[] {
+  const { url, merged, closed, mergeCommit, mergeable, headRefOid } =
     pullRequest
-  const eventOf: EventOf = ({ kind, id, action, redCommit }) => {
-    return {
-      kind,
-      inputId: `github:${repository}#${number}:${kind}:${id}`,
-      action,
-      ...(redCommit === undefined ? {} : { redCommit })
-    }
-  }
 
   if (merged) {
+    const mergeId = mergeCommit?.oid ?? headRefOid
+    const handMerge = handMergeOf({ pullRequest, mergeId, workerRanMerge })
+
     return [
       eventOf({
         kind: 'merged',
-        id: mergeCommit?.oid ?? headRefOid,
+        id: mergeId,
         action: {
           type: 'finish',
           report: lines.merged({ pullRequestUrl: url, subject }),
-          outcome: mergeOutcome(pullRequest, viewerLogin)
+          outcome: mergeOutcome(pullRequest, viewerLogin),
+          ...(handMerge === undefined ? {} : { intervention: handMerge })
         }
       })
     ]
@@ -684,5 +660,24 @@ export function pullRequestEvents({
     ...conflictEvents,
     ...reviewGateEvents(pullRequest, reviewGate, eventOf),
     ...mergeQueueEvents(pullRequest, lines, eventOf)
+  ]
+}
+
+export function pullRequestEvents(
+  params: PullRequestEventsParams
+): PullRequestEvent[] {
+  const { repository, pullRequest, workerName } = params
+  const eventOf: EventOf = ({ kind, id, action, redCommit }) => {
+    return {
+      kind,
+      inputId: `github:${repository}#${pullRequest.number}:${kind}:${id}`,
+      action,
+      ...(redCommit === undefined ? {} : { redCommit })
+    }
+  }
+
+  return [
+    ...personCommitEvents(pullRequest, workerName, eventOf),
+    ...stateEvents(params, eventOf)
   ]
 }

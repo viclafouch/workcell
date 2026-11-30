@@ -7,6 +7,7 @@ import {
 } from '#/budget/budget.ts'
 import type { TaskEnd, WorkerMetadata } from '#/session/metadata.ts'
 import { taskAttributes } from '#/telemetry/worker-telemetry.ts'
+import { withIntervention, type NewIntervention } from './interventions.ts'
 import type { NamedWorker, WorkerLog } from './lifecycle.ts'
 import type { WorkerSandbox } from './worker-sandbox.ts'
 
@@ -18,6 +19,8 @@ export type WorkerEnd = {
   worker: NamedWorker
   report?: string
   outcome: TaskEnd
+  endedBy?: string
+  intervention?: NewIntervention
   spending: TaskSpending
   updateIndexEntry: (
     update: IndexEntryUpdate
@@ -36,10 +39,16 @@ type FinishStepsParams = WorkerEnd & {
   freePlace: () => void
 }
 
+function takeoverOf(by: string | undefined, cause: string | undefined) {
+  return { id: 'takeover', kind: 'takeover' as const, by, cause }
+}
+
 export function finishSteps({
   worker,
   report,
   outcome,
+  endedBy,
+  intervention,
   spending,
   updateIndexEntry,
   pricing,
@@ -69,8 +78,19 @@ export function finishSteps({
                   changedAt: Temporal.Now.instant().epochMilliseconds
                 }
 
+          const endInterventions = [
+            ...(intervention === undefined ? [] : [intervention]),
+            ...(outcome.value === 'manual'
+              ? [takeoverOf(endedBy, outcome.cause)]
+              : [])
+          ]
+
           return {
-            metadata: { ...current.metadata, report, outcome: taskOutcome }
+            metadata: endInterventions.reduce(withIntervention, {
+              ...current.metadata,
+              report,
+              outcome: taskOutcome
+            })
           }
         })
         const taskOutcome = entry?.metadata?.outcome

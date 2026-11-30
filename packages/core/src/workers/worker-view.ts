@@ -3,7 +3,11 @@ import type { HarnessHost, PendingWait, WaitKind } from '@tanstack/ai-harness'
 import { scrubSecrets } from '@tanstack/ai/byok'
 import { capUsdOf, spentUsdOf, type ModelPricing } from '#/budget/budget.ts'
 import type { BudgetLimits } from '#/budget/limits.ts'
-import { taskOutcomeSchema, type TaskOutcome } from '#/session/metadata.ts'
+import {
+  interventionSchema,
+  taskOutcomeSchema,
+  type TaskOutcome
+} from '#/session/metadata.ts'
 import type { WorkerHarness } from './harness.ts'
 import type { WorkerLifecycle } from './lifecycle.ts'
 import type { ListedWorker } from './live-workers.ts'
@@ -52,6 +56,7 @@ export const workerViewSchema = z.object({
     })
     .optional(),
   outcome: taskOutcomeSchema.omit({ costUsd: true }).optional(),
+  interventions: z.array(interventionSchema),
   sandbox: z
     .discriminatedUnion('state', [
       z.object({
@@ -190,7 +195,8 @@ export function workerViewOf(facts: WorkerFacts): WorkerView {
       return kind
     }),
     startupMs: worker.startupMs,
-    sandboxFailure
+    sandboxFailure,
+    interventions: worker.interventions ?? []
   }
 }
 
@@ -213,7 +219,8 @@ export function finishedWorkerViewOf({
     pullRequestRevision: worker.pullRequestRevision,
     waits: [],
     startupMs: worker.startupMs,
-    outcome
+    outcome,
+    interventions: worker.interventions ?? []
   }
 }
 

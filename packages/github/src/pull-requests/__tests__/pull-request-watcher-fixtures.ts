@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach } from 'vitest'
 import { z } from 'zod'
 import type { StatusState } from '@octokit/graphql-schema'
 import type {
+  RecordInterventionParams,
   ThreadLine,
   UpdateWorkerParams,
   WakeWorkerParams,
@@ -38,6 +39,7 @@ export const REPOSITORY = 'acme/app'
 
 export const WORKER = {
   threadId: 'thread-1',
+  name: 'Alpha',
   repository: REPOSITORY,
   subject: 'TASK-1',
   branch: 'task-1-login'
@@ -127,6 +129,9 @@ export function openPullRequest(
     mergeCommit: null,
     statusCheckRollup: rollup('SUCCESS'),
     commits: { nodes: [] },
+    history: { nodes: [] },
+    mergedBy: null,
+    mergedAt: null,
     reviewThreads: { nodes: [] },
     comments: { nodes: [] },
     reviews: { nodes: [] },
@@ -387,6 +392,7 @@ export function openWatcher({
   const wakes: WakeWorkerParams[] = []
   const posts: ThreadLine[] = []
   const finishes: WorkerFinish[] = []
+  const interventions: RecordInterventionParams[] = []
   const lines: string[] = []
   const record = (
     { error, ...details }: Record<string, unknown>,
@@ -435,6 +441,9 @@ export function openWatcher({
 
       return finishWorker(finish)
     },
+    recordIntervention: async (intervention) => {
+      interventions.push(intervention)
+    },
     reviewGate: REVIEW_GATE,
     personChecks: ['Validate risk'],
     maxRedRounds,
@@ -443,7 +452,16 @@ export function openWatcher({
     logger: { info: record, error: record }
   })
 
-  return { watcher, updates, revisions, wakes, posts, finishes, lines }
+  return {
+    watcher,
+    updates,
+    revisions,
+    wakes,
+    posts,
+    finishes,
+    interventions,
+    lines
+  }
 }
 
 export function serveGithubPerTest() {

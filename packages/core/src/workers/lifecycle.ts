@@ -587,6 +587,7 @@ export function createWorkerLifecycle({
             worker,
             report,
             outcome: personTurn.withTheirWords({ value: outcome, cause }),
+            endedBy: personTurn.sender(),
             spending: setupContext.session.snapshot(),
             updateIndexEntry: async (update) => {
               return setupContext.session.updateIndexEntry(update)

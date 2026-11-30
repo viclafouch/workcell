@@ -312,7 +312,9 @@ describe('the outcome of the task of a pull request', () => {
         })
       }
     ]
-    const { watcher, wakes, posts, finishes } = openWatcher()
+    const { watcher, wakes, posts, finishes } = openWatcher({
+      liveWorkers: [{ ...WORKER, workerRanMerge: true }]
+    })
 
     await pollTwice(watcher)
 

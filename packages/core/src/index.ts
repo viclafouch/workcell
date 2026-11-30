@@ -91,7 +91,9 @@ export {
 } from './workers/lifecycle.ts'
 export {
   agentMetadataSchema,
+  interventionSchema,
   workerMetadataSchema,
+  type Intervention,
   type TaskEnd,
   type TaskOutcome,
   type WorkerMetadata
@@ -142,12 +144,18 @@ export {
   type WorkerSandboxStep
 } from './workers/worker-sandbox.ts'
 export type {
+  NewIntervention,
+  RecordInterventionParams
+} from './workers/interventions.ts'
+export type {
   MessageWorkerParams,
-  OnWorkerStart,
   StopWorkerParams,
+  WorkerApproval
+} from './workers/person-inputs.ts'
+export type {
+  OnWorkerStart,
   UpdateWorkerParams,
   WakeWorkerParams,
-  WorkerApproval,
   WorkerFinish,
   WorkerTask,
   Workers

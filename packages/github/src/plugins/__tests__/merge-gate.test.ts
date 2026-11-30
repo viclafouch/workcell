@@ -126,11 +126,21 @@ describe('the merge gate of a worker', () => {
     expect(view.result).toContain('Viewed 42')
   })
 
-  it('records the answer of GitHub when it refuses the recorded command', async () => {
+  it('records the answer of GitHub when it refuses the recorded command, and no merge run', async () => {
     const run = await runBash(commandOf(REFUSED_URL), commandOf(REFUSED_URL))
 
     expect(run.metadata).toMatchObject({
       mergeRefusal: 'GraphQL: Pull request is not mergeable (mergePullRequest)'
     })
+    expect(run.metadata).not.toHaveProperty('workerRanMerge')
+  })
+
+  it('records that the worker runs the recorded merge before it runs, so its merge is not a merge by hand', async () => {
+    const run = await runBash(
+      commandOf(MERGEABLE_URL),
+      commandOf(MERGEABLE_URL)
+    )
+
+    expect(run.metadata).toMatchObject({ workerRanMerge: true })
   })
 })

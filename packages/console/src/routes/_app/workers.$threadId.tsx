@@ -3,6 +3,7 @@ import { createFileRoute, notFound } from '@tanstack/react-router'
 import { PullRequestPanel } from '#/components/pull-request/pull-request-panel.tsx'
 import { SessionPanel } from '#/components/session/session-panel.tsx'
 import { TicketPanel } from '#/components/ticket/ticket-panel.tsx'
+import { InterventionList } from '#/components/worker/intervention-list.tsx'
 import { useIsThreadActive } from '#/hooks/use-host-status.ts'
 import { openSessionView } from '#/lib/session-views.ts'
 import { listWorkersQueryOpts } from '#/queries/workers.ts'
@@ -42,6 +43,7 @@ const WorkerPage = () => {
           branch={worker.branch}
         />
       }
+      interventions={<InterventionList interventions={worker.interventions} />}
     />
   )
 }

@@ -54,6 +54,28 @@ test.describe('the panel of one worker', () => {
     expect(overflow).toBeLessThanOrEqual(0)
   })
 
+  test('a worker panel lists each time a person stepped in, and says so when nobody did', async ({
+    page
+  }) => {
+    await page.goto('/workers/worker-alpha-login-redirect')
+    await page.getByRole('tab', { name: 'Work' }).click()
+    const interventions = page.getByRole('list', {
+      name: 'Interventions of a person'
+    })
+
+    await expect(interventions.getByRole('listitem')).toHaveCount(2)
+    await expect(interventions).toContainText('Answer')
+    await expect(interventions).toContainText(
+      'Open the pull request as a draft or ready?'
+    )
+    await expect(interventions).toContainText('Commit by a person')
+
+    await page.goto('/workers/worker-delta-dark-mode')
+    await page.getByRole('tab', { name: 'Work' }).click()
+
+    await expect(page.getByText('Nobody stepped in.')).toBeVisible()
+  })
+
   test('a worker the host does not know shows the way back', async ({
     page
   }) => {

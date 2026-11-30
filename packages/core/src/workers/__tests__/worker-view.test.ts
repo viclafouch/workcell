@@ -121,7 +121,8 @@ describe('the view of a worker', () => {
       pullRequestRevision: undefined,
       waits: ['question'],
       startupMs: undefined,
-      sandboxFailure: undefined
+      sandboxFailure: undefined,
+      interventions: []
     })
   })
 
