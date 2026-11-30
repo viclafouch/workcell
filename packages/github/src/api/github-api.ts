@@ -2,6 +2,7 @@ import type {
   Actor,
   AddedToMergeQueueEvent,
   Bot,
+  BranchProtectionRule,
   CheckRunStateCount,
   EnterpriseUserAccount,
   StatusContext as GithubStatusContext,
@@ -11,7 +12,9 @@ import type {
   Organization,
   PullRequest,
   PullRequestReview,
+  RefUpdateRule,
   Repository,
+  RepositoryRule,
   Team,
   PullRequestReviewThread,
   RemovedFromMergeQueueEvent,
@@ -53,6 +56,10 @@ type TimelineItem =
   | (Required<Pick<RemovedFromMergeQueueEvent, '__typename' | 'id'>> &
       Pick<RemovedFromMergeQueueEvent, 'reason'>)
 
+type BaseRefRule = Pick<RepositoryRule, 'type'> & {
+  parameters: Maybe<{ allowedMergeMethods?: Maybe<string[]> }>
+}
+
 type RequestedReviewer =
   | Required<Pick<User, '__typename' | 'login'>>
   | Required<Pick<Team, '__typename' | 'slug'>>
@@ -71,7 +78,22 @@ export type WatchedPullRequest = Pick<
   | 'reviewDecision'
 > & {
   updatedAt: string
-  baseRepository: Maybe<Pick<Repository, 'viewerDefaultMergeMethod'>>
+  baseRepository: Maybe<
+    Pick<
+      Repository,
+      | 'viewerDefaultMergeMethod'
+      | 'mergeCommitAllowed'
+      | 'squashMergeAllowed'
+      | 'rebaseMergeAllowed'
+    >
+  >
+  baseRef: Maybe<{
+    rules: Maybe<{ nodes: Maybe<BaseRefRule>[] | null }>
+    branchProtectionRule: Maybe<
+      Pick<BranchProtectionRule, 'requiresLinearHistory'>
+    >
+    refUpdateRule: Maybe<Pick<RefUpdateRule, 'requiresLinearHistory'>>
+  }>
   reviewRequests: Maybe<{
     nodes: Maybe<{ requestedReviewer: Maybe<RequestedReviewer> }>[] | null
   }>
@@ -144,7 +166,12 @@ export type PullRequestRead =
 
 const WATCHED_PULL_REQUEST_FIELDS = `number url merged closed mergeable headRefOid updatedAt
       isDraft mergeStateStatus isInMergeQueue isMergeQueueEnabled reviewDecision
-      baseRepository { viewerDefaultMergeMethod }
+      baseRepository { viewerDefaultMergeMethod mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed }
+      baseRef {
+        rules(first: 100) { nodes { type parameters { ... on PullRequestParameters { allowedMergeMethods } } } }
+        branchProtectionRule { requiresLinearHistory }
+        refUpdateRule { requiresLinearHistory }
+      }
       reviewRequests(first: 20) {
         nodes { requestedReviewer { __typename ... on User { login } ... on Team { slug } } }
       }

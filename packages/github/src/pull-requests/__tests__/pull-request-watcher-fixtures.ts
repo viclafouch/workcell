@@ -45,6 +45,12 @@ const REVIEW_GATE: ReviewGate = {
   ]
 }
 
+export const EVERY_MERGE_METHOD = {
+  mergeCommitAllowed: true,
+  squashMergeAllowed: true,
+  rebaseMergeAllowed: true
+}
+
 export const PULL_REQUEST_URL = 'https://github.com/acme/app/pull/42'
 
 export const EARLIER = '2026-11-20T09:00:00Z'
@@ -123,7 +129,11 @@ export function openPullRequest(
     isMergeQueueEnabled: false,
     reviewDecision: null,
     reviewRequests: { nodes: [] },
-    baseRepository: { viewerDefaultMergeMethod: 'SQUASH' },
+    baseRepository: {
+      viewerDefaultMergeMethod: 'SQUASH',
+      ...EVERY_MERGE_METHOD
+    },
+    baseRef: null,
     ...changes
   }
 }

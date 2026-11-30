@@ -337,7 +337,13 @@ describe('the review threads tool of a worker', () => {
         isMergeQueueEnabled: false,
         reviewDecision: null,
         reviewRequests: { nodes: [] },
-        baseRepository: { viewerDefaultMergeMethod: 'SQUASH' },
+        baseRepository: {
+          viewerDefaultMergeMethod: 'SQUASH',
+          mergeCommitAllowed: true,
+          squashMergeAllowed: true,
+          rebaseMergeAllowed: true
+        },
+        baseRef: null,
         statusCheckRollup: {
           state: 'SUCCESS',
           contexts: { checkRunCountsByState: [] }

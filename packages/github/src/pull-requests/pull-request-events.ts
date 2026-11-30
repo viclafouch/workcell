@@ -12,6 +12,7 @@ import {
   REVIEW_THREADS_TOOL_NAME,
   type PullRequestLines
 } from '#/prompts/github.ts'
+import { mergeCommandOf } from './merge-command.ts'
 
 const RED_STATES = new Set(['FAILURE', 'ERROR'])
 
@@ -261,12 +262,6 @@ function redCheckEvents(
   return [...wakeEvents, ...personEvents]
 }
 
-const MERGE_METHOD_FLAGS = {
-  MERGE: '--merge',
-  SQUASH: '--squash',
-  REBASE: '--rebase'
-} as const
-
 const REVIEW_DECISIONS_THAT_WAIT = new Set([
   'REVIEW_REQUIRED',
   'CHANGES_REQUESTED'
@@ -315,25 +310,6 @@ function isReady(
       return isResolved
     })
   )
-}
-
-function mergeCommandOf({
-  url,
-  headRefOid,
-  isMergeQueueEnabled,
-  baseRepository
-}: WatchedPullRequest) {
-  const method = isMergeQueueEnabled
-    ? []
-    : [MERGE_METHOD_FLAGS[baseRepository?.viewerDefaultMergeMethod ?? 'MERGE']]
-
-  return [
-    'gh pr merge',
-    url,
-    ...method,
-    '--match-head-commit',
-    headRefOid
-  ].join(' ')
 }
 
 function readyEvents(
