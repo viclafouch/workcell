@@ -9,7 +9,11 @@ import {
   onTestFinished
 } from 'vitest'
 import { z } from 'zod'
-import { testOctokit } from '#/api/__tests__/test-octokit.ts'
+import {
+  notFoundError,
+  refuseInvalidQuery,
+  testOctokit
+} from '#/api/__tests__/test-octokit.ts'
 import { githubPullRequests } from '#/pull-requests/pull-request-details.ts'
 
 const GITHUB_TOKEN = 'github_pat_details'
@@ -225,6 +229,7 @@ const JOBS = new Map(
 )
 
 const graphqlSchema = z.object({
+  query: z.string(),
   variables: z.object({
     owner: z.string(),
     name: z.string(),
@@ -243,21 +248,23 @@ const refusedActions = () => {
 
 const network = setupServer(
   http.post('https://api.github.com/graphql', async ({ request }) => {
-    const { variables } = graphqlSchema.parse(await request.json())
+    const { query, variables } = graphqlSchema.parse(await request.json())
     const pullRequest = PULL_REQUESTS.get(variables.number)
 
-    return pullRequest === undefined
-      ? HttpResponse.json({
-          data: { repository: { pullRequest: null } },
-          errors: [
-            {
-              type: 'NOT_FOUND',
-              path: ['repository', 'pullRequest'],
-              message: `Could not resolve to a PullRequest with the number of ${variables.number}.`
-            }
-          ]
-        })
-      : HttpResponse.json({ data: { repository: { pullRequest } } })
+    return (
+      refuseInvalidQuery(query) ??
+      (pullRequest === undefined
+        ? HttpResponse.json({
+            data: { repository: { pullRequest: null } },
+            errors: [
+              notFoundError(
+                ['repository', 'pullRequest'],
+                `Could not resolve to a PullRequest with the number of ${variables.number}.`
+              )
+            ]
+          })
+        : HttpResponse.json({ data: { repository: { pullRequest } } }))
+    )
   }),
   http.get(
     'https://api.github.com/repos/acme/app/actions/runs',

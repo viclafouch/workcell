@@ -69,7 +69,13 @@ function pullRequestWith(
     isMergeQueueEnabled: false,
     reviewDecision: null,
     reviewRequests: { nodes: [] },
-    baseRepository: { viewerDefaultMergeMethod: 'SQUASH' },
+    baseRepository: {
+      viewerDefaultMergeMethod: 'SQUASH',
+      mergeCommitAllowed: true,
+      squashMergeAllowed: true,
+      rebaseMergeAllowed: true
+    },
+    baseRef: null,
     ...changes
   }
 }

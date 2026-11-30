@@ -75,7 +75,7 @@ export function githubFeedbackIssues({
       labels: reportLabels.map(({ name }) => {
         return name
       }),
-      request: { signal }
+      request: { signal, retries: 0 }
     })
   }
 }

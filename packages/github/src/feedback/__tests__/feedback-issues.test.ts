@@ -38,7 +38,7 @@ const REFUSED_PUSH_REPORT = {
   expected: 'The refusal names the branch I can push to.',
   tool: 'bash',
   source: 'agent'
-}
+} as const
 
 const issueBodySchema = z.object({
   title: z.string(),
@@ -61,6 +61,8 @@ const labelColors = new Map<string, string>()
 const labelRequests: string[] = []
 
 const issueHold = { isOn: false }
+
+const issueAnswer = { isBadGateway: false }
 
 const network = setupServer(
   http.post(LABELS_URL, async ({ request }) => {
@@ -99,6 +101,10 @@ const network = setupServer(
 
     if (issueHold.isOn) {
       await new Promise(() => {})
+    }
+
+    if (issueAnswer.isBadGateway) {
+      return HttpResponse.json({ message: 'Bad Gateway' }, { status: 502 })
     }
 
     return HttpResponse.json(
@@ -251,6 +257,33 @@ describe('the feedback issues of GitHub', () => {
     expect(issue?.title).toBe(
       '🤔 git push origin main was refused git push origin main was refused git push origin main was…'
     )
+  })
+
+  it('opens no second issue when GitHub creates it and answers with a server error', async () => {
+    issueAnswer.isBadGateway = true
+    const deliver = feedbackIssues()
+
+    try {
+      await expect(
+        deliver(
+          {
+            ...REFUSED_PUSH_REPORT,
+            id: 'feedback-1',
+            at: '2026-11-01T10:00:00Z',
+            harness: 'workcell/worker',
+            model: 'fake',
+            threadId: WORKER_THREAD,
+            runId: 'run-1',
+            version: '0.0.0'
+          },
+          { signal: new AbortController().signal }
+        )
+      ).rejects.toMatchObject({ status: 502 })
+    } finally {
+      issueAnswer.isBadGateway = false
+    }
+
+    expect(openedIssues).toHaveLength(1)
   })
 
   it('opens no second issue when the host restarts during the call', async () => {

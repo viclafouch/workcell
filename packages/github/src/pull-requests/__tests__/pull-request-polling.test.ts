@@ -12,6 +12,8 @@ import {
   openPullRequest,
   status,
   checks,
+  rollup,
+  workflowRuns,
   openWatcher,
   serveGithubPerTest,
   pollTwice,
@@ -20,6 +22,71 @@ import {
 
 describe('the pull request watch', () => {
   serveGithubPerTest()
+
+  it('keeps watching the other pull requests when GitHub cannot find the repository of one worker', async () => {
+    githubFake.pullRequests = [
+      {
+        repository: REPOSITORY,
+        branch: WORKER.branch,
+        pullRequest: openPullRequest()
+      }
+    ]
+    githubFake.missingRepositories = ['acme/moved']
+    const { watcher, updates } = openWatcher({
+      liveWorkers: [
+        {
+          threadId: 'thread-moved',
+          repository: 'acme/moved',
+          branch: 'task-2'
+        },
+        WORKER
+      ]
+    })
+
+    await pollTwice(watcher)
+
+    expect(updates).toContainEqual({
+      threadId: WORKER.threadId,
+      metadata: {
+        mergeCommand: `gh pr merge ${PULL_REQUEST_URL} --squash --match-head-commit head-1`
+      }
+    })
+  })
+
+  it('reads the failed jobs of a run on every page of its jobs', async () => {
+    githubFake.pullRequests = [
+      {
+        repository: REPOSITORY,
+        branch: WORKER.branch,
+        pullRequest: openPullRequest({
+          statusCheckRollup: rollup('FAILURE', 1)
+        })
+      }
+    ]
+    githubFake.workflowRuns = workflowRuns({
+      workflow: 'tests',
+      conclusion: 'failure',
+      jobs: [
+        ...Array.from({ length: 100 }, (_, index) => {
+          return { name: `shard ${index + 1}`, conclusion: 'success' }
+        }),
+        { name: 'shard 101', conclusion: 'failure' }
+      ]
+    })
+    const { watcher, wakes } = openWatcher()
+
+    await pollTwice(watcher)
+
+    expect(
+      wakes.map(({ message }) => {
+        return message
+      })
+    ).toStrictEqual([
+      expect.stringContaining(
+        'The job "shard 101" failed: https://github.com/acme/app/actions/runs/1/job/shard%20101.'
+      )
+    ])
+  })
 
   it('sends again after a host restart the same input ids, so the worker store drops the duplicates', async () => {
     githubFake.pullRequests = [

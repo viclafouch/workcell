@@ -2,6 +2,7 @@ import type {
   Actor,
   AddedToMergeQueueEvent,
   Bot,
+  BranchProtectionRule,
   CheckRunStateCount,
   EnterpriseUserAccount,
   StatusContext as GithubStatusContext,
@@ -10,8 +11,11 @@ import type {
   Maybe,
   Organization,
   PullRequest,
+  PullRequestParameters,
   PullRequestReview,
+  RefUpdateRule,
   Repository,
+  RepositoryRule,
   Team,
   PullRequestReviewThread,
   RemovedFromMergeQueueEvent,
@@ -19,7 +23,11 @@ import type {
   StatusCheckRollupContextConnection,
   User
 } from '@octokit/graphql-schema'
-import { splitRepository, type GithubOctokit } from './github-octokit.ts'
+import {
+  dataOnNotFound,
+  splitRepository,
+  type GithubOctokit
+} from './github-octokit.ts'
 
 const ACTIONS_PAGE_SIZE = 100
 
@@ -53,6 +61,10 @@ type TimelineItem =
   | (Required<Pick<RemovedFromMergeQueueEvent, '__typename' | 'id'>> &
       Pick<RemovedFromMergeQueueEvent, 'reason'>)
 
+type BaseRefRule = Pick<RepositoryRule, 'type'> & {
+  parameters: Maybe<Pick<PullRequestParameters, 'allowedMergeMethods'>>
+}
+
 type RequestedReviewer =
   | Required<Pick<User, '__typename' | 'login'>>
   | Required<Pick<Team, '__typename' | 'slug'>>
@@ -71,7 +83,22 @@ export type WatchedPullRequest = Pick<
   | 'reviewDecision'
 > & {
   updatedAt: string
-  baseRepository: Maybe<Pick<Repository, 'viewerDefaultMergeMethod'>>
+  baseRepository: Maybe<
+    Pick<
+      Repository,
+      | 'viewerDefaultMergeMethod'
+      | 'mergeCommitAllowed'
+      | 'squashMergeAllowed'
+      | 'rebaseMergeAllowed'
+    >
+  >
+  baseRef: Maybe<{
+    rules: Maybe<{ nodes: Maybe<BaseRefRule>[] | null }>
+    branchProtectionRule: Maybe<
+      Pick<BranchProtectionRule, 'requiresLinearHistory'>
+    >
+    refUpdateRule: Maybe<Pick<RefUpdateRule, 'requiresLinearHistory'>>
+  }>
   reviewRequests: Maybe<{
     nodes: Maybe<{ requestedReviewer: Maybe<RequestedReviewer> }>[] | null
   }>
@@ -118,7 +145,7 @@ type PullRequestSelection =
 
 type WatchData = { viewer: Pick<User, 'login'> } & Record<
   `pr${number}`,
-  PullRequestSelection
+  Maybe<PullRequestSelection>
 >
 
 export type PullRequestHeadRef = { repository: string; branch: string }
@@ -144,7 +171,12 @@ export type PullRequestRead =
 
 const WATCHED_PULL_REQUEST_FIELDS = `number url merged closed mergeable headRefOid updatedAt
       isDraft mergeStateStatus isInMergeQueue isMergeQueueEnabled reviewDecision
-      baseRepository { viewerDefaultMergeMethod }
+      baseRepository { viewerDefaultMergeMethod mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed }
+      baseRef {
+        rules(first: 100) { nodes { type parameters { ... on PullRequestParameters { allowedMergeMethods } } } }
+        branchProtectionRule { requiresLinearHistory }
+        refUpdateRule { requiresLinearHistory }
+      }
       reviewRequests(first: 20) {
         nodes { requestedReviewer { __typename ... on User { login } ... on Team { slug } } }
       }
@@ -201,8 +233,14 @@ function watchQuery(heads: readonly PullRequestHead[]) {
   }
 }
 
-function readOf(selection: PullRequestSelection | undefined): PullRequestRead {
-  if (selection !== undefined && 'pullRequests' in selection) {
+function readOf(
+  selection: Maybe<PullRequestSelection> | undefined
+): PullRequestRead {
+  if (
+    selection !== undefined &&
+    selection !== null &&
+    'pullRequests' in selection
+  ) {
     const [found] = selection.pullRequests.nodes
 
     return found === undefined
@@ -225,7 +263,9 @@ function readOf(selection: PullRequestSelection | undefined): PullRequestRead {
 export function createGithubApi(octokit: GithubOctokit) {
   const readPullRequests = async (heads: readonly PullRequestHead[]) => {
     const { query, variables } = watchQuery(heads)
-    const data = await octokit.graphql<WatchData>(query, variables)
+    const data = await dataOnNotFound(
+      octokit.graphql<WatchData>(query, variables)
+    )
 
     return {
       viewerLogin: data.viewer.login,
@@ -240,7 +280,7 @@ export function createGithubApi(octokit: GithubOctokit) {
     headSha
   }: ReadFailedJobsParams): Promise<FailedJob[]> => {
     const { owner, repo } = splitRepository(repository)
-    const { data } = await octokit.request(
+    const workflowRuns = await octokit.paginate(
       'GET /repos/{owner}/{repo}/actions/runs',
       {
         owner,
@@ -250,7 +290,7 @@ export function createGithubApi(octokit: GithubOctokit) {
         per_page: ACTIONS_PAGE_SIZE
       }
     )
-    const newestFirst = data.workflow_runs.toSorted((first, second) => {
+    const newestFirst = workflowRuns.toSorted((first, second) => {
       return Number(second.id) - Number(first.id)
     })
     const latestRuns = newestFirst.filter((run, index) => {
@@ -264,8 +304,8 @@ export function createGithubApi(octokit: GithubOctokit) {
       return !RUN_CONCLUSIONS_WITHOUT_FAILURE.has(conclusion ?? '')
     })
     const jobsOfRuns = await Promise.all(
-      runsToRead.map(async ({ id }) => {
-        const { data: jobsOfRun } = await octokit.request(
+      runsToRead.map(({ id }) => {
+        return octokit.paginate(
           'GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs',
           {
             owner,
@@ -275,8 +315,6 @@ export function createGithubApi(octokit: GithubOctokit) {
             per_page: ACTIONS_PAGE_SIZE
           }
         )
-
-        return jobsOfRun.jobs
       })
     )
 

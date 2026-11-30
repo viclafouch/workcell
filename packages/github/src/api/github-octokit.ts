@@ -1,4 +1,5 @@
 import { Octokit } from '@octokit/core'
+import { GraphqlResponseError } from '@octokit/graphql'
 import { paginateGraphQL } from '@octokit/plugin-paginate-graphql'
 import { paginateRest } from '@octokit/plugin-paginate-rest'
 import { retry } from '@octokit/plugin-retry'
@@ -50,6 +51,31 @@ export async function undefinedOnStatus<Answer>(
   } catch (error) {
     if (error instanceof RequestError && error.status === status) {
       return
+    }
+
+    throw error
+  }
+}
+
+function matchIsNotFoundWithData<Data>(
+  error: unknown
+): error is GraphqlResponseError<Data> {
+  return (
+    error instanceof GraphqlResponseError &&
+    error.data !== null &&
+    error.data !== undefined &&
+    error.errors?.every(({ type }) => {
+      return type === 'NOT_FOUND'
+    }) === true
+  )
+}
+
+export async function dataOnNotFound<Data>(request: Promise<Data>) {
+  try {
+    return await request
+  } catch (error) {
+    if (matchIsNotFoundWithData<Data>(error)) {
+      return error.data
     }
 
     throw error

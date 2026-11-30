@@ -15,7 +15,11 @@ import {
   TEST_STARTER,
   type ToolCall
 } from '@workcell/core/testing'
-import { testOctokit } from '#/api/__tests__/test-octokit.ts'
+import {
+  notFoundError,
+  refuseInvalidQuery,
+  testOctokit
+} from '#/api/__tests__/test-octokit.ts'
 import { createGithubReader } from '#/api/github-reader.ts'
 import { createReviewThreadWriter } from '#/api/review-thread-writer.ts'
 import { reviewThreadTools } from '#/plugins/review-threads.ts'
@@ -211,7 +215,26 @@ const network = setupServer(
     const body = graphqlBodySchema.parse(await request.json())
     graphqlBodies.push(body)
 
-    return HttpResponse.json({ data: graphqlData(body) })
+    const isUnknownThread =
+      operationOf(body) === 'query ReviewThreadTarget' &&
+      !THREAD_NODES.has(String(body.variables.threadId))
+
+    return (
+      refuseInvalidQuery(body.query) ??
+      HttpResponse.json({
+        data: graphqlData(body),
+        ...(isUnknownThread
+          ? {
+              errors: [
+                notFoundError(
+                  ['node'],
+                  `Could not resolve to a node with the global id of '${String(body.variables.threadId)}'`
+                )
+              ]
+            }
+          : {})
+      })
+    )
   }),
   http.get(`${GITHUB_API}/repos/acme/app/pulls`, ({ request }) => {
     const { searchParams } = new URL(request.url)
@@ -337,7 +360,13 @@ describe('the review threads tool of a worker', () => {
         isMergeQueueEnabled: false,
         reviewDecision: null,
         reviewRequests: { nodes: [] },
-        baseRepository: { viewerDefaultMergeMethod: 'SQUASH' },
+        baseRepository: {
+          viewerDefaultMergeMethod: 'SQUASH',
+          mergeCommitAllowed: true,
+          squashMergeAllowed: true,
+          rebaseMergeAllowed: true
+        },
+        baseRef: null,
         statusCheckRollup: {
           state: 'SUCCESS',
           contexts: { checkRunCountsByState: [] }
@@ -467,23 +496,32 @@ describe('the review threads tool of a worker', () => {
     ).toStrictEqual([BOT_THREAD_ID])
   })
 
-  it('refuses to reply on or resolve a thread of another pull request, and writes nothing on GitHub', async () => {
-    const reply = await callTool({
-      name: REPLY_TOOL_NAME,
-      input: { threadId: OTHER_THREAD_ID, body: FIX_REPLY }
-    })
-    const resolve = await callTool({
-      name: RESOLVE_TOOL_NAME,
-      input: { threadId: OTHER_THREAD_ID }
-    })
+  it.each([
+    { thread: 'a thread of another pull request', threadId: OTHER_THREAD_ID },
+    {
+      thread: 'a thread id that GitHub does not know',
+      threadId: 'PRRT_kwDOunknown'
+    }
+  ])(
+    'refuses to reply on or resolve $thread, and writes nothing on GitHub',
+    async ({ threadId }) => {
+      const reply = await callTool({
+        name: REPLY_TOOL_NAME,
+        input: { threadId, body: FIX_REPLY }
+      })
+      const resolve = await callTool({
+        name: RESOLVE_TOOL_NAME,
+        input: { threadId }
+      })
 
-    const refusal = `${OTHER_THREAD_ID} is not a review thread of your pull request #${PULL_REQUEST_NUMBER}.`
+      const refusal = `${threadId} is not a review thread of your pull request #${PULL_REQUEST_NUMBER}.`
 
-    expect(reply.result).toContain(refusal)
-    expect(resolve.result).toContain(refusal)
-    expect(replies).toStrictEqual([])
-    expect(mutations()).toStrictEqual([])
-  })
+      expect(reply.result).toContain(refusal)
+      expect(resolve.result).toContain(refusal)
+      expect(replies).toStrictEqual([])
+      expect(mutations()).toStrictEqual([])
+    }
+  )
 
   it.each([REPLY_TOOL_NAME, RESOLVE_TOOL_NAME])(
     'blocks %s in plan mode',

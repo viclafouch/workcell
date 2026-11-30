@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import type { PullRequestAllowedMergeMethods } from '@octokit/graphql-schema'
+import type { WatchedPullRequest } from '#/api/github-api.ts'
 import {
+  EVERY_MERGE_METHOD,
   REPOSITORY,
   WORKER,
   PULL_REQUEST_URL,
@@ -284,4 +287,121 @@ describe('the merge of a ready pull request', () => {
 
     expect([...blocked.wakes, ...unstable.wakes]).toStrictEqual([])
   })
+})
+
+type BaseRef = NonNullable<WatchedPullRequest['baseRef']>
+
+type MergeMethodCase = {
+  base: string
+  baseRepository: WatchedPullRequest['baseRepository']
+  baseRef?: Partial<BaseRef>
+  method: string
+}
+
+const NO_SQUASH = {
+  viewerDefaultMergeMethod: 'MERGE',
+  mergeCommitAllowed: true,
+  squashMergeAllowed: false,
+  rebaseMergeAllowed: true
+} as const
+
+function pullRequestRule(
+  allowedMergeMethods: PullRequestAllowedMergeMethods[]
+): Partial<BaseRef> {
+  return {
+    rules: {
+      nodes: [{ type: 'PULL_REQUEST', parameters: { allowedMergeMethods } }]
+    }
+  }
+}
+
+const MERGE_METHOD_CASES: MergeMethodCase[] = [
+  {
+    base: 'whose rules allow squash only, whatever the default of the viewer',
+    baseRepository: {
+      viewerDefaultMergeMethod: 'MERGE',
+      ...EVERY_MERGE_METHOD
+    },
+    baseRef: pullRequestRule(['SQUASH']),
+    method: 'squash'
+  },
+  {
+    base: 'with a linear history rule',
+    baseRepository: NO_SQUASH,
+    baseRef: {
+      rules: { nodes: [{ type: 'REQUIRED_LINEAR_HISTORY', parameters: null }] }
+    },
+    method: 'rebase'
+  },
+  {
+    base: 'whose classic protection requires a linear history',
+    baseRepository: NO_SQUASH,
+    baseRef: { branchProtectionRule: { requiresLinearHistory: true } },
+    method: 'rebase'
+  },
+  {
+    base: 'whose classic protection requires a linear history of every viewer',
+    baseRepository: NO_SQUASH,
+    baseRef: { refUpdateRule: { requiresLinearHistory: true } },
+    method: 'rebase'
+  },
+  {
+    base: 'whose repository settings turn off the default of the viewer',
+    baseRepository: {
+      viewerDefaultMergeMethod: 'SQUASH',
+      mergeCommitAllowed: false,
+      squashMergeAllowed: false,
+      rebaseMergeAllowed: true
+    },
+    method: 'rebase'
+  },
+  {
+    base: 'whose rules allow the default of the viewer',
+    baseRepository: {
+      viewerDefaultMergeMethod: 'REBASE',
+      ...EVERY_MERGE_METHOD
+    },
+    baseRef: pullRequestRule(['SQUASH', 'REBASE']),
+    method: 'rebase'
+  },
+  {
+    base: 'whose rules allow no method the repository settings allow, so GitHub refuses the default of the viewer',
+    baseRepository: {
+      viewerDefaultMergeMethod: 'MERGE',
+      mergeCommitAllowed: true,
+      squashMergeAllowed: true,
+      rebaseMergeAllowed: false
+    },
+    baseRef: pullRequestRule(['REBASE']),
+    method: 'merge'
+  }
+]
+
+describe('the merge method of a ready pull request', () => {
+  serveGithubPerTest()
+
+  it.each(MERGE_METHOD_CASES)(
+    'records the $method method on a branch $base',
+    async ({ baseRepository, baseRef, method }) => {
+      githubFake.pullRequests = onTheBranch({
+        baseRepository,
+        baseRef: {
+          rules: null,
+          branchProtectionRule: null,
+          refUpdateRule: null,
+          ...baseRef
+        }
+      })
+      const { watcher, updates } = openWatcher()
+
+      await pollTwice(watcher)
+
+      expect(updates).toContainEqual({
+        threadId: WORKER.threadId,
+        metadata: {
+          mergeCommand: `gh pr merge ${PULL_REQUEST_URL} --${method} --match-head-commit head-1`
+        }
+      })
+    }
+  )
 })
