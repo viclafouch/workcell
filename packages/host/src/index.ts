@@ -24,7 +24,8 @@ export {
   type ModelRole
 } from './models/config.ts'
 export { createModels } from './models/models.ts'
-export { defineLaunchAgent } from './service/launch-agent.ts'
+export { defineLaunchAgent, runServiceCommand } from './service/launch-agent.ts'
+export { runSetSecretCommand } from './secrets/set-secret-command.ts'
 export { keepMachineAwake } from './service/keep-awake.ts'
 export { runHost } from './service/run-host.ts'
 export { type HttpRoute, openHttpLayer } from './service/http-layer.ts'

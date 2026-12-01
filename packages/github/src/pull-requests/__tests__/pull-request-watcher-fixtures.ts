@@ -102,6 +102,7 @@ type GithubFake = {
   actionsReads: string[]
   actionsRefused: boolean
   missingRepositories: string[]
+  branchProtectionHidden: boolean
 }
 
 export const githubFake: GithubFake = {
@@ -110,7 +111,8 @@ export const githubFake: GithubFake = {
   requests: 0,
   actionsReads: [],
   actionsRefused: false,
-  missingRepositories: []
+  missingRepositories: [],
+  branchProtectionHidden: false
 }
 
 const variablesSchema = z.record(z.string(), z.union([z.string(), z.number()]))
@@ -241,6 +243,33 @@ function actionsRead(request: Request) {
       )
 }
 
+function hideBranchProtection(
+  data: Record<string, unknown>,
+  indexes: readonly number[]
+) {
+  return indexes.flatMap((index) => {
+    const baseRef = z
+      .object({
+        pullRequest: z.looseObject({ baseRef: z.looseObject({}).nullable() })
+      })
+      .safeParse(data[`pr${index}`]).data?.pullRequest.baseRef
+
+    if (baseRef === null || baseRef === undefined) {
+      return []
+    }
+
+    baseRef.branchProtectionRule = null
+
+    return [
+      {
+        type: 'FORBIDDEN',
+        path: [`pr${index}`, 'pullRequest', 'baseRef', 'branchProtectionRule'],
+        message: 'Resource not accessible by personal access token'
+      }
+    ]
+  })
+}
+
 function selectionOf(
   variables: z.infer<typeof variablesSchema>,
   index: number
@@ -299,9 +328,14 @@ function watchAnswer(variables: z.infer<typeof variablesSchema>) {
       ]
     })
   )
-  const errors = indexes.filter(isMissing).map((index) => {
-    return notFoundError([`pr${index}`], 'Could not resolve to a Repository.')
-  })
+  const errors = [
+    ...indexes.filter(isMissing).map((index) => {
+      return notFoundError([`pr${index}`], 'Could not resolve to a Repository.')
+    }),
+    ...(githubFake.branchProtectionHidden
+      ? hideBranchProtection(data, indexes)
+      : [])
+  ]
 
   return HttpResponse.json({
     data: { viewer: { login: VIEWER }, ...data },
@@ -374,6 +408,7 @@ type OpenWatcherParams = {
   refusedUpdates?: number
   maxRedRounds?: number
   merge?: boolean
+  withChat?: boolean
 }
 
 export function openWatcher({
@@ -383,7 +418,8 @@ export function openWatcher({
   },
   refusedUpdates = 0,
   maxRedRounds,
-  merge
+  merge,
+  withChat = true
 }: OpenWatcherParams = {}) {
   let updatesToRefuse = refusedUpdates
   const workers = [...liveWorkers]
@@ -433,9 +469,11 @@ export function openWatcher({
     wakeWorker: async (wake) => {
       wakes.push(wake)
     },
-    postLine: async (line) => {
-      posts.push(line)
-    },
+    postLine: withChat
+      ? async (line) => {
+          posts.push(line)
+        }
+      : undefined,
     finishWorker: async (finish) => {
       finishes.push(finish)
 
@@ -475,6 +513,7 @@ export function serveGithubPerTest() {
     githubFake.actionsReads = []
     githubFake.actionsRefused = false
     githubFake.missingRepositories = []
+    githubFake.branchProtectionHidden = false
     githubFake.requests = 0
   })
 

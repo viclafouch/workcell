@@ -63,26 +63,28 @@ const NowPage = () => {
         )}
       </section>
       <UpNext />
-      <section aria-labelledby="bot-heading" className="flex flex-col gap-4">
-        <SectionHeading id="bot-heading">Bot threads</SectionHeading>
-        {botThreadsQuery.data === undefined ||
-        botThreadsQuery.data.length === 0 ? (
-          <EmptySection
-            icon={BotIcon}
-            title={
-              botThreadsQuery.isPending
-                ? 'Reading the bot threads'
-                : 'Nobody talked to the bot yet'
-            }
-            description="Each conversation with the bot shows here."
-          />
-        ) : (
-          <BotThreads
-            threads={botThreadsQuery.data}
-            workers={workersQuery.data}
-          />
-        )}
-      </section>
+      {botThreadsQuery.data === null ? null : (
+        <section aria-labelledby="bot-heading" className="flex flex-col gap-4">
+          <SectionHeading id="bot-heading">Bot threads</SectionHeading>
+          {botThreadsQuery.data === undefined ||
+          botThreadsQuery.data.length === 0 ? (
+            <EmptySection
+              icon={BotIcon}
+              title={
+                botThreadsQuery.isPending
+                  ? 'Reading the bot threads'
+                  : 'Nobody talked to the bot yet'
+              }
+              description="Each conversation with the bot shows here."
+            />
+          ) : (
+            <BotThreads
+              threads={botThreadsQuery.data}
+              workers={workersQuery.data}
+            />
+          )}
+        </section>
+      )}
       {asleep.length === 0 ? null : (
         <Collapsible
           render={<section aria-labelledby="asleep-heading" />}

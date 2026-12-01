@@ -9,6 +9,8 @@ export const HARNESS_NAMES = ['worker', 'bot'] as const
 
 export type HarnessName = (typeof HARNESS_NAMES)[number]
 
+type HarnessRoute = (request: Request) => Promise<Response>
+
 export type ConsoleBrand = {
   name: string
   logoUrl?: string
@@ -61,7 +63,10 @@ export type ConsoleContext = {
   chats?: readonly ConsoleChat[]
   workerIdentities?: readonly WorkerIdentity[]
   logger: ConsoleLogger
-  harness: Record<HarnessName, (request: Request) => Promise<Response>>
+  harness: {
+    worker: HarnessRoute
+    bot?: HarnessRoute
+  }
   workers: {
     capacity: number
     view: () => Promise<WorkerView[]>

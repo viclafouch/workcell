@@ -5,12 +5,13 @@ import {
   createDatabase,
   createMigratedDatabase
 } from '#/testing/test-database.ts'
+import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
   DuplicateSandboxPackageError,
   SchemaBehindError,
   SkillPrefixConflictError
 } from '#/workcell.ts'
-import { MIGRATE_COMMAND } from './worker-fixtures.ts'
+import { MIGRATE_COMMAND, REPOSITORY } from './worker-fixtures.ts'
 import {
   closeWorkerTestbed,
   openWorkers,
@@ -122,5 +123,25 @@ describe('the start of a Workcell', () => {
     })
 
     expect(agent.workers).toBeDefined()
+  })
+
+  it('opens with no orchestrator and no library, and a worker still takes its task', async () => {
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(url, [{ text: 'On it.' }], {
+      withOrchestrator: false
+    })
+
+    const worker = await agent.workers.startWorker({
+      repository: REPOSITORY,
+      starter: TEST_STARTER,
+      task: 'Fix the login.'
+    })
+    await worker.firstTurn
+
+    expect(worker.name).toBe('Alpha')
+    expect(() => {
+      return agent.orchestrator
+    }).toThrow('This testbed opened its Workcell with no orchestrator.')
+    await expect(agent.listRecentFeedback()).resolves.toStrictEqual([])
   })
 })

@@ -139,6 +139,14 @@ export type {
   Tracker
 } from './tracker/ticket.ts'
 export {
+  createTicketIntake,
+  type IntakeLogger,
+  type IntakeTicket,
+  type IntakeWorkers,
+  type TicketSource,
+  type TicketStart
+} from './tracker/ticket-intake.ts'
+export {
   WorkerSandboxSetup,
   type WorkerSandboxSetupEvent,
   type WorkerSandboxStep

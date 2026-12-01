@@ -72,9 +72,9 @@ describe('the words of a person on Slack', () => {
           text: `<@U0BOT> ${WORDS} ${FOOTER}`,
           blocks: FOOTER_BLOCKS
         },
-        `<@U0BOT|r2-d2> ${WORDS} ${FOOTER}`
+        `<@U0BOT|helper-bot> ${WORDS} ${FOOTER}`
       )
-    ).toBe(`@r2-d2 ${WORDS}`)
+    ).toBe(`@helper-bot ${WORDS}`)
   })
 
   it('keeps every word of a message a person typed', () => {

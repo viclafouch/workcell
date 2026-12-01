@@ -215,6 +215,9 @@ catalogs:
     '@octokit/request-error':
       specifier: ^7.1.2
       version: 7.1.2
+    '@octokit/types':
+      specifier: ^18.0.0
+      version: 18.0.0
     '@opentelemetry/api':
       specifier: ^1.10.0
       version: 1.10.0
@@ -972,6 +975,9 @@ importers:
       '@octokit/request-error':
         specifier: 'catalog:'
         version: 7.1.2
+      '@octokit/types':
+        specifier: 'catalog:'
+        version: 18.0.0
     devDependencies:
       '@tanstack/ai':
         specifier: 'catalog:'

@@ -19,7 +19,8 @@ const SECRET_KEYS = [
   'secret',
   'modelKey',
   'ANTHROPIC_API_KEY',
-  'GH_TOKEN'
+  'GH_TOKEN',
+  'GITHUB_TOKEN'
 ]
 
 const LOG_FILE_MAX_SIZE = '10m'

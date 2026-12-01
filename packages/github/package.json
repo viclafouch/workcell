@@ -31,7 +31,8 @@
     "@octokit/plugin-paginate-rest": "catalog:",
     "@octokit/plugin-retry": "catalog:",
     "@octokit/plugin-throttling": "catalog:",
-    "@octokit/request-error": "catalog:"
+    "@octokit/request-error": "catalog:",
+    "@octokit/types": "catalog:"
   },
   "devDependencies": {
     "@tanstack/ai": "catalog:",

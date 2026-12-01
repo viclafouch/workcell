@@ -299,6 +299,16 @@ export function createWorkers({
     })
   }
 
+  const takenInputIds = async () => {
+    const workers = await readWorkers(true)
+
+    return new Set(
+      workers.flatMap(({ inputId }) => {
+        return inputId ?? []
+      })
+    )
+  }
+
   const openNamedWorker = async (
     workerTask: WorkerTask
   ): Promise<OpenedWorker> => {
@@ -469,6 +479,7 @@ export function createWorkers({
     capacity,
     startWorker,
     freePlaces: freePlacesOf(readWorkers, capacity),
+    takenInputIds,
     onPlaceFree: lifecycle.onPlaceFree,
     readWorkers,
     readFinishedWorkers,
