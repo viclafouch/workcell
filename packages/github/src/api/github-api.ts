@@ -31,6 +31,8 @@ import {
 
 const ACTIONS_PAGE_SIZE = 100
 
+const FIELDS_A_TOKEN_MAY_HIDE = ['branchProtectionRule']
+
 const RUN_CONCLUSIONS_WITHOUT_FAILURE = new Set([
   'success',
   'neutral',
@@ -281,7 +283,8 @@ export function createGithubApi(octokit: GithubOctokit) {
   const readPullRequests = async (heads: readonly PullRequestHead[]) => {
     const { query, variables } = watchQuery(heads)
     const data = await dataOnNotFound(
-      octokit.graphql<WatchData>(query, variables)
+      octokit.graphql<WatchData>(query, variables),
+      FIELDS_A_TOKEN_MAY_HIDE
     )
 
     return {

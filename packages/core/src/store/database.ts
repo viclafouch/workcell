@@ -91,6 +91,23 @@ function readErrorCode(error: unknown) {
   return errorCodeSchema.safeParse(error).data?.code
 }
 
+const LOST_CONNECTION_CLASSES = ['08', '57']
+
+function matchIsLostConnection(error: unknown) {
+  if (!(error instanceof DatabaseQueryError)) {
+    return false
+  }
+
+  const { code } = error
+
+  return (
+    code === undefined ||
+    LOST_CONNECTION_CLASSES.some((errorClass) => {
+      return code.startsWith(errorClass)
+    })
+  )
+}
+
 async function connectWithRetry<Connection>(
   open: () => Promise<Connection>,
   logger: DatabaseLogger
@@ -381,46 +398,71 @@ export function openDatabase({ url, directUrl, logger }: OpenDatabaseParams) {
     }
   }
 
+  const lend = async <Result>(
+    name: string,
+    use: (client: PoolClient, markBroken: () => void) => Promise<Result>
+  ) => {
+    const client = await connect(name)
+    let isBroken = false
+    const markBroken = () => {
+      isBroken = true
+    }
+    const onLostConnection = (error: Error) => {
+      markBroken()
+      logger.warn(
+        { queryName: name, code: readErrorCode(error) },
+        'The database connection of a query broke.'
+      )
+    }
+    client.on('error', onLostConnection)
+
+    try {
+      return await use(client, markBroken)
+    } catch (error) {
+      if (matchIsLostConnection(error)) {
+        markBroken()
+      }
+
+      throw error
+    } finally {
+      client.off('error', onLostConnection)
+      client.release(isBroken)
+    }
+  }
+
   return {
     query: async <Row extends QueryResultRow>(
       name: string,
       text: string,
       values: readonly unknown[] = []
     ) => {
-      const client = await connect(name)
-
-      try {
-        return await runOn<Row>({ client, name, text, values })
-      } finally {
-        client.release()
-      }
+      return lend(name, async (client) => {
+        return runOn<Row>({ client, name, text, values })
+      })
     },
     transaction: async <Result>(
       name: string,
       work: (query: TransactionQuery) => Promise<Result>
     ) => {
-      const client = await connect(name)
-      let isBroken = false
-
-      try {
-        await runOn({ client, name, text: 'BEGIN' })
-        const result = await work(async (text, values) => {
-          return runOn({ client, name, text, values })
-        })
-        await runOn({ client, name, text: 'COMMIT' })
-
-        return result
-      } catch (error) {
+      return lend(name, async (client, markBroken) => {
         try {
-          await client.query('ROLLBACK')
-        } catch {
-          isBroken = true
-        }
+          await runOn({ client, name, text: 'BEGIN' })
+          const result = await work(async (text, values) => {
+            return runOn({ client, name, text, values })
+          })
+          await runOn({ client, name, text: 'COMMIT' })
 
-        throw error
-      } finally {
-        client.release(isBroken)
-      }
+          return result
+        } catch (error) {
+          try {
+            await client.query('ROLLBACK')
+          } catch {
+            markBroken()
+          }
+
+          throw error
+        }
+      })
     },
     pendingMigrations: async () => {
       return findPendingMigrations({

@@ -73,6 +73,38 @@ describe('openDatabase', () => {
     expect(rows).toStrictEqual([{ one: 1 }])
   })
 
+  it('fails the query whose connection the server closes, and serves the next query', async () => {
+    const url = await createDatabase()
+    const { logger } = recordLogs()
+    const database = openTestDatabase(url, logger)
+    const admin = openTestDatabase(url)
+
+    const closeTheWaitingConnection = async () => {
+      await expect
+        .poll(async () => {
+          return admin.query(
+            'find the waiting query',
+            "SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND query LIKE 'SELECT pg_sleep%'"
+          )
+        })
+        .toHaveLength(1)
+      await admin.query(
+        'close the waiting connection',
+        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND query LIKE 'SELECT pg_sleep%'"
+      )
+    }
+
+    const [cut] = await Promise.allSettled([
+      database.query('wait on the server', 'SELECT pg_sleep(30)'),
+      closeTheWaitingConnection()
+    ])
+    const rows = await database.query('read after the cut', 'SELECT 1 AS one')
+    await Promise.all([database.close(), admin.close()])
+
+    expect(cut).toMatchObject({ status: 'rejected', reason: { code: '57P01' } })
+    expect(rows).toStrictEqual([{ one: 1 }])
+  })
+
   it('closes every connection of the pool on close', async () => {
     const url = await createDatabase()
     const database = openTestDatabase(url)

@@ -1,7 +1,11 @@
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
 import { z } from 'zod'
-import { NoFreePlaceError, type WorkerTask } from '@workcell/core'
+import {
+  NoFreePlaceError,
+  type IntakeWorkers,
+  type WorkerTask
+} from '@workcell/core'
 import { TEST_STARTER } from '@workcell/core/testing'
 import { createLinearApi, LINEAR_GRAPHQL_URL } from '#/linear-api.ts'
 import { createTicketPoller } from '#/ticket-poller.ts'
@@ -320,17 +324,16 @@ type StartWorker = (
   workerTask: WorkerTask
 ) => Promise<{ name: string; isNew: boolean }>
 
-type PollerWorkers = {
-  startWorker: StartWorker
-  freePlaces: () => Promise<number>
-  onPlaceFree: (listener: () => void) => () => void
-}
+type PollerWorkers = IntakeWorkers
 
 export function roomFor(startWorker: StartWorker): PollerWorkers {
   return {
     startWorker,
     freePlaces: async () => {
       return Infinity
+    },
+    takenInputIds: async () => {
+      return new Set()
     },
     onPlaceFree: () => {
       return () => {}
@@ -366,6 +369,9 @@ export function workersWithCapacity(capacity: number) {
     },
     freePlaces: async () => {
       return capacity - live.size
+    },
+    takenInputIds: async () => {
+      return new Set(everStarted)
     },
     onPlaceFree: (listener) => {
       listeners.add(listener)

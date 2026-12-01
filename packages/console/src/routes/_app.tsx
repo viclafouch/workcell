@@ -1,3 +1,4 @@
+import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Outlet } from '@tanstack/react-router'
 import { AppHeader } from '#/components/shell/app-header.tsx'
 import { AppShellSkeleton } from '#/components/shell/app-shell-skeleton.tsx'
@@ -7,18 +8,26 @@ import { TooltipProvider } from '#/components/ui/tooltip.tsx'
 import { DEFAULT_BRAND_NAME, pageTitleOf } from '#/constants/brand.ts'
 import { useHostStatus } from '#/hooks/use-host-status.ts'
 import { readIsSidebarOpen } from '#/lib/sidebar-state.ts'
+import { getHasBotQueryOpts } from '#/queries/bot-threads.ts'
 import { getBrandQueryOpts } from '#/queries/brand.ts'
 import { getChatMarksQueryOpts } from '#/queries/chat.ts'
 
 const TOOLTIP_DELAY_MS = 400
 
+const BotHostEvents = () => {
+  useHostStatus('bot')
+
+  return null
+}
+
 const AppLayout = () => {
   const brand = Route.useLoaderData()
+  const hasBotQuery = useSuspenseQuery(getHasBotQueryOpts())
   useHostStatus('worker')
-  useHostStatus('bot')
 
   return (
     <TooltipProvider delay={TOOLTIP_DELAY_MS}>
+      {hasBotQuery.data ? <BotHostEvents /> : null}
       <SidebarProvider defaultOpen={readIsSidebarOpen()}>
         <AppSidebar brand={brand} />
         <SidebarInset id="main-content" className="@container/main min-w-0">
@@ -34,7 +43,8 @@ export const Route = createFileRoute('/_app')({
   loader: async ({ context }) => {
     const [brand] = await Promise.all([
       context.queryClient.query(getBrandQueryOpts()),
-      context.queryClient.query(getChatMarksQueryOpts())
+      context.queryClient.query(getChatMarksQueryOpts()),
+      context.queryClient.query(getHasBotQueryOpts())
     ])
 
     return brand

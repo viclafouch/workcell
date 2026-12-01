@@ -18,14 +18,15 @@ export const Route = createFileRoute('/api/harness/$harness/$')({
       GET: ({ request, params, context }) => {
         const operation = new URL(request.url).pathname.split('/').at(-1) ?? ''
 
-        if (
-          !matchIsHarnessName(params.harness) ||
-          OPENS_A_SESSION.has(operation)
-        ) {
+        const route = matchIsHarnessName(params.harness)
+          ? context.harness[params.harness]
+          : undefined
+
+        if (route === undefined || OPENS_A_SESSION.has(operation)) {
           return notFound()
         }
 
-        return context.harness[params.harness](request)
+        return route(request)
       }
     }
   }

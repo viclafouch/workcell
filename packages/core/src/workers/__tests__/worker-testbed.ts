@@ -8,6 +8,7 @@ import {
   createSecrets,
   defineSandbox,
   defineWorkspace,
+  type SandboxProvider,
   type Secrets
 } from '@tanstack/ai-sandbox'
 import {
@@ -173,6 +174,53 @@ export function alwaysTitled(
   return titleModel
 }
 
+type TestbedOrchestratorParams = {
+  model: FakeTextAdapter<string>
+  provider: SandboxProvider
+  librarySecrets?: Secrets
+  scope?: string
+  limits?: BudgetLimits
+  plugins?: readonly HarnessPlugin[]
+  title?: HarnessPlugin | null
+  skillDirs?: readonly string[]
+  skillServers?: readonly McpSkillServer[]
+}
+
+function testbedOrchestrator({
+  model,
+  provider,
+  librarySecrets,
+  scope,
+  limits = ROOMY_LIMITS,
+  plugins = [],
+  title,
+  skillDirs = [],
+  skillServers
+}: TestbedOrchestratorParams) {
+  return {
+    model,
+    library: {
+      sandbox: defineSandbox({
+        id: 'worker-test-library',
+        provider,
+        workspace: defineWorkspace({
+          source: { type: 'none' },
+          secrets: librarySecrets
+        }),
+        lifecycle: { reuse: 'thread', snapshot: 'none' }
+      }),
+      repositories: {},
+      pullIntervalMs: 60_000
+    },
+    name: ORCHESTRATOR_NAME,
+    scope,
+    limits,
+    plugins,
+    title,
+    skills: { dirs: skillDirs, servers: skillServers }
+  }
+}
+
 export async function openWorkers(
   url: string,
   responses: FakeResponseStep[],
@@ -183,7 +231,7 @@ export async function openWorkers(
     secondOriginUrl,
     holdSecondTurnStart = Promise.resolve(null),
     limits = ROOMY_LIMITS,
-    orchestratorLimits = ROOMY_LIMITS,
+    orchestratorLimits,
     orchestratorScope,
     model = fakeText(),
     compactionModel = model,
@@ -192,7 +240,7 @@ export async function openWorkers(
     pricing = FAKE_MODEL_PRICING,
     starterIds = [TEST_STARTER.id],
     plugins = [],
-    orchestratorPlugins = [],
+    orchestratorPlugins,
     orchestratorTitle,
     orchestratorSkillDirs,
     orchestratorSkillServers,
@@ -208,6 +256,7 @@ export async function openWorkers(
     }),
     librarySecrets,
     feedback,
+    withOrchestrator = true,
     wrapDatabase = (database) => {
       return database
     }
@@ -238,6 +287,7 @@ export async function openWorkers(
     onWorkerStart?: OnWorkerStart
     sandboxSecrets?: Secrets
     librarySecrets?: Secrets
+    withOrchestrator?: boolean
     feedback?: FeedbackOptions
     wrapDatabase?: (database: Database) => Database
   } = {}
@@ -291,7 +341,6 @@ export async function openWorkers(
       migrateCommand: MIGRATE_COMMAND,
       logger: RECORDING_WORKER_LOGGER,
       models: {
-        orchestrator: model,
         worker: model,
         subagent: subagentModel,
         compaction: compactionModel,
@@ -304,36 +353,25 @@ export async function openWorkers(
         destroy: testbed.hostFree.provider.destroy,
         list: testbed.hostFree.list
       },
-      library: {
-        sandbox: defineSandbox({
-          id: 'worker-test-library',
-          provider: testbed.hostFree.provider,
-          workspace: defineWorkspace({
-            source: { type: 'none' },
-            secrets: librarySecrets
-          }),
-          lifecycle: { reuse: 'thread', snapshot: 'none' }
-        }),
-        repositories: {},
-        pullIntervalMs: 60_000
-      },
       senders: {
         starterIds,
         isColleagueThread: (threadId) => {
           return threadId.startsWith(COLLEAGUE_THREAD_PREFIX)
         }
       },
-      orchestrator: {
-        name: ORCHESTRATOR_NAME,
-        scope: orchestratorScope,
-        limits: orchestratorLimits,
-        plugins: orchestratorPlugins,
-        title: orchestratorTitle,
-        skills: {
-          dirs: orchestratorSkillDirs ?? [],
-          servers: orchestratorSkillServers
-        }
-      },
+      orchestrator: withOrchestrator
+        ? testbedOrchestrator({
+            model,
+            provider: testbed.hostFree.provider,
+            librarySecrets,
+            scope: orchestratorScope,
+            limits: orchestratorLimits,
+            plugins: orchestratorPlugins,
+            title: orchestratorTitle,
+            skillDirs: orchestratorSkillDirs,
+            skillServers: orchestratorSkillServers
+          })
+        : undefined,
       gitIdentity: HOST_GIT_IDENTITY,
       workerNames,
       skills: { dirs: [testbed.skillDir], servers: skillServers },
@@ -349,6 +387,12 @@ export async function openWorkers(
 
     return {
       ...workcell,
+      get orchestrator() {
+        return requiredOrchestratorPart(workcell.orchestrator)
+      },
+      get library() {
+        return requiredOrchestratorPart(workcell.library)
+      },
       model,
       changes: createWorkerChangesStore(database),
       sandboxInstances: createSandboxInstanceStore(database),
@@ -368,6 +412,14 @@ export async function openWorkers(
     await database.close()
     throw error
   }
+}
+
+function requiredOrchestratorPart<Part>(part: Part | undefined) {
+  if (part === undefined) {
+    throw new Error('This testbed opened its Workcell with no orchestrator.')
+  }
+
+  return part
 }
 
 export async function liveSandboxKeys() {

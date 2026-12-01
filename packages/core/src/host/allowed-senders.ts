@@ -4,7 +4,7 @@ export const SENDER_REFUSAL = 'sender_not_allowed'
 
 export type AcceptAllowedSendersParams = {
   starterIds: readonly string[]
-  isColleagueThread: (threadId: string) => boolean
+  isColleagueThread?: (threadId: string) => boolean
 }
 
 export function isStarterIn(starterIds: readonly string[]) {
@@ -22,7 +22,7 @@ export function acceptAllowedSenders({
   const isStarter = isStarterIn(starterIds)
 
   return (input, { user, threadId }) => {
-    return isStarter(user) || isColleagueThread(threadId)
+    return isStarter(user) || isColleagueThread?.(threadId) === true
       ? input
       : { refuse: SENDER_REFUSAL }
   }

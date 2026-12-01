@@ -132,6 +132,7 @@ export const AppSidebar = ({ brand }: AppSidebarProps) => {
             onNavigate={closeOnPhone}
           />
           {botThreadsQuery.data === undefined ||
+          botThreadsQuery.data === null ||
           botThreadsQuery.data.length === 0 ? null : (
             <SidebarGroup>
               <SidebarGroupLabel>Bot threads</SidebarGroupLabel>

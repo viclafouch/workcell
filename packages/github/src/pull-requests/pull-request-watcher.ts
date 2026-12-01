@@ -46,7 +46,6 @@ type PullRequestWatcherParams = {
   liveWorkers: () => readonly WatchedWorker[]
   updateWorker: (update: UpdateWorkerParams) => Promise<void>
   wakeWorker: (wake: WakeWorkerParams) => Promise<void>
-  postLine: (line: ThreadLine) => Promise<void>
   finishWorker: (finish: WorkerFinish) => Promise<boolean>
   recordIntervention: (params: RecordInterventionParams) => Promise<void>
   pollIntervalMs: number
@@ -56,6 +55,7 @@ type PullRequestWatcherParams = {
   personChecks?: readonly string[]
   maxRedRounds?: number
   merge?: boolean
+  postLine?: (line: ThreadLine) => Promise<void>
 }
 
 type WorkerOnABranch = WatchedWorker & { branch: string }
@@ -142,12 +142,9 @@ async function recordRevision({
 
 type ActionHandlerParams = Pick<
   PullRequestWatcherParams,
-  | 'wakeWorker'
-  | 'postLine'
-  | 'updateWorker'
-  | 'finishWorker'
-  | 'recordIntervention'
->
+  'wakeWorker' | 'updateWorker' | 'finishWorker' | 'recordIntervention'
+> &
+  Required<Pick<PullRequestWatcherParams, 'postLine'>>
 
 function actionHandler({
   wakeWorker,
@@ -231,7 +228,11 @@ export function createPullRequestWatcher({
 
   const handle = actionHandler({
     wakeWorker,
-    postLine,
+    postLine:
+      postLine ??
+      (async ({ threadId, line }) => {
+        logger.info({ threadId }, line)
+      }),
     updateWorker,
     finishWorker,
     recordIntervention

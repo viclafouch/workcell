@@ -30,3 +30,12 @@ export {
 export { githubProbe } from './api/secret-probe.ts'
 export { githubFeedbackIssues } from './feedback/feedback-issues.ts'
 export type { FeedbackLabel } from './prompts/feedback.ts'
+export { createIssueIntake } from './issues/issue-intake.ts'
+export { issueTaskFact } from './plugins/issue-fact.ts'
+export {
+  GITHUB_HOSTS,
+  GITHUB_SECRET_NAMES,
+  GITHUB_TOKEN_PLACEHOLDER,
+  githubReadEgress,
+  githubWorkerEgress
+} from './sandbox/github-egress.ts'

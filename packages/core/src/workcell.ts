@@ -3,6 +3,8 @@ import { isDeepStrictEqual } from 'node:util'
 import type { AnyTextAdapter, ReasoningOption } from '@tanstack/ai'
 import {
   createHarnessHost,
+  type AnyHarness,
+  type HarnessHost,
   type HarnessPlugin,
   type PermissionMode
 } from '@tanstack/ai-harness'
@@ -70,43 +72,42 @@ type WorkcellLogger = {
   child: (bindings: Record<string, unknown>) => LeveledLog
 }
 
-type OpenWorkcellParams = {
-  database: Database
-  migrateCommand: string
-  logger: WorkcellLogger
-  models: {
-    orchestrator: AnyTextAdapter
-    worker: AnyTextAdapter
-    compaction: AnyTextAdapter
-    title?: AnyTextAdapter
-    subagent?: AnyTextAdapter
-    reasoning?: {
-      orchestrator?: ReasoningOption
-      worker?: ReasoningOption
-    }
-  }
-  pricing: ModelPricing
-  secrets: Readonly<Record<string, string>>
-  sandboxes: RepositorySandboxes
-  sandboxProvider: ListedSandboxProvider
+type OrchestratorOptions = {
+  model: AnyTextAdapter
+  reasoning?: ReasoningOption
   library: {
     sandbox: SandboxDefinition
     repositories: LibraryRepositories
     mapFolders?: readonly string[]
     pullIntervalMs: number
   }
-  senders: AcceptAllowedSendersParams
-  orchestrator: {
-    name: string
-    limits: BudgetLimits
-    plugins: readonly HarnessPlugin[]
-    title?: HarnessPlugin | null
-    scope?: string
-    skills?: {
-      dirs: readonly string[]
-      servers?: readonly McpSkillServer[]
-    }
+  name: string
+  limits: BudgetLimits
+  plugins: readonly HarnessPlugin[]
+  title?: HarnessPlugin | null
+  scope?: string
+  skills?: {
+    dirs: readonly string[]
+    servers?: readonly McpSkillServer[]
   }
+}
+
+type OpenWorkcellParams = {
+  database: Database
+  migrateCommand: string
+  logger: WorkcellLogger
+  models: {
+    worker: AnyTextAdapter
+    compaction: AnyTextAdapter
+    title?: AnyTextAdapter
+    subagent?: AnyTextAdapter
+    reasoning?: ReasoningOption
+  }
+  pricing: ModelPricing
+  secrets: Readonly<Record<string, string>>
+  sandboxes: RepositorySandboxes
+  sandboxProvider: ListedSandboxProvider
+  senders: AcceptAllowedSendersParams
   gitIdentity: WorkerIdentityEnvParams
   workerNames: readonly string[]
   skills: {
@@ -125,6 +126,7 @@ type OpenWorkcellParams = {
   messageFiles?: MessageFileOptions
   sentFiles?: SentFileStore
   feedback?: FeedbackOptions
+  orchestrator?: OrchestratorOptions
 }
 
 export abstract class StartRefusalError extends Error {
@@ -254,6 +256,102 @@ async function requireCurrentSchema(
   }
 }
 
+type OrchestratorHarnessParams = Parameters<typeof defineOrchestratorHarness>[0]
+
+type OpenOrchestratorParams = {
+  options: OrchestratorOptions
+  library: ReturnType<typeof createLibrarySandbox>
+  shared: Pick<
+    OrchestratorHarnessParams,
+    | 'workers'
+    | 'viewWorkers'
+    | 'isStarter'
+    | 'repositories'
+    | 'pricing'
+    | 'feedback'
+    | 'observability'
+  >
+  host: HarnessHost
+  skillSources: ReturnType<typeof mcpSkillSources>
+  compactionAdapter: AnyTextAdapter
+  titleModel: AnyTextAdapter
+  sendFilesFrom: (readFile: ReadAgentFile) => HarnessPlugin[]
+  readMessage: ReturnType<typeof createMessageReader>
+}
+
+function openOrchestrator({
+  options: {
+    model,
+    reasoning,
+    name,
+    scope,
+    limits,
+    plugins,
+    title: titlePlugin,
+    skills
+  },
+  library,
+  shared,
+  host,
+  skillSources,
+  compactionAdapter,
+  titleModel,
+  sendFilesFrom,
+  readMessage
+}: OpenOrchestratorParams) {
+  const harness = defineOrchestratorHarness({
+    ...shared,
+    name,
+    scope,
+    limits,
+    skills: {
+      dirs: skills?.dirs ?? [],
+      sources: skillSources.of(skills?.servers)
+    },
+    plugins: [
+      ...plugins,
+      ...sendFilesFrom(async (_threadId, path) => {
+        return library.readFile(path)
+      })
+    ],
+    adapter: model,
+    reasoning,
+    compactionAdapter,
+    titlePlugin:
+      titlePlugin === undefined ? title({ adapter: titleModel }) : titlePlugin,
+    library
+  })
+
+  return createOrchestrator({ host, harness, readMessage })
+}
+
+async function feedbackOfRecentSessions(
+  host: HarnessHost,
+  harnesses: readonly (AnyHarness | undefined)[]
+) {
+  const { entries } = await host.sessions.list({
+    limit: SESSIONS_READ_FOR_FEEDBACK
+  })
+  const reports = await Promise.all(
+    entries.map(async (entry) => {
+      const owner = harnesses.find((candidate) => {
+        return candidate?.name === entry.harness
+      })
+
+      if (owner === undefined) {
+        return []
+      }
+
+      const observed = await host.observe(owner, { threadId: entry.threadId })
+      const snapshot = await observed.snapshot()
+
+      return feedbackReportsOf(snapshot.plugins)
+    })
+  )
+
+  return reports.flat()
+}
+
 export async function openWorkcell({
   database,
   migrateCommand,
@@ -263,7 +361,6 @@ export async function openWorkcell({
   secrets,
   sandboxes,
   sandboxProvider,
-  library: libraryOptions,
   senders,
   orchestrator: orchestratorOptions,
   gitIdentity,
@@ -284,7 +381,9 @@ export async function openWorkcell({
 }: OpenWorkcellParams) {
   requireOneSandboxPackage([
     ...Object.values(sandboxes),
-    libraryOptions.sandbox
+    ...(orchestratorOptions === undefined
+      ? []
+      : [orchestratorOptions.library.sandbox])
   ])
   const recentFeedback = createRecentFeedback()
   const feedbackOptions = {
@@ -293,7 +392,7 @@ export async function openWorkcell({
   }
   const skillServers = [
     ...(skills.servers ?? []),
-    ...(orchestratorOptions.skills?.servers ?? [])
+    ...(orchestratorOptions?.skills?.servers ?? [])
   ]
   requireOneServerPerPrefix(skillServers)
   const startLog = logger.child({ module: 'host' })
@@ -301,12 +400,15 @@ export async function openWorkcell({
   const subagentModel = models.subagent ?? models.worker
   const titleModel = models.title ?? models.compaction
   pricing.requirePrices([
-    models.orchestrator.model,
     models.worker.model,
     models.compaction.model,
     titleModel.model,
     subagentModel.model
   ])
+  if (orchestratorOptions !== undefined) {
+    pricing.requirePrices([orchestratorOptions.model.model])
+  }
+
   const isStarter = isStarterIn(senders.starterIds)
   const filesLog = logger.child({ module: 'files' })
   const messageReaderOf = (model: AnyTextAdapter) => {
@@ -356,17 +458,20 @@ export async function openWorkcell({
     gitIdentity,
     logger
   })
-  const library = createLibrarySandbox({
-    ...libraryOptions,
-    listSandboxes: sandboxProvider.list,
-    instances,
-    logger
-  })
+  const library =
+    orchestratorOptions === undefined
+      ? undefined
+      : createLibrarySandbox({
+          ...orchestratorOptions.library,
+          listSandboxes: sandboxProvider.list,
+          instances,
+          logger
+        })
   const lifecycle = createWorkerLifecycle({
     host,
     sandboxes,
     sandboxProvider,
-    sharedSandboxKeys: [library.key],
+    sharedSandboxKeys: library === undefined ? [] : [library.key],
     workerSandbox,
     logger,
     secretValues,
@@ -377,7 +482,7 @@ export async function openWorkcell({
   })
   const harness = defineWorkerHarness({
     adapter: models.worker,
-    reasoning: models.reasoning?.worker,
+    reasoning: models.reasoning,
     compactionAdapter: models.compaction,
     subagentAdapter: subagentModel,
     workspace: workerSandbox.workspace,
@@ -429,34 +534,28 @@ export async function openWorkcell({
     defaultLimits,
     secretValues
   })
-  const orchestratorHarness = defineOrchestratorHarness({
-    ...orchestratorOptions,
-    skills: {
-      dirs: orchestratorOptions.skills?.dirs ?? [],
-      sources: skillSources.of(orchestratorOptions.skills?.servers)
-    },
-    plugins: [
-      ...orchestratorOptions.plugins,
-      ...sendFilesFrom(async (_threadId, path) => {
-        return library.readFile(path)
-      })
-    ],
-    adapter: models.orchestrator,
-    reasoning: models.reasoning?.orchestrator,
-    compactionAdapter: models.compaction,
-    titlePlugin:
-      orchestratorOptions.title === undefined
-        ? title({ adapter: titleModel })
-        : orchestratorOptions.title,
-    library,
-    workers,
-    viewWorkers,
-    isStarter,
-    repositories,
-    pricing,
-    feedback: feedbackOptions,
-    observability
-  })
+  const orchestrator =
+    orchestratorOptions === undefined || library === undefined
+      ? undefined
+      : openOrchestrator({
+          options: orchestratorOptions,
+          library,
+          shared: {
+            workers,
+            viewWorkers,
+            isStarter,
+            repositories,
+            pricing,
+            feedback: feedbackOptions,
+            observability
+          },
+          host,
+          skillSources,
+          compactionAdapter: models.compaction,
+          titleModel,
+          sendFilesFrom,
+          readMessage: messageReaderOf(orchestratorOptions.model)
+        })
   await waitUntilReady('sandbox provider', sandboxProvider.list, startLog)
   await workers.recover()
 
@@ -465,11 +564,7 @@ export async function openWorkcell({
     harness,
     workers,
     library,
-    orchestrator: createOrchestrator({
-      host,
-      harness: orchestratorHarness,
-      readMessage: messageReaderOf(models.orchestrator)
-    }),
+    orchestrator,
     viewWorkers,
     viewWorker,
     viewFinishedWorkers,
@@ -477,29 +572,7 @@ export async function openWorkcell({
     readWorkerDiff,
     listRecentFeedback: async () => {
       return recentFeedback.listRecentFeedback(async () => {
-        const { entries } = await host.sessions.list({
-          limit: SESSIONS_READ_FOR_FEEDBACK
-        })
-        const reports = await Promise.all(
-          entries.map(async (entry) => {
-            const owner = [harness, orchestratorHarness].find((candidate) => {
-              return candidate.name === entry.harness
-            })
-
-            if (owner === undefined) {
-              return []
-            }
-
-            const observed = await host.observe(owner, {
-              threadId: entry.threadId
-            })
-            const snapshot = await observed.snapshot()
-
-            return feedbackReportsOf(snapshot.plugins)
-          })
-        )
-
-        return reports.flat()
+        return feedbackOfRecentSessions(host, [harness, orchestrator?.harness])
       })
     },
     [Symbol.asyncDispose]: async () => {

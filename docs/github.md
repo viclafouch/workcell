@@ -1,6 +1,16 @@
 # GitHub
 
-Leave a comment on the review page that a robot opened: the robot reads it at the next check and acts on it.
+Put the label your team chose for ready work on an issue, and a robot carries it to a merged review page. Leave a comment on that review page, and the robot reads it at the next check.
+
+## Hand an issue to the robot
+
+1. Open an issue in a project your team connected.
+2. Add the label your team chose for ready work.
+3. Wait for the next check. A free robot takes the issue and works on the project of the issue.
+
+Only the people your team allowed can hand work over: a label someone else adds starts nothing, and the waiting line in the console says who added it. When every robot is busy, the issue waits in line, the oldest first.
+
+The robot never writes on the issue itself. Its review page says it closes the issue, so the issue closes once the page merges.
 
 ## What the robot does on GitHub
 
@@ -56,9 +66,9 @@ Four more events need no robot: the agent handles them itself, so they cost noth
 
 ## What the robot never does
 
+- Take an issue twice, even after a restart, or one that someone outside your allowed people labelled.
 - Send its change to the main lines of the project another way than its review page, or before its checks are green.
-- Erase history on GitHub.
-- Delete a line of work on GitHub.
+- Erase history or delete a line of work on GitHub.
 - Answer a conversation of another review page.
 - Write on GitHub for a question you ask the lead robot.
 

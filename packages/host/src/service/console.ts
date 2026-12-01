@@ -29,7 +29,7 @@ export type ConsoleWorkcell = Pick<
   | 'listRecentFeedback'
 > & {
   workers: Pick<Workcell['workers'], 'capacity'>
-  orchestrator: Pick<Workcell['orchestrator'], 'harness'>
+  orchestrator?: Pick<NonNullable<Workcell['orchestrator']>, 'harness'>
 }
 
 export type ConsoleOptions = {
@@ -63,7 +63,10 @@ export async function consoleRoute({
     ...options,
     harness: {
       worker: handlerOf(workcell.host, workcell.harness),
-      bot: handlerOf(workcell.host, workcell.orchestrator.harness)
+      bot:
+        workcell.orchestrator === undefined
+          ? undefined
+          : handlerOf(workcell.host, workcell.orchestrator.harness)
     },
     workers: {
       capacity: workcell.workers.capacity,

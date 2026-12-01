@@ -335,6 +335,12 @@ function passThrough(state: ProxyState, socket: TLSSocket, serverName: string) {
   socket.on('error', () => {
     upstream.destroy()
   })
+  upstream.once('close', () => {
+    socket.destroy()
+  })
+  socket.once('close', () => {
+    upstream.destroy()
+  })
   socket.pipe(upstream).pipe(socket)
 }
 

@@ -2,11 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  defineSandbox,
-  defineWorkspace,
-  type SandboxConfig
-} from '@tanstack/ai-sandbox'
+import { defineWorkspace, type SandboxConfig } from '@tanstack/ai-sandbox'
 import { fakeText, type FakeResponseStep } from '@tanstack/ai/testing'
 import { createModelPricing, openWorkcell } from '@workcell/core'
 import {
@@ -99,7 +95,7 @@ export async function openTrialTestbed(databaseUrl: string) {
         database,
         migrateCommand: 'pnpm db:migrate',
         logger: SILENT_LOGGER,
-        models: { orchestrator: model, worker: model, compaction: model },
+        models: { worker: model, compaction: model },
         pricing: FREE_PRICING,
         secrets: {},
         sandboxes,
@@ -107,26 +103,11 @@ export async function openTrialTestbed(databaseUrl: string) {
           destroy: hostFree.provider.destroy,
           list: hostFree.list
         },
-        library: {
-          sandbox: defineSandbox({
-            id: 'trial-test-library',
-            provider: hostFree.provider,
-            workspace: defineWorkspace({ source: { type: 'none' } }),
-            lifecycle: { reuse: 'thread', snapshot: 'none' }
-          }),
-          repositories: {},
-          pullIntervalMs: 60_000
-        },
         senders: {
           starterIds: [TEST_STARTER.id],
           isColleagueThread: () => {
             return false
           }
-        },
-        orchestrator: {
-          name: 'Orchestrator',
-          limits: ROOMY_LIMITS,
-          plugins: []
         },
         gitIdentity: {
           name: 'Host Developer',

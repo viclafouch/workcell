@@ -57,24 +57,32 @@ export async function undefinedOnStatus<Answer>(
   }
 }
 
-function matchIsNotFoundWithData<Data>(
-  error: unknown
+function matchIsPartialData<Data>(
+  error: unknown,
+  optionalFields: readonly string[]
 ): error is GraphqlResponseError<Data> {
   return (
     error instanceof GraphqlResponseError &&
     error.data !== null &&
     error.data !== undefined &&
-    error.errors?.every(({ type }) => {
-      return type === 'NOT_FOUND'
+    error.errors?.every(({ type, path }) => {
+      return (
+        type === 'NOT_FOUND' ||
+        (type === 'FORBIDDEN' &&
+          optionalFields.includes(String(path?.at(-1) ?? '')))
+      )
     }) === true
   )
 }
 
-export async function dataOnNotFound<Data>(request: Promise<Data>) {
+export async function dataOnNotFound<Data>(
+  request: Promise<Data>,
+  optionalFields: readonly string[] = []
+) {
   try {
     return await request
   } catch (error) {
-    if (matchIsNotFoundWithData<Data>(error)) {
+    if (matchIsPartialData<Data>(error, optionalFields)) {
       return error.data
     }
 
