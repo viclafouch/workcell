@@ -41,6 +41,11 @@ export type IntakeWorkers = {
   takenInputIds: () => Promise<ReadonlySet<string>>
 }
 
+export type EntrySkill = {
+  skill: string
+  input: (ticket: Ticket) => string
+}
+
 type PollEnd = 'open' | 'full'
 
 type TicketIntakeParams = {
@@ -48,13 +53,15 @@ type TicketIntakeParams = {
   workers: IntakeWorkers
   pollIntervalMs: number
   logger: IntakeLogger
+  entrySkill?: EntrySkill
 }
 
 export function createTicketIntake({
   source,
   workers,
   pollIntervalMs,
-  logger
+  logger,
+  entrySkill
 }: TicketIntakeParams) {
   const failedStarts = new Map<string, string>()
 
@@ -86,7 +93,14 @@ export function createTicketIntake({
     const release = await claim?.()
 
     try {
-      const { name, isNew } = await workers.startWorker({ ...task, inputId })
+      const { name, isNew } = await workers.startWorker({
+        ...task,
+        ...(entrySkill && {
+          entrySkill: entrySkill.skill,
+          task: entrySkill.input(ticket)
+        }),
+        inputId
+      })
       logger.info(
         { ticket: ticket.key, worker: name, isNew },
         'ticket worker ready'

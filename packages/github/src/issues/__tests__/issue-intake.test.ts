@@ -48,6 +48,32 @@ describe('the GitHub issue intake', () => {
     ])
   })
 
+  it('starts the worker of a labelled issue on the entry skill of the project, with the input the project builds from the issue', async () => {
+    fakeGithub.issues = [{ repository: 'acme/site', number: SITE_ISSUE }]
+    const { workers, started } = workersWithCapacity()
+    const { intake } = openIntake(workers, {
+      entrySkill: {
+        skill: 'ops:start',
+        input: ({ key }) => {
+          return `${key} --unattended`
+        }
+      }
+    })
+
+    await intake.pollOnce()
+
+    expect(started).toStrictEqual([
+      {
+        starter: { id: 'ada' },
+        repository: 'acme/site',
+        entrySkill: 'ops:start',
+        task: 'acme/site#12 --unattended',
+        subject: 'acme/site#12',
+        inputId: nodeIdOf('acme/site', SITE_ISSUE)
+      }
+    ])
+  })
+
   it('lists the labelled issues of every repository, oldest first, in the ticket shape, with no pull request', async () => {
     fakeGithub.issues = [
       {

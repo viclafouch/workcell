@@ -1,5 +1,5 @@
 diff --git a/dist/esm/harness.d.ts b/dist/esm/harness.d.ts
-index 6c27edc..c9e5db6 100644
+index 6c27edc83da881808a5454fed6bc2543bef53a8d..be94b0de9be54a56a258fbbf6c3ed110d069bfaf 100644
 --- a/dist/esm/harness.d.ts
 +++ b/dist/esm/harness.d.ts
 @@ -1,6 +1,7 @@
@@ -17,7 +17,7 @@ index 6c27edc..c9e5db6 100644
 +    /**
 +     * More skill sources, such as a registry or a server. Their skills join the
 +     * model's list after the skills of `dirs`, and a folder skill wins on a
-+     * name. They get no command. With a source, the model also gets
++     * name. Each of their skills gets a command too. With a source, the model also gets
 +     * `read_skill_resource`, which reads the files of every skill.
 +     */
 +    sources?: ReadonlyArray<SkillSource>;
@@ -25,7 +25,7 @@ index 6c27edc..c9e5db6 100644
       * Names that a UI handles itself, for example its own `/help`. A skill
       * with one of these names gets the command `/skill:<name>`.
 diff --git a/dist/esm/harness.js b/dist/esm/harness.js
-index afe8e09..4ea4216 100644
+index afe8e098e3f6e3704e32f35dab7c1c3d775093d4..b4ea7763b2d3e4aec625550d802ab27e41f6fca4 100644
 --- a/dist/esm/harness.js
 +++ b/dist/esm/harness.js
 @@ -1,5 +1,7 @@
@@ -45,7 +45,29 @@ index afe8e09..4ea4216 100644
  	const taken = /* @__PURE__ */ new Set(["skills", ...reserved]);
  	const mine = /* @__PURE__ */ new Map();
  	const called = /* @__PURE__ */ new Set();
-@@ -222,11 +224,12 @@ async function sessionPart(ctx, folders, options) {
+@@ -169,13 +171,19 @@ async function sessionPart(ctx, folders, options) {
+ 			command.session.send(skillPrompt(name, input));
+ 		}
+ 	});
+-	/** Make the commands match the skills in the folders now. */
++	/** The skills of the sources, after a folder skill of the same name. */
++	const sourceSkills = async () => {
++		const listed = await Promise.all(sources.map((source) => source.list().catch(() => [])));
++		return listed.flat().filter((skill) => !found.has(skill.name));
++	};
++	/** Make the commands match the skills in the folders and the sources now. */
+ 	const update = async () => {
+ 		if (closed()) return;
+ 		found = await folders.read();
++		const fromSources = await sourceSkills();
+ 		if (closed()) return;
+ 		const next = /* @__PURE__ */ new Map();
+-		for (const { skill } of found.values()) {
++		for (const skill of [...[...found.values()].map(({ skill }) => skill), ...fromSources]) {
+ 			const isFree = !taken.has(skill.name) && (mine.has(skill.name) || !ctx.commands.has(skill.name));
+ 			next.set(isFree ? skill.name : `skill:${skill.name}`, {
+ 				name: skill.name,
+@@ -222,11 +230,12 @@ async function sessionPart(ctx, folders, options) {
  		middleware: [{
  			name: "tanstack/skills:sync",
  			setup: () => sync()

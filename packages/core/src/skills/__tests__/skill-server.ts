@@ -14,6 +14,8 @@ import {
 
 const SKILL_SCHEME = 'skill://'
 
+const SKILL_FILE = 'SKILL.md'
+
 export const REVIEW_BODY =
   '# Review\n\nRead `STANDARDS.md`, then `skill://break/SIGNATURES.md`.\n'
 
@@ -57,22 +59,21 @@ function filesOfSkill(files: SkillFiles, skill: string) {
 }
 
 type StartSkillServerParams = {
+  files?: SkillFiles
   served?: SkillFiles
   dynamicSkills?: readonly string[]
 }
 
 export async function startSkillServer({
-  served = skillFiles(),
+  files = skillFiles(),
+  served = files,
   dynamicSkills = []
 }: StartSkillServerParams = {}) {
-  const files = skillFiles()
-  const skillNames = [
-    ...new Set(
-      Object.keys(files).map((path) => {
-        return path.split('/')[0] ?? path
-      })
-    )
-  ]
+  const skillNames = Object.keys(files).flatMap((path) => {
+    return path.endsWith(`/${SKILL_FILE}`)
+      ? [path.slice(0, -SKILL_FILE.length - 1)]
+      : []
+  })
   const entries = await Promise.all(
     skillNames.map(async (skill) => {
       const entry = await skillEntry(skill, filesOfSkill(files, skill))

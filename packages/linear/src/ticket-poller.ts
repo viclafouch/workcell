@@ -1,6 +1,7 @@
 import type { HarnessUser } from '@tanstack/ai-harness'
 import {
   createTicketIntake,
+  type EntrySkill,
   type IntakeLogger,
   type IntakeTicket,
   type IntakeWorkers,
@@ -32,6 +33,7 @@ type TicketPollerParams = {
   repositoryLabels: Readonly<Record<string, string>>
   pollIntervalMs: number
   logger: IntakeLogger
+  entrySkill?: EntrySkill
 }
 
 function ticketOf({
@@ -67,7 +69,8 @@ export function createTicketPoller({
   readyLabel,
   repositoryLabels,
   pollIntervalMs,
-  logger
+  logger,
+  entrySkill
 }: TicketPollerParams) {
   const repositoryOf = ({ labels }: LinearTicket) => {
     const label = labels.find(({ name }) => {
@@ -142,6 +145,7 @@ export function createTicketPoller({
     source: { name: TRACKER_NAME, mark: LINEAR_MARK, readTickets, readTicket },
     workers,
     pollIntervalMs,
-    logger
+    logger,
+    entrySkill
   })
 }

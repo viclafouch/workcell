@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
 import {
   NoFreePlaceError,
+  type EntrySkill,
   type IntakeWorkers,
   type WorkerTask
 } from '@workcell/core'
@@ -188,7 +189,10 @@ export function failingWorkers(message: string): IntakeWorkers {
   }
 }
 
-export function openIntake(workers: IntakeWorkers) {
+export function openIntake(
+  workers: IntakeWorkers,
+  { entrySkill }: { entrySkill?: EntrySkill } = {}
+) {
   const lines: string[] = []
   const record = (
     { error, ...details }: Record<string, unknown>,
@@ -204,6 +208,7 @@ export function openIntake(workers: IntakeWorkers) {
     starters: [STARTER],
     workers,
     pollIntervalMs: 60_000,
+    entrySkill,
     logger: { info: record, error: record }
   })
 

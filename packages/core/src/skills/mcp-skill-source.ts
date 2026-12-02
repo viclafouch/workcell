@@ -60,6 +60,12 @@ function transportOf({ server }: McpSkillServer, log: LeveledLog) {
     : stdioTransport(server, log)
 }
 
+const SCHEME = /^[a-z][\d+.a-z-]*:\/\//iu
+
+function folderOf(skill: Skill) {
+  return rootOf(skill).replace(SCHEME, '').replace(/\/$/u, '')
+}
+
 function rootOf(skill: Skill) {
   return skill.uri.slice(0, -SKILL_FILE.length)
 }
@@ -123,21 +129,53 @@ export function mcpSkillSource({
     }
   }
 
-  const prefixed = (skill: Skill) => {
-    return `${prefix}:${skill.frontmatter.name}`
+  const nameOf = (skill: Skill) => {
+    const folder = folderOf(skill)
+    const nameStart = folder.lastIndexOf('/')
+
+    return nameStart === -1
+      ? `${prefix}:${folder}`
+      : `${folder.slice(0, nameStart)}:${folder.slice(nameStart + 1)}`
+  }
+
+  const warnedClashes = new Set<string>()
+
+  const withoutClashes = (skills: readonly Skill[]) => {
+    return [...Map.groupBy(skills, nameOf)].flatMap(([name, named]) => {
+      if (named.length === 1) {
+        return named
+      }
+
+      if (!warnedClashes.has(name)) {
+        warnedClashes.add(name)
+        log.warn(
+          {
+            name,
+            uris: named
+              .map(({ uri }) => {
+                return uri
+              })
+              .toSorted()
+          },
+          'Two skills of the server get one name: the agents get neither.'
+        )
+      }
+
+      return []
+    })
   }
 
   const listed = async () => {
     const skills = await connect()
     const listing = await skills.list()
 
-    return listing.skills.filter(hasManifest)
+    return withoutClashes(listing.skills.filter(hasManifest))
   }
 
   const entryOf = async (name: string) => {
     const skills = await listed()
     const skill = skills.find((entry) => {
-      return prefixed(entry) === name
+      return nameOf(entry) === name
     })
 
     if (skill === undefined) {
@@ -161,7 +199,7 @@ export function mcpSkillSource({
 
         return skills.map((skill) => {
           return {
-            name: prefixed(skill),
+            name: nameOf(skill),
             description: skill.frontmatter.description
           }
         })

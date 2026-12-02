@@ -140,6 +140,7 @@ export type {
 } from './tracker/ticket.ts'
 export {
   createTicketIntake,
+  type EntrySkill,
   type IntakeLogger,
   type IntakeTicket,
   type IntakeWorkers,
