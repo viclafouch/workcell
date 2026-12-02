@@ -79,6 +79,31 @@ describe('the ticket poller', () => {
     ])
   })
 
+  it('starts the worker of a ready ticket on the entry skill of the project, with the input the project builds from the ticket', async () => {
+    fakeLinear.tickets = [
+      { identifier: 'TASK-1', labels: APP_TICKET, state: TODO }
+    ]
+    const started: StartedWorker[] = []
+    const { poller } = openPoller(recordStarts(started), {
+      entrySkill: {
+        skill: 'ops:start',
+        input: ({ key }) => {
+          return `${key} --unattended`
+        }
+      }
+    })
+
+    await poller.pollOnce()
+
+    expect(started[0]?.task).toMatchObject({
+      repository: 'acme/app',
+      entrySkill: 'ops:start',
+      task: 'TASK-1 --unattended',
+      subject: 'TASK-1',
+      inputId: uuidOf('TASK-1')
+    })
+  })
+
   it('leaves alone a ticket without the ready label, without a repository label, or already started', async () => {
     fakeLinear.tickets = [
       { identifier: 'TASK-3', labels: ['repo:app'], state: TODO },

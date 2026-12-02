@@ -29,6 +29,8 @@ const STDIO_SERVER = pathToFileURL(
 
 const LOAD_REVIEW = { name: 'load_skill', input: { name: 'team:review' } }
 
+const STEPS = '# Steps\n\nBranch, build, review.\n'
+
 const WRITE_EMPTY_TODOS = { name: 'todo_write', input: { todos: [] } }
 
 function serverWithoutSkills(): Transport {
@@ -87,6 +89,64 @@ describe('the skills of an MCP server', () => {
       skill: 'team:review',
       content: REVIEW_BODY.trimEnd()
     })
+  })
+
+  it('name a skill under a namespace of the server after that namespace, as a coding agent names a skill of a plugin, and give its files', async () => {
+    const server = await startSkillServer({
+      files: {
+        ...skillFiles(),
+        'ops/start/SKILL.md':
+          '---\nname: start\ndescription: Take a ticket to a pull request.\n---\n\n# Start\n',
+        'ops/start/STEPS.md': STEPS
+      }
+    })
+
+    const run = await runWithTeamSkills(
+      { name: 'load_skill', input: { name: 'ops:start' } },
+      server.connect
+    )
+    const resource = await runWithTeamSkills(
+      readResource('ops:start', 'STEPS.md'),
+      server.connect
+    )
+
+    expect(run.systemPrompt).toContain('team:review')
+    expect(run.systemPrompt).toContain('ops:start')
+    expect(run.systemPrompt).not.toContain('team:start')
+    expect(JSON.parse(run.result)).toMatchObject({
+      skill: 'ops:start',
+      content: '# Start'
+    })
+    expect(JSON.parse(resource.result)).toMatchObject({
+      skill: 'ops:start',
+      path: 'STEPS.md',
+      content: STEPS
+    })
+  })
+
+  it('leave out two skills that get one name, and name both in the host log', async () => {
+    const log = recordingLog()
+    const server = await startSkillServer({
+      files: {
+        ...skillFiles(),
+        'start/SKILL.md':
+          '---\nname: start\ndescription: Start at the root.\n---\n\n# Root\n',
+        'team/start/SKILL.md':
+          '---\nname: start\ndescription: Start in the namespace.\n---\n\n# Namespace\n'
+      }
+    })
+
+    const run = await runWithTeamSkills(LOAD_REVIEW, server.connect, log)
+
+    expect(run.systemPrompt).toContain('team:review')
+    expect(run.systemPrompt).not.toContain('team:start')
+    expect(log.warn).toHaveBeenCalledWith(
+      {
+        name: 'team:start',
+        uris: ['skill://start/SKILL.md', 'skill://team/start/SKILL.md']
+      },
+      'Two skills of the server get one name: the agents get neither.'
+    )
   })
 
   it('show the worker the whole description of each skill, as a coding agent shows it', async () => {

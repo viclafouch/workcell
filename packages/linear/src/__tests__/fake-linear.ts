@@ -3,6 +3,7 @@ import { setupServer } from 'msw/node'
 import { z } from 'zod'
 import {
   NoFreePlaceError,
+  type EntrySkill,
   type IntakeWorkers,
   type WorkerTask
 } from '@workcell/core'
@@ -404,7 +405,10 @@ export function workersWithCapacity(capacity: number) {
   }
 }
 
-export function openPoller(workers: PollerWorkers) {
+export function openPoller(
+  workers: PollerWorkers,
+  { entrySkill }: { entrySkill?: EntrySkill } = {}
+) {
   const lines: string[] = []
   const record = (
     { error, ...details }: Record<string, unknown>,
@@ -418,6 +422,7 @@ export function openPoller(workers: PollerWorkers) {
     workers,
     starter: TEST_STARTER,
     ...INTAKE,
+    entrySkill,
     logger: { info: record, error: record }
   })
 

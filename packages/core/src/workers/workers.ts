@@ -356,6 +356,7 @@ export function createWorkers({
         : session.runCommand({ name: entrySkill, input: task, inputId }))
     } catch (error) {
       await session.close()
+      await host.sessions.delete({ threadId })
       throw error
     }
 

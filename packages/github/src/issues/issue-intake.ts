@@ -1,6 +1,7 @@
 import type { Endpoints } from '@octokit/types'
 import {
   createTicketIntake,
+  type EntrySkill,
   type IntakeLogger,
   type IntakeTicket,
   type IntakeWorkers,
@@ -28,6 +29,7 @@ type IssueIntakeParams = {
   workers: IntakeWorkers
   pollIntervalMs: number
   logger: IntakeLogger
+  entrySkill?: EntrySkill
 }
 
 type ListedIssue =
@@ -69,7 +71,8 @@ export function createIssueIntake({
   starters,
   workers,
   pollIntervalMs,
-  logger
+  logger,
+  entrySkill
 }: IssueIntakeParams) {
   const labelledIssues = async (repository: string) => {
     const issues = await octokit.paginate('GET /repos/{owner}/{repo}/issues', {
@@ -187,6 +190,7 @@ export function createIssueIntake({
     },
     workers,
     pollIntervalMs,
-    logger
+    logger,
+    entrySkill
   })
 }
