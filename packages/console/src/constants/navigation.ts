@@ -1,7 +1,7 @@
 import {
-  ActivityIcon,
   ChartLineIcon,
   FlaskConicalIcon,
+  LayoutDashboardIcon,
   ListOrderedIcon,
   MessageSquareWarningIcon,
   type LucideIcon
@@ -19,7 +19,7 @@ export type UpcomingItem = {
 }
 
 export const OVERVIEW_ITEMS = [
-  { to: '/', label: 'Now', icon: ActivityIcon },
+  { to: '/', label: 'Board', icon: LayoutDashboardIcon },
   { to: '/queue', label: 'Queue', icon: ListOrderedIcon },
   { to: '/numbers', label: 'Numbers', icon: ChartLineIcon },
   { to: '/feedback', label: 'Feedback', icon: MessageSquareWarningIcon }
@@ -30,5 +30,3 @@ export const UPCOMING_ITEMS = [
 ] as const satisfies readonly UpcomingItem[]
 
 export const SIDEBAR_STATE_COOKIE = 'sidebar_state'
-
-export const BOT_THREADS_IN_SIDEBAR = 5

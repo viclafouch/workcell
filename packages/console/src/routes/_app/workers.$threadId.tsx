@@ -5,6 +5,8 @@ import { SessionPanel } from '#/components/session/session-panel.tsx'
 import { TicketPanel } from '#/components/ticket/ticket-panel.tsx'
 import { useIsThreadActive } from '#/hooks/use-host-status.ts'
 import { openSessionView } from '#/lib/session-views.ts'
+import { getPullRequestQueryOpts } from '#/queries/pull-requests.ts'
+import { getTicketQueryOpts } from '#/queries/tickets.ts'
 import { getWorkerQueryOpts } from '#/queries/workers.ts'
 import { WorkerHeader } from './-components/worker-header.tsx'
 
@@ -54,6 +56,28 @@ export const Route = createFileRoute('/_app/workers/$threadId')({
     if (worker === null) {
       throw notFound()
     }
+
+    await Promise.all([
+      worker.subject === undefined
+        ? null
+        : context.queryClient
+            .query(getTicketQueryOpts(worker.subject, worker.lastActiveAt))
+            .catch(() => {
+              return null
+            }),
+      worker.pullRequest === undefined
+        ? null
+        : context.queryClient
+            .query(
+              getPullRequestQueryOpts(
+                worker.pullRequest,
+                worker.pullRequestRevision
+              )
+            )
+            .catch(() => {
+              return null
+            })
+    ])
 
     return { crumb: worker.name }
   },

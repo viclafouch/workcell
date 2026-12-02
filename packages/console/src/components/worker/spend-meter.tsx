@@ -57,3 +57,31 @@ export const SpendMeter = ({ spentUsd, budgetUsd }: SpendMeterProps) => {
     </Hint>
   )
 }
+
+type SpendLabelProps = SpendMeterProps
+
+export const SpendLabel = ({ spentUsd, budgetUsd }: SpendLabelProps) => {
+  const tone =
+    budgetUsd === undefined ? 'idle' : toneOfSpend(spentUsd / budgetUsd)
+
+  return (
+    <span
+      data-status={tone === 'running' ? 'idle' : tone}
+      className="tabular text-sm whitespace-nowrap"
+    >
+      <span
+        className={
+          tone === 'running' || tone === 'idle' ? undefined : 'text-status'
+        }
+      >
+        {formatUsd(spentUsd)}
+      </span>
+      {budgetUsd === undefined ? null : (
+        <span className="text-muted-foreground">
+          {' '}
+          of {formatUsd(budgetUsd)}
+        </span>
+      )}
+    </span>
+  )
+}

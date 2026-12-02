@@ -67,6 +67,7 @@ async function openServedConsole({
         )
       },
       viewFinishedWorkers: viewWorkers,
+      finishedTaskDays: 7,
       inspectWorkers: viewWorkers,
       readWorkerDiff: async () => {
         return null

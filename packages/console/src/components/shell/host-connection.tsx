@@ -24,14 +24,30 @@ const CONNECTION_STATUSES = {
   }
 } as const satisfies Record<Connection, WorkerStatus>
 
+const CONNECTIONS = [
+  'connecting',
+  'open',
+  'lost'
+] as const satisfies readonly Connection[]
+
 export const HostConnection = () => {
   const connectionQuery = useQuery(getHostConnectionQueryOpts('worker'))
+  const current = connectionQuery.data ?? 'connecting'
 
   return (
-    <output>
-      <StatusPill
-        status={CONNECTION_STATUSES[connectionQuery.data ?? 'connecting']}
-      />
+    <output className="grid justify-items-end [grid-template-areas:'pill'] *:[grid-area:pill]">
+      {CONNECTIONS.map((connection) => {
+        return connection === current ? (
+          <StatusPill
+            key={connection}
+            status={CONNECTION_STATUSES[connection]}
+          />
+        ) : (
+          <span key={connection} aria-hidden className="invisible">
+            <StatusPill status={CONNECTION_STATUSES[connection]} />
+          </span>
+        )
+      })}
     </output>
   )
 }

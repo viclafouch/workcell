@@ -62,7 +62,7 @@ export const ModelTable = ({ tasks }: ModelTableProps) => {
   const table = useTable({ features, columns, data: byModel(tasks) })
 
   return (
-    <Table>
+    <Table className="table-fixed">
       <TableHeader>
         {table.getHeaderGroups().map((group) => {
           return (

@@ -21,6 +21,7 @@ export const HOSTLESS_CONTEXT: ConsoleContext = {
   harness: { worker: refuseRequest, bot: refuseRequest },
   workers: {
     capacity: 0,
+    finishedDays: 0,
     view: refuse,
     find: refuse,
     finished: refuse,

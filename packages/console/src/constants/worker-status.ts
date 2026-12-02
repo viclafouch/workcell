@@ -94,22 +94,6 @@ const OUTCOME_STATUSES_WITHOUT_PULL_REQUEST = {
   }
 } as const satisfies Record<Outcome, WorkerStatus>
 
-export const LIFECYCLE_STAGES = [
-  'Sandbox',
-  'Work',
-  'Pull request',
-  'Done'
-] as const
-
-export type LifecycleStage = (typeof LIFECYCLE_STAGES)[number]
-
-export const STAGE_HINTS = {
-  Sandbox: 'Its sandbox gets ready.',
-  Work: 'It works on the task, before any pull request.',
-  'Pull request': 'Its pull request is open and waits for checks and a review.',
-  Done: 'The task ended.'
-} as const satisfies Record<LifecycleStage, string>
-
 const SETUP_STEP_NAMES = {
   create: 'creation',
   clone: 'clone',
@@ -155,21 +139,6 @@ export const statusOfWorker = ({
     : { ...status, hint: outcome.cause }
 }
 
-export const stageOfWorker = ({
-  phase,
-  pullRequest
-}: WorkerView): LifecycleStage => {
-  if (phase === 'finished') {
-    return 'Done'
-  }
-
-  if (phase === 'setup' || phase === 'queued') {
-    return 'Sandbox'
-  }
-
-  return pullRequest === undefined ? 'Work' : 'Pull request'
-}
-
 export const matchIsLiveTone = (tone: StatusTone) => {
   return tone === 'running'
 }
@@ -196,4 +165,28 @@ export const groupOfWorker = (worker: WorkerView): WorkerGroup => {
 
 export const groupWorkers = (workers: readonly WorkerView[]) => {
   return Object.groupBy(workers, groupOfWorker)
+}
+
+const ATTENTION_ORDER = {
+  failed: 0,
+  waiting: 1,
+  running: 2,
+  idle: 3,
+  success: 4
+} as const satisfies Record<StatusTone, number>
+
+export const matchIsUnfinished = ({ phase }: Pick<WorkerView, 'phase'>) => {
+  return phase !== 'finished'
+}
+
+export const sortByAttention = <Worker extends WorkerView>(
+  workers: readonly Worker[]
+) => {
+  return workers.toSorted((left, right) => {
+    return (
+      ATTENTION_ORDER[statusOfWorker(left).tone] -
+        ATTENTION_ORDER[statusOfWorker(right).tone] ||
+      right.startedAt - left.startedAt
+    )
+  })
 }

@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import {
   getCapacity,
+  getFinishedDays,
   getWorker,
   getWorkerDiff,
   listWorkerIdentities,
@@ -43,6 +44,16 @@ export const getCapacityQueryOpts = () => {
     queryKey: ['capacity'],
     queryFn: () => {
       return getCapacity()
+    },
+    staleTime: Infinity
+  })
+}
+
+export const getFinishedDaysQueryOpts = () => {
+  return queryOptions({
+    queryKey: ['finished-days'],
+    queryFn: () => {
+      return getFinishedDays()
     },
     staleTime: Infinity
   })

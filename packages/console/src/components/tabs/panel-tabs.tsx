@@ -39,7 +39,12 @@ export const PanelTab = ({ value, children, count }: PanelTabProps) => {
     <TabsPrimitive.Tab value={value} className="panel-tab">
       {children}
       {count === undefined ? null : (
-        <span className="tab-counter">{formatCount(count)}</span>
+        <span
+          aria-hidden={count === 0 ? true : undefined}
+          className={cn('tab-counter', count === 0 && 'invisible')}
+        >
+          {formatCount(count)}
+        </span>
       )}
     </TabsPrimitive.Tab>
   )

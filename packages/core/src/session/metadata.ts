@@ -41,6 +41,7 @@ export const workerMetadataSchema = z.looseObject({
   model: z.string().optional(),
   subject: z.string().optional(),
   originThreadId: z.string().optional(),
+  chatThreadId: z.string().optional(),
   branch: z.string().optional(),
   pullRequest: z.string().optional(),
   pullRequestRevision: z.string().optional(),

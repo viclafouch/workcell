@@ -97,6 +97,7 @@ export const useChatSpeakers = ({
 
   return {
     details: chatThreadQuery.data ?? null,
+    isSettled: chatThreadId === null || !chatThreadQuery.isPending,
     chatMark,
     agent: isBotThread
       ? bot

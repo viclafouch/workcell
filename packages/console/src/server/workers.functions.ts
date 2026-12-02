@@ -1,18 +1,38 @@
 import { z } from 'zod'
 import { createServerFn } from '@tanstack/react-start'
 import type { WorkerView } from '@workcell/core'
+import { chatAdapterOf } from '#/lib/chat-input.ts'
 import type { ConsoleContext } from './console-context.ts'
 
 const threadInputSchema = z.object({ threadId: z.string().min(1) })
 
-const withLinks = (
-  { traceUrl, pullRequests }: ConsoleContext,
-  worker: WorkerView
+const chatThreadUrlOf = async (
+  { chats }: ConsoleContext,
+  chatThreadId: string | undefined
 ) => {
+  if (chatThreadId === undefined) {
+    return null
+  }
+
+  const adapter = chatAdapterOf(chatThreadId)
+  const chat = chats?.find((candidate) => {
+    return candidate.adapter === adapter
+  })
+
+  try {
+    return (await chat?.threadUrl?.(chatThreadId)) ?? null
+  } catch {
+    return null
+  }
+}
+
+const withLinks = async (context: ConsoleContext, worker: WorkerView) => {
+  const { traceUrl, pullRequests } = context
   const { threadId, repository, branch } = worker
 
   return {
     ...worker,
+    chatThreadUrl: await chatThreadUrlOf(context, worker.chatThreadId),
     traceUrl: traceUrl?.(threadId),
     repositoryUrl: pullRequests?.repositoryUrl(repository),
     branchUrl:
@@ -26,9 +46,11 @@ export const listWorkers = createServerFn({ method: 'GET' }).handler(
   async ({ context }) => {
     const workers = await context.workers.view()
 
-    return workers.map((worker) => {
-      return withLinks(context, worker)
-    })
+    return Promise.all(
+      workers.map((worker) => {
+        return withLinks(context, worker)
+      })
+    )
   }
 )
 
@@ -43,6 +65,12 @@ export const getWorker = createServerFn({ method: 'GET' })
 export const getCapacity = createServerFn({ method: 'GET' }).handler(
   ({ context }) => {
     return context.workers.capacity
+  }
+)
+
+export const getFinishedDays = createServerFn({ method: 'GET' }).handler(
+  ({ context }) => {
+    return context.workers.finishedDays
   }
 )
 

@@ -11,6 +11,8 @@ import { readIsSidebarOpen } from '#/lib/sidebar-state.ts'
 import { getHasBotQueryOpts } from '#/queries/bot-threads.ts'
 import { getBrandQueryOpts } from '#/queries/brand.ts'
 import { getChatMarksQueryOpts } from '#/queries/chat.ts'
+import { getIntegrationMarksQueryOpts } from '#/queries/marks.ts'
+import { listWorkersQueryOpts } from '#/queries/workers.ts'
 
 const TOOLTIP_DELAY_MS = 400
 
@@ -44,7 +46,11 @@ export const Route = createFileRoute('/_app')({
     const [brand] = await Promise.all([
       context.queryClient.query(getBrandQueryOpts()),
       context.queryClient.query(getChatMarksQueryOpts()),
-      context.queryClient.query(getHasBotQueryOpts())
+      context.queryClient.query(getIntegrationMarksQueryOpts()),
+      context.queryClient.query(getHasBotQueryOpts()),
+      context.queryClient.query(listWorkersQueryOpts()).catch(() => {
+        return null
+      })
     ])
 
     return brand

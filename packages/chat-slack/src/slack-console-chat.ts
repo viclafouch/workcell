@@ -1,6 +1,7 @@
 import type { SlackAdapter } from '@chat-adapter/slack'
 import { chatThreadContexts } from '@workcell/chat'
 import { SLACK_CHAT_MARK } from './slack-chat-mark.ts'
+import { slackThreadUrl } from './slack-thread-links.ts'
 
 type SlackWorkspace = { name: string; url: string }
 
@@ -42,7 +43,7 @@ export function slackConsoleChat({ adapter }: SlackConsoleChatParams) {
       return context
     }
 
-    const { channel, threadTs } = adapter.decodeThreadId(threadId)
+    const { channel } = adapter.decodeThreadId(threadId)
 
     return {
       ...context,
@@ -51,12 +52,25 @@ export function slackConsoleChat({ adapter }: SlackConsoleChatParams) {
         url: new URL(`archives/${channel}`, slackWorkspace.url).href
       },
       workspace: slackWorkspace,
-      threadUrl: new URL(
-        `archives/${channel}/p${threadTs.replace('.', '')}`,
-        slackWorkspace.url
-      ).href
+      threadUrl: slackThreadUrl({
+        adapter,
+        chatThreadId: threadId,
+        workspaceUrl: slackWorkspace.url
+      })
     }
   }
 
-  return { ...SLACK_CHAT_MARK, bot: contexts.bot, describe }
+  const threadUrl = async (threadId: string) => {
+    const slackWorkspace = await workspaceOf()
+
+    return slackWorkspace === null
+      ? undefined
+      : slackThreadUrl({
+          adapter,
+          chatThreadId: threadId,
+          workspaceUrl: slackWorkspace.url
+        })
+  }
+
+  return { ...SLACK_CHAT_MARK, bot: contexts.bot, describe, threadUrl }
 }
