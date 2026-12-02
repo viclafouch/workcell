@@ -4,6 +4,7 @@ export const taskOutcomeSchema = z.object({
   value: z.enum(['success', 'flawed', 'blocked', 'manual']),
   cause: z.string().optional(),
   costUsd: z.number(),
+  budgetUsd: z.number().optional(),
   changedAt: z.number()
 })
 

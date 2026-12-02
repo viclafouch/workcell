@@ -11,7 +11,11 @@ import {
 import { localProcessSandbox } from '@tanstack/ai-sandbox-local-process'
 import { workcellTracer } from '#/telemetry/worker-telemetry.ts'
 import { createWorkerLifecycle } from '#/workers/lifecycle.ts'
-import { FREE_MODEL_PRICING, TEST_MAX_RUNNING_TURNS } from './test-doubles.ts'
+import {
+  FREE_MODEL_PRICING,
+  ROOMY_LIMITS,
+  TEST_MAX_RUNNING_TURNS
+} from './test-doubles.ts'
 
 const SILENT_WORKER_LOGGER = {
   child: () => {
@@ -139,7 +143,7 @@ export function createHostFreeLifecycle(
     logger: SILENT_WORKER_LOGGER,
     secretValues: [],
     maxRunningTurns: TEST_MAX_RUNNING_TURNS,
-    pricing: FREE_MODEL_PRICING,
+    budget: { pricing: FREE_MODEL_PRICING, defaultLimits: ROOMY_LIMITS },
     tracer: workcellTracer()
   })
 }

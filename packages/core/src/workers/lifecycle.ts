@@ -22,7 +22,7 @@ import {
 import type { SandboxDefinition, SandboxProvider } from '@tanstack/ai-sandbox'
 import { scrubSecrets } from '@tanstack/ai/byok'
 import { AsyncQueuer } from '@tanstack/pacer'
-import type { ModelPricing } from '#/budget/budget.ts'
+import type { TaskBudget } from '#/budget/budget.ts'
 import type { LogLine } from '#/host/mcp-server-log.ts'
 import {
   branchFact,
@@ -74,7 +74,7 @@ type CreateWorkerLifecycleParams = {
   logger: WorkerLogger
   secretValues: readonly string[]
   maxRunningTurns: number
-  pricing: Pick<ModelPricing, 'costOfUsage'>
+  budget: TaskBudget
   tracer: Tracer
   idleSandboxMs?: number
 }
@@ -387,24 +387,6 @@ const stopOnCancelledAnswers: ChatMiddleware = {
   }
 }
 
-export async function destroyEverySandbox(
-  sandboxProvider: ListedSandboxProvider,
-  logger: WorkerLogger
-) {
-  const log = logger.child({ module: 'agents' })
-  const listed = await sandboxProvider.list()
-  await Promise.all(
-    listed.map(async ({ id }) => {
-      try {
-        await sandboxProvider.destroy({ id })
-      } catch (error) {
-        log.error({ sandboxId: id, error }, 'sandbox not destroyed at stop')
-      }
-    })
-  )
-  log.info({ count: listed.length }, 'sandboxes destroyed at stop')
-}
-
 function sandboxKeysOf(sandboxes: RepositorySandboxes, threadId: string) {
   return Object.values(sandboxes).map((sandbox) => {
     return sandbox.key({ threadId, runId: threadId })
@@ -420,7 +402,7 @@ export function createWorkerLifecycle({
   logger,
   secretValues,
   maxRunningTurns,
-  pricing,
+  budget,
   tracer,
   idleSandboxMs = IDLE_SANDBOX_MS
 }: CreateWorkerLifecycleParams) {
@@ -460,7 +442,7 @@ export function createWorkerLifecycle({
   const stepsOf = (end: WorkerEnd) => {
     return finishSteps({
       ...end,
-      pricing,
+      ...budget,
       tracer,
       log: logOf(end.worker),
       destroySandbox: async () => {

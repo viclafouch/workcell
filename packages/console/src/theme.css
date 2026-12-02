@@ -20,6 +20,8 @@
     --palette-moss-bright: oklch(0.78 0.13 155);
     --palette-brick: oklch(0.55 0.19 27);
     --palette-brick-bright: oklch(0.72 0.16 25);
+    --palette-link: oklch(0.49 0.2 262);
+    --palette-link-bright: oklch(0.74 0.14 250);
 
     --font-body:
       'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui,
@@ -70,6 +72,7 @@
     --border: light-dark(var(--palette-rule), var(--palette-night-rule));
     --input: var(--border);
     --ring: var(--primary);
+    --link: light-dark(var(--palette-link), var(--palette-link-bright));
 
     --sidebar: light-dark(
       var(--palette-glass-sunken),

@@ -1,6 +1,5 @@
 import type { CardElement } from 'chat'
 import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
 import { EventType, type StreamChunk } from '@tanstack/ai'
 import {
   BUDGET_END_EVENT,
@@ -15,8 +14,7 @@ import {
   SILENT_CHAT_LOGGER,
   slackSessionStatus,
   TEAM,
-  useSlackApi,
-  type SlackCall
+  useSlackApi
 } from '#/__tests__/test-doubles.ts'
 import { CARD_EVENT, cardEventValue } from '#/cards/card-event.ts'
 import { openChatConnection } from '#/connection/chat-connection.ts'
@@ -27,6 +25,7 @@ import {
   isOrchestratorThreadIn
 } from '#/orchestrator-threads/orchestrator-threads.ts'
 import { CHAT_LINES, type ChatLines } from '#/prompts/chat.ts'
+import { streamLinesOf, streamTextOf } from './slack-stream-lines.ts'
 
 const STARTER = 'U_STARTER'
 
@@ -75,11 +74,26 @@ const TASK_LINK: TextLink = {
 
 const LIST_WORKERS_TURN: StreamChunk[] = [
   {
+    type: EventType.REASONING_MESSAGE_START,
+    messageId: 'thought-1',
+    role: 'reasoning'
+  },
+  {
+    type: EventType.REASONING_MESSAGE_CONTENT,
+    messageId: 'thought-1',
+    delta: 'Check the workers. Then answer.'
+  },
+  { type: EventType.REASONING_MESSAGE_END, messageId: 'thought-1' },
+  {
     type: EventType.TOOL_CALL_START,
     toolCallId: 'call-1',
     toolCallName: 'list_workers'
   },
-  { type: EventType.TOOL_CALL_END, toolCallId: 'call-1', input: {} },
+  {
+    type: EventType.TOOL_CALL_END,
+    toolCallId: 'call-1',
+    input: { name: 'Alpha' }
+  },
   {
     type: EventType.TOOL_CALL_RESULT,
     toolCallId: 'call-1',
@@ -102,72 +116,12 @@ const ANSWER_EVENTS = LIST_WORKERS_TURN.filter(({ type }) => {
   return type === EventType.TEXT_MESSAGE_CONTENT
 })
 
-const streamChunksSchema = z.array(
-  z.looseObject({
-    type: z.string(),
-    text: z.string().optional(),
-    id: z.string().optional(),
-    title: z.string().optional(),
-    status: z.string().optional(),
-    details: z.string().optional()
-  })
-)
-
-function chunkLines(body: Record<string, string>) {
-  const chunks = streamChunksSchema.parse(JSON.parse(body.chunks ?? '[]'))
-
-  return chunks.map(({ type, text, id, title, status, details }) => {
-    return type === 'markdown_text'
-      ? `text ${text}`
-      : [type === 'task_update' ? 'task' : type, id, title, status, details]
-          .filter(Boolean)
-          .join(' ')
-  })
-}
-
-function callLines({ method, body }: SlackCall) {
-  if (method === 'agents.sessions.setStatus') {
-    return [`status ${body.thread_ts} ${body.status}`]
-  }
-
-  if (method === 'chat.startStream') {
-    return [
-      `stream ${body.thread_ts} to ${body.recipient_user_id} of ${body.recipient_team_id}`,
-      ...chunkLines(body)
-    ]
-  }
-
-  if (method === 'chat.appendStream') {
-    return chunkLines(body)
-  }
-
-  if (method === 'chat.stopStream') {
-    return [...chunkLines(body), `stop ${body.session_status}`]
-  }
-
-  if (method === 'chat.postMessage') {
-    return [`post ${body.thread_ts}: ${body.markdown_text ?? body.text}`]
-  }
-
-  return [`${method} ${body.thread_ts}`]
-}
-
-const TEXT_LINE = 'text '
-
 function sent() {
-  const lines: string[] = []
+  return streamLinesOf(slackApi.calls)
+}
 
-  for (const line of slackApi.calls.flatMap(callLines)) {
-    const last = lines.at(-1)
-
-    if (line.startsWith(TEXT_LINE) && last?.startsWith(TEXT_LINE)) {
-      lines.splice(-1, 1, `${last}${line.slice(TEXT_LINE.length)}`)
-    } else {
-      lines.push(line)
-    }
-  }
-
-  return lines
+function sentText() {
+  return streamTextOf(slackApi.calls)
 }
 
 type FakeOrchestratorParams = {
@@ -280,7 +234,7 @@ async function openOrchestratorChat(
 }
 
 describe('an orchestrator thread', () => {
-  it('streams its answer into the thread, with a task card for each tool call that sends its details once', async () => {
+  it('streams its answer into the thread, with a step for each thought of the model and none for its tool calls', async () => {
     const fake = fakeOrchestrator({ events: LIST_WORKERS_TURN })
     await using chat = await openOrchestratorChat(fake.orchestrator)
 
@@ -298,12 +252,16 @@ describe('an orchestrator thread', () => {
     expect(sent()).toStrictEqual([
       'status 100.0001 processing',
       `stream 100.0001 to ${STARTER} of ${TEAM}`,
-      'task call-1 Checking the workers in_progress',
-      'task call-1 Checking the workers in_progress {}',
-      'task call-1 Checking the workers complete',
+      'plan_update Check the workers.',
+      'task thought-thought-1 Check the workers. complete Then answer.',
       'text Alpha works on TASK-7.',
       'stop active'
     ])
+    expect(
+      slackApi.calls.find(({ method }) => {
+        return method === 'chat.startStream'
+      })?.body.task_display_mode
+    ).toBe('plan')
   })
 
   it('links each text that a link rule names, also when the stream splits it', async () => {
@@ -349,45 +307,7 @@ describe('an orchestrator thread', () => {
 
     await chat.ask('What runs?')
 
-    expect(sent()).toContain(
-      'text I check the ticket.\n\nAlpha works on TASK-7.'
-    )
-  })
-
-  it('marks the task card of a tool call that TanStack ends in error, whatever its content', async () => {
-    const fake = fakeOrchestrator({
-      events: [
-        {
-          type: EventType.TOOL_CALL_START,
-          toolCallId: 'call-1',
-          toolCallName: 'stop_worker'
-        },
-        {
-          type: EventType.TOOL_CALL_RESULT,
-          toolCallId: 'call-1',
-          messageId: 'message-1',
-          content: 'No live worker is named Bravo.',
-          metadata: { tanstack: { state: 'output-error' } }
-        },
-        {
-          type: EventType.TOOL_CALL_START,
-          toolCallId: 'call-2',
-          toolCallName: 'list_workers'
-        },
-        {
-          type: EventType.TOOL_CALL_RESULT,
-          toolCallId: 'call-2',
-          messageId: 'message-1',
-          content: '{"error":"a field of the answer"}'
-        }
-      ]
-    })
-    await using chat = await openOrchestratorChat(fake.orchestrator)
-
-    await chat.ask('Stop Bravo.')
-
-    expect(sent()).toContain('task call-1 Stopping a worker error')
-    expect(sent()).toContain('task call-2 Checking the workers complete')
+    expect(sentText()).toBe('I check the ticket.\n\nAlpha works on TASK-7.')
   })
 
   it('answers a colleague in an allowed channel, an allowed starter anywhere, and nobody else', async () => {

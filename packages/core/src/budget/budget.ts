@@ -32,6 +32,11 @@ export type ModelPricing = {
   modelCost: NonNullable<UsagePluginOptions['model']>
 }
 
+export type TaskBudget = {
+  pricing: Pick<ModelPricing, 'costOfUsage'>
+  defaultLimits: BudgetLimits
+}
+
 export type TaskSpending = {
   usage: SessionUsage
   plugins: Record<string, unknown>

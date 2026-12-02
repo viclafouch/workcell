@@ -10,6 +10,7 @@ import {
 import type { FakeResponseStep } from '@tanstack/ai/testing'
 import { SENDER_REFUSAL } from '#/host/allowed-senders.ts'
 import { FILES_ANSWER } from '#/prompts/worker.ts'
+import { destroySandboxesUnder } from '#/sandbox/sandboxes-under-keys.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
@@ -37,6 +38,7 @@ import {
   openWorkerTestbed,
   runWorkerThenStop,
   tellToStop,
+  testbedHostFree,
   workOnABranch
 } from './worker-testbed.ts'
 
@@ -257,6 +259,18 @@ describe('a host stop', () => {
         return toolResults(await view.transcript())
       })
       .toContain(RESTORED_WORK)
+  })
+
+  it('keeps the library sandbox through a host stop, so the next host answers from the tree in place', async () => {
+    const url = await createMigratedDatabase()
+    const agent = await openWorkers(url, [{ text: 'On it.' }])
+    await agent.library.pullOnce()
+    const { key } = agent.library
+
+    await agent[Symbol.asyncDispose]()
+
+    await expect(liveSandboxKeys()).resolves.toStrictEqual([key])
+    await destroySandboxesUnder(testbedHostFree(), [key])
   })
 })
 

@@ -23,10 +23,10 @@ type SpendMeterProps = {
 export const SpendMeter = ({ spentUsd, budgetUsd }: SpendMeterProps) => {
   if (budgetUsd === undefined) {
     return (
-      <Hint label="What its model calls cost so far. This task has no budget.">
-        <span className="tabular text-sm whitespace-nowrap md:pt-1">
+      <Hint label="What its model calls cost.">
+        <span className="tabular text-sm whitespace-nowrap">
           {formatUsd(spentUsd)}
-          <span className="text-muted-foreground"> no budget</span>
+          <span className="text-muted-foreground"> spent</span>
         </span>
       </Hint>
     )

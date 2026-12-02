@@ -18,6 +18,15 @@ test.describe('the ticket and the pull request beside a worker', () => {
     await expect(
       page.getByRole('link', { name: /#418\s*Open/u })
     ).toHaveAttribute('href', 'https://github.com/acme/web/pull/418')
+    await expect(
+      page.getByRole('link', { name: /^acme\/web/u })
+    ).toHaveAttribute('href', 'https://github.com/acme/web')
+    await expect(
+      page.getByRole('link', { name: /^alpha\/login-redirect/u })
+    ).toHaveAttribute(
+      'href',
+      'https://github.com/acme/web/tree/alpha/login-redirect'
+    )
   })
 
   test('a worker shows the ticket it carries, as its tracker shows it', async ({

@@ -1,10 +1,9 @@
-import type {
-  CardElement,
-  Chat,
-  SentMessage,
-  StreamChunk,
-  TaskUpdateChunk,
-  Thread
+import {
+  StreamingPlan,
+  type CardElement,
+  type Chat,
+  type StreamChunk,
+  type Thread
 } from 'chat'
 import { z } from 'zod'
 import { EventType, type StreamChunk as TurnEvent } from '@tanstack/ai'
@@ -25,12 +24,7 @@ import type { ChatSurface, SessionStatus } from '#/connection/chat-surface.ts'
 import { splitAtSafeSpace } from '#/connection/text-links.ts'
 import { takeUploads, type SentFileSource } from '#/files/sent-file-uploads.ts'
 import { CHAT_LINES, type ChatLines } from '#/prompts/chat.ts'
-
-const TASK_DETAILS_MAX_LENGTH = 300
-
-const toolOutputErrorSchema = z.object({
-  tanstack: z.object({ state: z.literal('output-error') })
-})
+import { createTurnPlan } from './turn-plan.ts'
 
 const budgetEndSchema = z.object({ message: z.string() })
 
@@ -72,12 +66,6 @@ export function isOrchestratorThreadIn(
   }
 }
 
-function detailsOf(input: unknown) {
-  return input === undefined
-    ? undefined
-    : JSON.stringify(input).slice(0, TASK_DETAILS_MAX_LENGTH)
-}
-
 type ClosingLinesParams = {
   outcome: Outcome
   waits: readonly string[]
@@ -110,7 +98,7 @@ type TurnEnding = { budgetEnd?: string }
 
 type ReplyState = {
   controller?: ReadableStreamDefaultController<StreamChunk>
-  posting?: Promise<SentMessage | null>
+  posting?: Promise<StreamingPlan | null>
   text: string
   unsent: string
 }
@@ -122,7 +110,7 @@ function createReplyStream(
 ) {
   const state: ReplyState = { text: '', unsent: '' }
 
-  const postChunks = async (chunks: ReadableStream<StreamChunk>) => {
+  const postChunks = async (chunks: StreamingPlan) => {
     try {
       return await thread.post(chunks)
     } catch (error) {
@@ -134,11 +122,14 @@ function createReplyStream(
 
   const open = () => {
     state.posting ??= postChunks(
-      new ReadableStream<StreamChunk>({
-        start: (controller) => {
-          state.controller = controller
-        }
-      })
+      new StreamingPlan(
+        new ReadableStream<StreamChunk>({
+          start: (controller) => {
+            state.controller = controller
+          }
+        }),
+        { groupTasks: 'plan' }
+      )
     )
   }
 
@@ -224,23 +215,11 @@ export function createOrchestratorThreads({
   const answer = async ({ thread, user, text, files, inputId }: ChatPrompt) => {
     const turnLog = logger.child({ module: 'chat', threadId: thread.id })
     const reply = createReplyStream(thread, turnLog, surface.linked)
-    const tasks = new Map<string, TaskUpdateChunk>()
+    const plan = createTurnPlan(reply)
     const cards: CardElement[] = []
     const filesOfTurn: SentFile[] = []
     const ending: TurnEnding = {}
     let textMessageId = ''
-
-    const updateTask = (id: string, change: Partial<TaskUpdateChunk>) => {
-      const task = tasks.get(id)
-
-      if (task === undefined) {
-        return
-      }
-
-      const { type, title, status } = task
-      tasks.set(id, { ...task, ...change })
-      reply.push({ type, id, title, status, ...change })
-    }
 
     const onEvent = (event: TurnEvent) => {
       if (event.type === EventType.TEXT_MESSAGE_CONTENT) {
@@ -253,28 +232,7 @@ export function createOrchestratorThreads({
         })
       }
 
-      if (event.type === EventType.TOOL_CALL_START) {
-        const task: TaskUpdateChunk = {
-          type: 'task_update',
-          id: event.toolCallId,
-          title: lines.toolTask(event.toolCallName),
-          status: 'in_progress'
-        }
-        tasks.set(task.id, task)
-        reply.push(task)
-      }
-
-      if (event.type === EventType.TOOL_CALL_END) {
-        updateTask(event.toolCallId, { details: detailsOf(event.input) })
-      }
-
-      if (event.type === EventType.TOOL_CALL_RESULT) {
-        updateTask(event.toolCallId, {
-          status: toolOutputErrorSchema.safeParse(event.metadata).success
-            ? 'error'
-            : 'complete'
-        })
-      }
+      plan.onEvent(event)
 
       if (event.type === EventType.CUSTOM && event.name === BUDGET_END_EVENT) {
         ending.budgetEnd = budgetEndSchema.safeParse(event.value).data?.message

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { fakeText } from '@tanstack/ai/testing'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
+import { ROOMY_LIMITS } from '#/testing/test-doubles.ts'
 import { TICKET_START } from './worker-fixtures.ts'
 import {
   closeWorkerTestbed,
@@ -83,6 +84,25 @@ describe('the history of the finished tasks', () => {
 
     expect(await agent.viewWorker(threadId)).toStrictEqual(finished)
     expect(await agent.viewWorker('no-such-thread')).toBeNull()
+  })
+
+  it('keeps the budget a task ran under once it finishes', async () => {
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(url, [{ text: 'On it.' }])
+    const started = await agent.workers.startWorker(TICKET_START)
+    await started.firstTurn
+    const [live] = await agent.viewWorkers()
+    await agent.workers.finishWorker({
+      threadId: started.threadId,
+      report: 'Done.',
+      outcome: { value: 'success' }
+    })
+
+    expect(await agent.viewWorker(started.threadId)).toMatchObject({
+      phase: 'finished',
+      budgetUsd: live?.budgetUsd
+    })
+    expect(live?.budgetUsd).toBe(ROOMY_LIMITS.maxCostUsd)
   })
 
   it('reads one live worker by its thread, as the view of every worker shows it', async () => {

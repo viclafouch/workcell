@@ -1,14 +1,23 @@
-import { workerMetadataSchema, type WorkerMetadata } from '@workcell/core'
+import {
+  workerMetadataSchema,
+  type BranchOfRepository,
+  type WorkerMetadata
+} from '@workcell/core'
 
 const GITHUB_WEB_URL = 'https://github.com'
 
-type BranchPullRequestsUrlParams = { repository: string; branch: string }
+export function githubRepositoryUrl(repository: string) {
+  return `${GITHUB_WEB_URL}/${repository}`
+}
 
-function branchPullRequestsUrl({
-  repository,
-  branch
-}: BranchPullRequestsUrlParams) {
-  return `${GITHUB_WEB_URL}/${repository}/pulls?q=${encodeURIComponent(`is:pr head:${branch}`)}`
+export function githubBranchUrl({ repository, branch }: BranchOfRepository) {
+  const path = branch.split('/').map(encodeURIComponent).join('/')
+
+  return `${githubRepositoryUrl(repository)}/tree/${path}`
+}
+
+function branchPullRequestsUrl({ repository, branch }: BranchOfRepository) {
+  return `${githubRepositoryUrl(repository)}/pulls?q=${encodeURIComponent(`is:pr head:${branch}`)}`
 }
 
 export function pullRequestUrlOf(metadata: WorkerMetadata) {
