@@ -94,8 +94,12 @@ export type PullRequestDetails = {
   closedAt?: string
 }
 
+export type BranchOfRepository = { repository: string; branch: string }
+
 export type PullRequests = {
   mark?: IntegrationMark
   read: (url: string) => Promise<PullRequestDetails | null>
   diff: (url: string) => Promise<string | null>
+  repositoryUrl: (repository: string) => string
+  branchUrl: (branch: BranchOfRepository) => string
 }

@@ -229,6 +229,12 @@ export const createFixtureContext = async (): Promise<ConsoleContext> => {
       },
       diff: async (url) => {
         return fixtureData().pullRequests.has(url) ? FIXTURE_DIFF : null
+      },
+      repositoryUrl: (repository) => {
+        return `https://github.com/${repository}`
+      },
+      branchUrl: ({ repository, branch }) => {
+        return `https://github.com/${repository}/tree/${branch}`
       }
     },
     traceUrl: (threadId) => {

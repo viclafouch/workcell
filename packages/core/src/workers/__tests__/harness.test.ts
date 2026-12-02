@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ModelMessage } from '@tanstack/ai'
 import {
   createHarnessHost,
@@ -27,6 +27,8 @@ import {
 const MODEL_CALLS_WITH_ONE_RETRY = 3
 
 const LAST_TWO_MESSAGES = 2
+
+const MESSAGE_SENT_AT = new Date('2026-03-02T09:30:00Z')
 
 const SANDBOX_SECRETS = { NPM_TOKEN: 'npm_sandbox_secret_value' }
 
@@ -370,6 +372,48 @@ describe('the worker harness', () => {
       ]).toStrictEqual([1, 1])
     } finally {
       await nextHost.close()
+    }
+  })
+})
+
+describe('the messages of the worker harness', () => {
+  beforeAll(async () => {
+    hostFree = await createHostFreeSandbox(SANDBOX_SECRETS)
+  })
+
+  afterAll(async () => {
+    vi.useRealTimers()
+    await hostFree.destroy()
+  })
+
+  it('keeps the time each message of a person reached the worker', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(MESSAGE_SENT_AT)
+    const model = fakeText()
+    model.setResponses([{ text: 'On it.' }])
+    const host = createHarnessHost({
+      persistence: memoryPersistence(),
+      logger: SILENT_HOST_LOGGER
+    })
+    const worker = defineTestWorker({ host, model, hostFree })
+    const inputId = 'timed-message'
+
+    try {
+      const session = await host.open(worker, {
+        threadId: 'worker-timed-message',
+        user: TEST_STARTER
+      })
+      await session.send('Fix the login.', { inputId })
+      await session.settled({ inputId })
+      const [message] = await session.transcript()
+
+      expect(message).toMatchObject({
+        role: 'user',
+        content: 'Fix the login.',
+        createdAt: MESSAGE_SENT_AT
+      })
+    } finally {
+      await host.close()
     }
   })
 })

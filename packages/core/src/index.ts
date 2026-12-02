@@ -113,6 +113,7 @@ export {
 } from './workers/worker-reset.ts'
 export { workerViewSchema, type WorkerView } from './workers/worker-view.ts'
 export type {
+  BranchOfRepository,
   PullRequestCheck,
   PullRequestCheckState,
   PullRequestDetails,

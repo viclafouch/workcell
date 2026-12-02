@@ -57,7 +57,9 @@ export const workerViewSchema = z.object({
       failedAt: z.number()
     })
     .optional(),
-  outcome: taskOutcomeSchema.omit({ costUsd: true }).optional(),
+  outcome: taskOutcomeSchema
+    .omit({ costUsd: true, budgetUsd: true })
+    .optional(),
   interventions: z.array(interventionSchema),
   sandbox: z
     .discriminatedUnion('state', [
@@ -206,7 +208,7 @@ export function workerViewOf(facts: WorkerFacts): WorkerView {
 }
 
 export function finishedWorkerViewOf({
-  outcome: { costUsd, ...outcome },
+  outcome: { costUsd, budgetUsd, ...outcome },
   ...worker
 }: FinishedWorker): WorkerView {
   return {
@@ -221,6 +223,7 @@ export function finishedWorkerViewOf({
     lastActiveAt: worker.updatedAt,
     phase: 'finished',
     spentUsd: costUsd,
+    budgetUsd,
     branch: worker.branch,
     pullRequest: worker.pullRequest,
     pullRequestRevision: worker.pullRequestRevision,

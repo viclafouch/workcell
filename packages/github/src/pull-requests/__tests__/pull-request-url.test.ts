@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { pullRequestUrlOf } from '#/pull-requests/pull-request-url.ts'
+import {
+  githubBranchUrl,
+  pullRequestUrlOf
+} from '#/pull-requests/pull-request-url.ts'
 
 const WORKER = {
   name: 'Alpha',
@@ -26,5 +29,13 @@ describe('pullRequestUrlOf', () => {
         pullRequest: 'https://github.com/acme/app/pull/42'
       })
     ).toBe('https://github.com/acme/app/pull/42')
+  })
+})
+
+describe('githubBranchUrl', () => {
+  it('opens the tree of the branch, with each part of its name escaped', () => {
+    expect(
+      githubBranchUrl({ repository: 'acme/app', branch: 'task-7/fix #2' })
+    ).toBe('https://github.com/acme/app/tree/task-7/fix%20%232')
   })
 })

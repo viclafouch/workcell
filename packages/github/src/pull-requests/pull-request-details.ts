@@ -34,6 +34,7 @@ import {
   type GithubOctokit
 } from '#/api/github-octokit.ts'
 import { GITHUB_MARK } from './github-mark.ts'
+import { githubBranchUrl, githubRepositoryUrl } from './pull-request-url.ts'
 
 const FILES_SHOWN = 100
 
@@ -68,7 +69,7 @@ const PULL_REQUEST_QUERY = `query PullRequestDetails($owner: String!, $name: Str
           requestedReviewer {
             __typename
             ... on User { login avatarUrl }
-            ... on Team { name }
+            ... on Team { name teamAvatarUrl: avatarUrl }
           }
         }
       }
@@ -138,7 +139,9 @@ type Person = Maybe<Pick<Actor, 'login'> & { avatarUrl: string }>
 
 type RequestedReviewer = Maybe<
   | (Required<Pick<User, '__typename' | 'login'>> & { avatarUrl: string })
-  | Required<Pick<Team, '__typename' | 'name'>>
+  | (Required<Pick<Team, '__typename' | 'name'>> & {
+      teamAvatarUrl: string | null
+    })
   | Required<Pick<Bot | Mannequin, '__typename'>>
 >
 
@@ -277,7 +280,7 @@ function reviewersOf({
         ? [
             {
               name: reviewer.name,
-              avatarUrl: undefined,
+              avatarUrl: reviewer.teamAvatarUrl ?? undefined,
               state: 'requested'
             }
           ]
@@ -490,5 +493,11 @@ export function githubPullRequests(octokit: GithubOctokit): PullRequests {
     return found.data
   }
 
-  return { mark: GITHUB_MARK, read, diff }
+  return {
+    mark: GITHUB_MARK,
+    read,
+    diff,
+    repositoryUrl: githubRepositoryUrl,
+    branchUrl: githubBranchUrl
+  }
 }

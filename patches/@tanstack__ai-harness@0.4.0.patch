@@ -620,6 +620,18 @@ index d6012fbc06f3070daa67ef449634c04efe14b881..ee1045c4172091c9d42f6adb7e895c94
              ask: <TSchema extends SchemaInput | undefined = undefined>(question: StepQuestion<TSchema>) => Promise<never>;
          };
          append: (records: ReadonlyArray<LogRecord>) => void;
+diff --git a/dist/esm/session/turn-parts.js b/dist/esm/session/turn-parts.js
+index 7e60c04234ad6d75764ff7581c7db388a0b2568c..9dca688be39f41a40f8c4074496f4b702d1e230d 100644
+--- a/dist/esm/session/turn-parts.js
++++ b/dist/esm/session/turn-parts.js
+@@ -781,6 +781,7 @@ var SessionTurnParts = class extends SessionRequests {
+ 			id: createMessageId(),
+ 			role: "user",
+ 			content,
++			createdAt: /* @__PURE__ */ new Date(),
+ 			...media.length > 0 || wake ? { metadata: { harness: {
+ 				...media.length > 0 ? { media } : {},
+ 				...wake ? { wake: true } : {}
 diff --git a/dist/esm/view/reduce.js b/dist/esm/view/reduce.js
 index 591afd621cc81bcadecb16f0013863c305b7d10c..0197e74d1f8daec1782d2725000bb6f934d6c484 100644
 --- a/dist/esm/view/reduce.js

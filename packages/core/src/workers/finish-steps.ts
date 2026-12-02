@@ -1,8 +1,9 @@
 import type { Tracer } from '@opentelemetry/api'
 import type { HarnessHost } from '@tanstack/ai-harness'
 import {
+  capUsdOf,
   spentUsdOf,
-  type ModelPricing,
+  type TaskBudget,
   type TaskSpending
 } from '#/budget/budget.ts'
 import type { TaskEnd, WorkerMetadata } from '#/session/metadata.ts'
@@ -29,15 +30,15 @@ export type WorkerEnd = {
 
 type FinishStep = { name: string; run: () => Promise<void> }
 
-type FinishStepsParams = WorkerEnd & {
-  pricing: Pick<ModelPricing, 'costOfUsage'>
-  tracer: Tracer
-  log: WorkerLog
-  destroySandbox: () => Promise<void>
-  workerSandbox: Pick<WorkerSandbox, 'forget'>
-  host: HarnessHost
-  freePlace: () => void
-}
+type FinishStepsParams = WorkerEnd &
+  TaskBudget & {
+    tracer: Tracer
+    log: WorkerLog
+    destroySandbox: () => Promise<void>
+    workerSandbox: Pick<WorkerSandbox, 'forget'>
+    host: HarnessHost
+    freePlace: () => void
+  }
 
 function takeoverOf(by: string | undefined, cause: string | undefined) {
   return { id: 'takeover', kind: 'takeover' as const, by, cause }
@@ -52,6 +53,7 @@ export function finishSteps({
   spending,
   updateIndexEntry,
   pricing,
+  defaultLimits,
   tracer,
   log,
   destroySandbox,
@@ -76,6 +78,7 @@ export function finishSteps({
               : {
                   ...end,
                   costUsd: spentUsdOf(pricing, spending),
+                  budgetUsd: capUsdOf(spending.plugins, defaultLimits),
                   changedAt: endedAt ?? Temporal.Now.instant().epochMilliseconds
                 }
 

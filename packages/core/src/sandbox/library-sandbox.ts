@@ -114,6 +114,7 @@ export function createLibrarySandbox({
   const key = sandbox.key(context)
   let current: SandboxHandle | null = null
   let pulling: Promise<SandboxHandle> | null = null
+  let isFilling = false
   let runSignal: AbortSignal | null = null
   let map = ''
 
@@ -123,6 +124,7 @@ export function createLibrarySandbox({
 
   const openLive = async () => {
     const resumed = await sandbox.ensureExisting(context)
+    isFilling = resumed === null
     const handle = resumed ?? (await sandbox.ensure(context))
     logBound(handle, resumed === null ? 'fresh sandbox' : 'reattach')
 
@@ -146,6 +148,7 @@ export function createLibrarySandbox({
     }
 
     log.warn({ sandboxId: id }, 'library sandbox gone')
+    current = null
 
     return openLive()
   }
@@ -217,6 +220,7 @@ export function createLibrarySandbox({
         return await pullAll(signal)
       } finally {
         pulling = null
+        isFilling = false
       }
     })()
 
@@ -246,6 +250,10 @@ export function createLibrarySandbox({
   const libraryForQuestions = async () => {
     if (current !== null) {
       return current
+    }
+
+    if (isFilling && pulling !== null) {
+      return pulling
     }
 
     const resumed = await sandbox.ensureExisting(context)

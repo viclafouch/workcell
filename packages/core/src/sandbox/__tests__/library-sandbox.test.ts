@@ -20,6 +20,7 @@ import {
   openLibraryQuestion,
   openQuestionHost
 } from '#/testing/library-question.ts'
+import { openStalledOrigin } from './stalled-origin.ts'
 
 const SILENT_LIBRARY_LOGGER = {
   child: () => {
@@ -42,6 +43,22 @@ function recordPulls(
           if (message === 'library pulled') {
             pulled.push(fields.folder ?? '')
             firstPull.resolve(null)
+          }
+        },
+        warn: () => {},
+        error: () => {}
+      }
+    }
+  }
+}
+
+function recordBindings(bound: string[]): LibraryLogger {
+  return {
+    child: () => {
+      return {
+        info: (fields: { path?: string }, message: string) => {
+          if (message === 'library sandbox bound') {
+            bound.push(fields.path ?? '')
           }
         },
         warn: () => {},
@@ -338,6 +355,31 @@ describe('the library sandbox', () => {
 
     expect(results.join('\n')).toContain('The tooling repository.')
     expect(results.join('\n')).not.toContain('UNPULLED.md')
+  })
+
+  it('holds a question until the first pull of a fresh sandbox fills it', async () => {
+    const bound: string[] = []
+    const stalled = await openStalledOrigin()
+    const library = openLibrary('library-filling', {
+      repositories: { stalled: stalled.origin, app: originOf('app') },
+      logger: recordBindings(bound)
+    })
+    const filled = library.pullOnce()
+    await expect.poll(stalled.isReached).toBe(true)
+
+    const bindAfterRelease: typeof library.workspace.bind = async (...args) => {
+      await stalled.release()
+
+      return library.workspace.bind(...args)
+    }
+    const results = await askLibraryQuestion({
+      workspace: { bind: bindAfterRelease, reattach: bindAfterRelease },
+      toolCalls: [READ_APP_README]
+    })
+    await filled
+
+    expect(bound).toStrictEqual(['fresh sandbox'])
+    expect(results.join('\n')).toContain('The app repository.')
   })
 
   it('pulls every other repository when one of them fails', async () => {

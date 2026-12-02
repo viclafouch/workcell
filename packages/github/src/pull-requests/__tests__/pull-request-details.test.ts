@@ -52,7 +52,13 @@ const OPEN = {
           avatarUrl: 'https://avatars/monalisa'
         }
       },
-      { requestedReviewer: { __typename: 'Team', name: 'Frontend' } }
+      {
+        requestedReviewer: {
+          __typename: 'Team',
+          name: 'Frontend',
+          teamAvatarUrl: 'https://avatars/t/frontend'
+        }
+      }
     ]
   },
   latestReviews: {
@@ -342,7 +348,11 @@ describe('the pull request of a worker', () => {
           avatarUrl: 'https://avatars/monalisa',
           state: 'requested'
         },
-        { name: 'Frontend', avatarUrl: undefined, state: 'requested' }
+        {
+          name: 'Frontend',
+          avatarUrl: 'https://avatars/t/frontend',
+          state: 'requested'
+        }
       ],
       base: 'main',
       head: 'fix-login',

@@ -55,10 +55,10 @@ import { defineWorkerHarness } from './workers/harness.ts'
 import type { WorkerIdentityEnvParams } from './workers/identity.ts'
 import {
   createWorkerLifecycle,
-  destroyEverySandbox,
   type ListedSandboxProvider,
   type RepositorySandboxes
 } from './workers/lifecycle.ts'
+import { destroyWorkerSandboxes } from './workers/stop-sandboxes.ts'
 import { createWorkerActivity } from './workers/worker-activity.ts'
 import { createWorkerSandbox } from './workers/worker-sandbox.ts'
 import { createWorkerView } from './workers/worker-view.ts'
@@ -467,16 +467,17 @@ export async function openWorkcell({
           instances,
           logger
         })
+  const sharedSandboxKeys = library === undefined ? [] : [library.key]
   const lifecycle = createWorkerLifecycle({
     host,
     sandboxes,
     sandboxProvider,
-    sharedSandboxKeys: library === undefined ? [] : [library.key],
+    sharedSandboxKeys,
     workerSandbox,
     logger,
     secretValues,
     maxRunningTurns,
-    pricing,
+    budget: { pricing, defaultLimits },
     tracer,
     idleSandboxMs
   })
@@ -579,7 +580,7 @@ export async function openWorkcell({
       await host.close({ recoverable: true })
       await skillSources[Symbol.asyncDispose]()
       await lifecycle.stopIdleTimers()
-      await destroyEverySandbox(sandboxProvider, logger)
+      await destroyWorkerSandboxes(sandboxProvider, sharedSandboxKeys, logger)
     }
   }
 }
