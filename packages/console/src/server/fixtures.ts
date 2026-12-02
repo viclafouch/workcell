@@ -44,6 +44,8 @@ const agoAsText = (age: Temporal.Duration) => {
 
 export const FIXTURE_CAPACITY = 5
 
+export const FIXTURE_FINISHED_DAYS = 7
+
 export const FIXTURE_WORKERS: WorkerView[] = [
   {
     threadId: LIVE_FIXTURE_THREAD,

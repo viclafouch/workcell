@@ -146,10 +146,7 @@ const SessionBody = ({
       {isWorker ? (
         <>
           <PanelTab value="work">Work</PanelTab>
-          <PanelTab
-            value="files"
-            count={fileChanges.length === 0 ? undefined : fileChanges.length}
-          >
+          <PanelTab value="files" count={fileChanges.length}>
             Files
           </PanelTab>
           <PanelTab value="ticket">Ticket</PanelTab>
@@ -183,11 +180,11 @@ const SessionBody = ({
             </PanelSection>
           </Pane>
           <Pane value="files" className="flex flex-col gap-8">
-            <PanelSection title="Changed in this visit">
-              <ChangedFiles changes={fileChanges} />
-            </PanelSection>
             <PanelSection title="Whole diff">
               <WholeDiff threadId={threadId} />
+            </PanelSection>
+            <PanelSection title="Changed in this visit">
+              <ChangedFiles changes={fileChanges} />
             </PanelSection>
           </Pane>
           <Pane value="ticket">{ticket}</Pane>

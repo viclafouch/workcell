@@ -1,12 +1,5 @@
-import { ChevronRightIcon } from 'lucide-react'
 import { Link, useMatchRoute } from '@tanstack/react-router'
 import type { WorkerView } from '@workcell/core'
-import { TimeAgo } from '#/components/time/time-ago.tsx'
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger
-} from '#/components/ui/collapsible.tsx'
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -20,14 +13,9 @@ import { statusOfWorker } from '#/constants/worker-status.ts'
 type WorkerMenuItemProps = {
   worker: WorkerView
   onNavigate: () => void
-  showsLastActivity?: boolean
 }
 
-const WorkerMenuItem = ({
-  worker,
-  onNavigate,
-  showsLastActivity = false
-}: WorkerMenuItemProps) => {
+const WorkerMenuItem = ({ worker, onNavigate }: WorkerMenuItemProps) => {
   const matchRoute = useMatchRoute()
   const status = statusOfWorker(worker)
 
@@ -58,12 +46,6 @@ const WorkerMenuItem = ({
         <span dir="auto" className="min-w-0 truncate text-muted-foreground">
           {worker.topic}
         </span>
-        {showsLastActivity && worker.lastActiveAt !== undefined ? (
-          <TimeAgo
-            value={worker.lastActiveAt}
-            className="ml-auto shrink-0 text-label text-muted-foreground tabular"
-          />
-        ) : null}
       </SidebarMenuButton>
     </SidebarMenuItem>
   )
@@ -99,50 +81,5 @@ export const SidebarWorkerGroup = ({
         })}
       </SidebarMenu>
     </SidebarGroup>
-  )
-}
-
-type SidebarAsleepWorkersProps = SidebarWorkerGroupProps
-
-export const SidebarAsleepWorkers = ({
-  label,
-  workers,
-  onNavigate
-}: SidebarAsleepWorkersProps) => {
-  if (workers === undefined || workers.length === 0) {
-    return null
-  }
-
-  return (
-    <Collapsible
-      render={<SidebarGroup />}
-      className="group/asleep group-data-[collapsible=icon]:hidden"
-    >
-      <SidebarGroupLabel
-        render={<CollapsibleTrigger />}
-        className="w-full gap-1 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-      >
-        <ChevronRightIcon
-          aria-hidden
-          className="transition-transform duration-(--duration-fast) ease-(--ease-out-strong) group-data-[open]/asleep:rotate-90 motion-reduce:transition-none"
-        />
-        {label}
-        <span className="ml-auto tabular">{workers.length}</span>
-      </SidebarGroupLabel>
-      <CollapsibleContent hiddenUntilFound>
-        <SidebarMenu>
-          {workers.map((worker) => {
-            return (
-              <WorkerMenuItem
-                key={worker.threadId}
-                worker={worker}
-                onNavigate={onNavigate}
-                showsLastActivity
-              />
-            )
-          })}
-        </SidebarMenu>
-      </CollapsibleContent>
-    </Collapsible>
   )
 }

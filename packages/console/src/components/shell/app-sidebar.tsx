@@ -1,8 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useMatchRoute } from '@tanstack/react-router'
-import { BotThreadStatus } from '#/components/chat/bot-thread-status.tsx'
-import { ThreadChatIcon } from '#/components/chat/thread-chat-icon.tsx'
-import { TimeAgo } from '#/components/time/time-ago.tsx'
 import {
   Sidebar,
   SidebarContent,
@@ -17,26 +14,24 @@ import {
   useSidebar
 } from '#/components/ui/sidebar.tsx'
 import {
-  BOT_THREADS_IN_SIDEBAR,
   OVERVIEW_ITEMS,
   UPCOMING_ITEMS,
   type NavigationItem
 } from '#/constants/navigation.ts'
-import { groupWorkers } from '#/constants/worker-status.ts'
 import {
-  listBotThreadsQueryOpts,
-  titleOfThread
-} from '#/queries/bot-threads.ts'
+  matchIsUnfinished,
+  sortByAttention
+} from '#/constants/worker-status.ts'
 import { listFeedbackQueryOpts } from '#/queries/feedback.ts'
 import { getQueueQueryOpts } from '#/queries/queue.ts'
 import { listWorkersQueryOpts } from '#/queries/workers.ts'
 import type { ConsoleBrand } from '#/server/console-context.ts'
 import { BrandMark } from './brand-mark.tsx'
 import { SidebarResizer } from './sidebar-resizer.tsx'
-import { SidebarAsleepWorkers, SidebarWorkerGroup } from './sidebar-workers.tsx'
+import { SidebarWorkerGroup } from './sidebar-workers.tsx'
 
 const BADGE_MEANINGS: Partial<Record<NavigationItem['to'], string>> = {
-  '/': 'Workers that work or wait for you',
+  '/': 'Workers in progress',
   '/queue': 'Tickets that wait for a worker',
   '/feedback': 'Reports'
 }
@@ -50,11 +45,12 @@ export const AppSidebar = ({ brand }: AppSidebarProps) => {
   const { setOpenMobile } = useSidebar()
   const workersQuery = useQuery(listWorkersQueryOpts())
   const feedbackQuery = useQuery(listFeedbackQueryOpts())
-  const botThreadsQuery = useQuery(listBotThreadsQueryOpts())
   const queueQuery = useQuery(getQueueQueryOpts())
-  const groups = groupWorkers(workersQuery.data ?? [])
+  const unfinished = sortByAttention(
+    (workersQuery.data ?? []).filter(matchIsUnfinished)
+  )
   const badges: Partial<Record<NavigationItem['to'], number>> = {
-    '/': (groups.needsYou?.length ?? 0) + (groups.working?.length ?? 0),
+    '/': unfinished.length,
     '/queue':
       queueQuery.data === null ||
       queueQuery.data === undefined ||
@@ -122,65 +118,8 @@ export const AppSidebar = ({ brand }: AppSidebarProps) => {
             </SidebarMenu>
           </SidebarGroup>
           <SidebarWorkerGroup
-            label="Needs you"
-            workers={groups.needsYou}
-            onNavigate={closeOnPhone}
-          />
-          <SidebarWorkerGroup
-            label="Working"
-            workers={groups.working}
-            onNavigate={closeOnPhone}
-          />
-          {botThreadsQuery.data === undefined ||
-          botThreadsQuery.data === null ||
-          botThreadsQuery.data.length === 0 ? null : (
-            <SidebarGroup>
-              <SidebarGroupLabel>Bot threads</SidebarGroupLabel>
-              <SidebarMenu>
-                {botThreadsQuery.data
-                  .slice(0, BOT_THREADS_IN_SIDEBAR)
-                  .map((thread) => {
-                    const title = titleOfThread(thread)
-
-                    return (
-                      <SidebarMenuItem key={thread.threadId}>
-                        <SidebarMenuButton
-                          tooltip={title}
-                          isActive={Boolean(
-                            matchRoute({
-                              to: '/threads/$threadId',
-                              params: { threadId: thread.threadId }
-                            })
-                          )}
-                          render={
-                            <Link
-                              to="/threads/$threadId"
-                              params={{ threadId: thread.threadId }}
-                              onClick={closeOnPhone}
-                            />
-                          }
-                        >
-                          <ThreadChatIcon threadId={thread.threadId} />
-                          <span dir="auto" className="min-w-0 truncate">
-                            {title}
-                          </span>
-                          <span className="ml-auto flex shrink-0 items-center gap-1.5">
-                            <TimeAgo
-                              value={thread.updatedAt}
-                              className="text-label text-muted-foreground tabular"
-                            />
-                            <BotThreadStatus threadId={thread.threadId} />
-                          </span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    )
-                  })}
-              </SidebarMenu>
-            </SidebarGroup>
-          )}
-          <SidebarAsleepWorkers
-            label="Asleep"
-            workers={groups.asleep}
+            label="In progress"
+            workers={unfinished}
             onNavigate={closeOnPhone}
           />
           <SidebarGroup className="mt-auto">

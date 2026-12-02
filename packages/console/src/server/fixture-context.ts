@@ -26,6 +26,7 @@ import { fixtureHistoryOf } from './fixture-history.ts'
 import {
   BOT_FIXTURE_THREAD,
   FIXTURE_CAPACITY,
+  FIXTURE_FINISHED_DAYS,
   FIXTURE_DIFF,
   FIXTURE_FEEDBACK,
   FIXTURE_PULL_REQUESTS,
@@ -184,6 +185,7 @@ export const createFixtureContext = async (): Promise<ConsoleContext> => {
     },
     workers: {
       capacity: FIXTURE_CAPACITY,
+      finishedDays: FIXTURE_FINISHED_DAYS,
       view: async () => {
         return fixtureData().workers
       },

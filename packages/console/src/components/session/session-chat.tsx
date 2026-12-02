@@ -1,4 +1,5 @@
 import React from 'react'
+import { cn } from 'cn'
 import { CheckIcon, CopyIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react'
 import type { ViewMessage } from '@tanstack/ai-harness/view'
 import { ChatMarkdown } from '#/components/markdown/chat-markdown.tsx'
@@ -228,8 +229,11 @@ export const SessionChat = ({
         <MessageScrollerViewport className="rounded-b-xl focus-visible:[outline-offset:calc(var(--focus-width)*-1)]">
           <MessageScrollerContent
             aria-label="Transcript"
-            aria-busy={isStreaming}
-            className="gap-6 p-4 sm:p-6"
+            aria-busy={isStreaming || !speakers.isSettled}
+            className={cn(
+              'gap-6 p-4 sm:p-6',
+              !speakers.isSettled && 'invisible'
+            )}
           >
             {turns.map((turn, index) => {
               return (

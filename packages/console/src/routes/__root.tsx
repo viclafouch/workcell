@@ -1,4 +1,6 @@
 import type React from 'react'
+import monoFont from '@fontsource-variable/atkinson-hyperlegible-mono/files/atkinson-hyperlegible-mono-latin-wght-normal.woff2?url'
+import bodyFont from '@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2?url'
 import type { QueryClient } from '@tanstack/react-query'
 import {
   createRootRouteWithContext,
@@ -12,6 +14,16 @@ import { DEFAULT_BRAND_NAME, pageTitleOf } from '#/constants/brand.ts'
 import { COLOR_SCHEME_SCRIPT } from '#/lib/color-scheme.ts'
 import { SIDEBAR_WIDTH_SCRIPT } from '#/lib/sidebar-width.ts'
 import appCss from '#/styles.css?url'
+
+const FONT_PRELOADS = [bodyFont, monoFont].map((href) => {
+  return {
+    rel: 'preload',
+    href,
+    as: 'font',
+    type: 'font/woff2',
+    crossOrigin: 'anonymous' as const
+  }
+})
 
 type RootDocumentProps = {
   children: React.ReactNode
@@ -64,6 +76,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           { title: pageTitleOf(DEFAULT_BRAND_NAME) }
         ],
         links: [
+          ...FONT_PRELOADS,
           { rel: 'stylesheet', href: appCss },
           { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }
         ]

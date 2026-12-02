@@ -112,6 +112,7 @@ describe('the view of a worker', () => {
       topic: 'Fix the ticket.',
       subject: undefined,
       originThreadId: undefined,
+      chatThreadId: undefined,
       startedAt: WORKER.createdAt,
       lastActiveAt: WORKER.updatedAt,
       phase: 'tool',
@@ -127,6 +128,13 @@ describe('the view of a worker', () => {
       sandboxFailure: undefined,
       interventions: []
     })
+  })
+
+  it('shows the chat thread the worker speaks in', () => {
+    expect(
+      viewOf({ worker: { ...WORKER, chatThreadId: 'chat:place:thread-1' } })
+        .chatThreadId
+    ).toBe('chat:place:thread-1')
   })
 
   it('shows the step and the cause of a sandbox that failed to start', () => {

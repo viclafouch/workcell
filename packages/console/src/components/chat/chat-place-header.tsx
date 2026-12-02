@@ -12,7 +12,7 @@ const EXTERNAL_LINK =
   'underline-offset-4 hover:underline focus-visible:focus-ring rounded-sm'
 
 const HEADER =
-  'flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2.5 text-sm sm:px-6'
+  'flex h-11 shrink-0 items-center gap-3 border-b px-4 text-sm sm:px-6'
 
 const PLACE_ICON = 'size-3.5 shrink-0 text-muted-foreground'
 
@@ -80,7 +80,7 @@ export const ChatPlaceHeader = ({
         )}
       </span>
       {workspace === undefined ? null : (
-        <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
+        <span className="flex min-w-0 items-center gap-1 text-muted-foreground max-sm:hidden">
           in
           <a
             href={workspace.url}

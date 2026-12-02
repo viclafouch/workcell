@@ -571,6 +571,7 @@ export async function openWorkcell({
     viewFinishedWorkers,
     inspectWorkers,
     readWorkerDiff,
+    finishedTaskDays,
     listRecentFeedback: async () => {
       return recentFeedback.listRecentFeedback(async () => {
         return feedbackOfRecentSessions(host, [harness, orchestrator?.harness])

@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import {
   getPullRequest,
   getPullRequestDiff
@@ -17,7 +17,8 @@ export const getPullRequestQueryOpts = (
     queryFn: () => {
       return getPullRequest({ data: { url, revision } })
     },
-    staleTime: Infinity
+    staleTime: Infinity,
+    placeholderData: keepPreviousData
   })
 }
 

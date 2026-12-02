@@ -27,6 +27,7 @@ export type ConsoleWorkcell = Pick<
   | 'inspectWorkers'
   | 'readWorkerDiff'
   | 'listRecentFeedback'
+  | 'finishedTaskDays'
 > & {
   workers: Pick<Workcell['workers'], 'capacity'>
   orchestrator?: Pick<NonNullable<Workcell['orchestrator']>, 'harness'>
@@ -70,6 +71,7 @@ export async function consoleRoute({
     },
     workers: {
       capacity: workcell.workers.capacity,
+      finishedDays: workcell.finishedTaskDays,
       view: workcell.viewWorkers,
       find: workcell.viewWorker,
       finished: workcell.viewFinishedWorkers,

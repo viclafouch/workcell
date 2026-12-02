@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test'
 
-test.describe('the page of what runs now on a phone', () => {
+test.describe('the board on a phone', () => {
   test('the page fits a phone without a horizontal scroll', async ({
     page
   }) => {
     await page.goto('/')
 
     await expect(
-      page.getByRole('heading', { level: 1, name: '2 workers are working.' })
+      page.getByRole('list', { name: 'Workers in progress' })
     ).toBeVisible()
 
     const overflow = await page.evaluate(() => {

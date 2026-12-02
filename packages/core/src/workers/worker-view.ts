@@ -26,6 +26,7 @@ export const workerViewSchema = z.object({
   topic: z.string(),
   subject: z.string().optional(),
   originThreadId: z.string().optional(),
+  chatThreadId: z.string().optional(),
   startedAt: z.number(),
   lastActiveAt: z.number().optional(),
   phase: z.enum([
@@ -188,6 +189,7 @@ export function workerViewOf(facts: WorkerFacts): WorkerView {
     topic: worker.subject ?? firstLine(worker.task),
     subject: worker.subject,
     originThreadId: worker.originThreadId,
+    chatThreadId: worker.chatThreadId,
     startedAt: worker.createdAt,
     lastActiveAt: worker.updatedAt,
     phase: phaseOf(facts),
@@ -219,6 +221,7 @@ export function finishedWorkerViewOf({
     topic: worker.subject ?? firstLine(worker.task),
     subject: worker.subject,
     originThreadId: worker.originThreadId,
+    chatThreadId: worker.chatThreadId,
     startedAt: worker.createdAt,
     lastActiveAt: worker.updatedAt,
     phase: 'finished',

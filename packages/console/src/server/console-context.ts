@@ -47,6 +47,7 @@ export type ChatThreadDetails = {
 export type ConsoleChat = ChatMark & {
   bot?: () => Promise<ChatPerson | null>
   describe?: (threadId: string) => Promise<ChatThreadDetails>
+  threadUrl?: (threadId: string) => Promise<string | undefined>
 }
 
 export type WorkerIdentity = {
@@ -69,6 +70,7 @@ export type ConsoleContext = {
   }
   workers: {
     capacity: number
+    finishedDays: number
     view: () => Promise<WorkerView[]>
     find: (threadId: string) => Promise<WorkerView | null>
     finished: (since: Temporal.Instant) => Promise<WorkerView[]>

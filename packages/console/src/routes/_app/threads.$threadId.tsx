@@ -49,9 +49,17 @@ const BotThreadPage = () => {
 
 export const Route = createFileRoute('/_app/threads/$threadId')({
   staticData: { section: 'Bot threads', crumb: 'Thread' },
-  loader: ({ context, params }) => {
+  loader: async ({ context, params }) => {
     openSessionView({ harness: 'bot', threadId: params.threadId })
-    void preloadChatThread(context.queryClient, params.threadId)
+    await Promise.all([
+      preloadChatThread(context.queryClient, params.threadId),
+      context.queryClient.query(listBotThreadsQueryOpts()).catch(() => {
+        return null
+      }),
+      context.queryClient.query(listWorkersQueryOpts()).catch(() => {
+        return null
+      })
+    ])
   },
   head: () => {
     return { meta: [{ title: 'Bot thread' }] }

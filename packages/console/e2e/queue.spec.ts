@@ -2,8 +2,6 @@ import { expect, test, type Page } from '@playwright/test'
 
 const FIXTURE_QUEUE_LENGTH = 5
 
-const UP_NEXT_TICKETS = 3
-
 const queueTicketsOf = (page: Page) => {
   return page
     .getByRole('list', { name: 'Tickets waiting in Linear' })
@@ -75,19 +73,19 @@ test.describe('the queue', () => {
     await expect(ticket).not.toContainText('in line')
   })
 
-  test('the Now page shows the next tickets, and leads to the whole queue', async ({
+  test('the board shows the next tickets, and leads to the whole queue', async ({
     page
   }) => {
     await page.goto('/')
-    const upNext = page.getByRole('region', { name: 'Up next' })
+    const upNext = page.getByRole('region', { name: 'Waiting in Linear' })
 
     await expect(
       upNext
         .getByRole('list', { name: 'Next tickets in Linear' })
         .getByRole('listitem')
-    ).toHaveCount(UP_NEXT_TICKETS)
+    ).toHaveCount(FIXTURE_QUEUE_LENGTH)
 
-    await upNext.getByRole('link', { name: 'See the whole queue (5)' }).click()
+    await upNext.getByRole('link', { name: 'Whole queue' }).click()
 
     await expect(page).toHaveURL(/\/queue$/u)
     await expect(queueTicketsOf(page)).toHaveCount(FIXTURE_QUEUE_LENGTH)

@@ -8,11 +8,10 @@ import type {
 import { IntegrationMark } from '#/components/marks/integration-mark.tsx'
 import { PullRequestStatePill } from '#/components/pull-request/pull-request-state-pill.tsx'
 import { TicketStateBadge } from '#/components/ticket/ticket-state-badge.tsx'
+import { useWorkerTicket } from '#/hooks/use-worker-ticket.ts'
 import { getIntegrationMarksQueryOpts } from '#/queries/marks.ts'
 import { getPullRequestQueryOpts } from '#/queries/pull-requests.ts'
-import { getTicketQueryOpts } from '#/queries/tickets.ts'
 import type { PullRequestRead } from '#/server/pull-requests.functions.ts'
-import type { TicketRead } from '#/server/tickets.functions.ts'
 
 type ChipLinkProps = {
   href: string
@@ -43,10 +42,6 @@ const ChipLink = ({ href, label, mark, children }: ChipLinkProps) => {
   )
 }
 
-const ticketOfRead = (read: TicketRead | null) => {
-  return read !== null && 'ticket' in read ? read.ticket : null
-}
-
 const pullRequestOfRead = (read: PullRequestRead | null) => {
   return read !== null && 'pullRequest' in read ? read.pullRequest : null
 }
@@ -56,25 +51,20 @@ type TicketChipProps = {
 }
 
 export const TicketChip = ({ worker }: TicketChipProps) => {
-  const ticketQuery = useQuery({
-    ...getTicketQueryOpts(worker.subject ?? '', worker.lastActiveAt),
-    enabled: worker.subject !== undefined,
-    select: ticketOfRead
-  })
-
+  const ticket = useWorkerTicket(worker)
   const marksQuery = useQuery(getIntegrationMarksQueryOpts())
 
-  if (ticketQuery.data === undefined || ticketQuery.data === null) {
+  if (ticket === null) {
     return null
   }
 
   return (
     <ChipLink
-      href={ticketQuery.data.url}
-      label={ticketQuery.data.key}
+      href={ticket.url}
+      label={ticket.key}
       mark={marksQuery.data?.tracker}
     >
-      <TicketStateBadge state={ticketQuery.data.state} />
+      <TicketStateBadge state={ticket.state} />
     </ChipLink>
   )
 }
@@ -90,9 +80,6 @@ export const PullRequestChip = ({ worker }: PullRequestChipProps) => {
       worker.pullRequestRevision
     ),
     enabled: worker.pullRequest !== undefined,
-    placeholderData: (previous) => {
-      return previous
-    },
     select: pullRequestOfRead
   })
 
@@ -118,18 +105,14 @@ type WorkerTitleProps = {
 }
 
 export const WorkerTitle = ({ worker }: WorkerTitleProps) => {
-  const ticketQuery = useQuery({
-    ...getTicketQueryOpts(worker.subject ?? '', worker.lastActiveAt),
-    enabled: worker.subject !== undefined,
-    select: ticketOfRead
-  })
+  const ticket = useWorkerTicket(worker)
 
   return (
     <h1
       dir="auto"
       className="line-clamp-2 max-w-measure text-xl leading-tight font-semibold text-balance sm:text-2xl"
     >
-      {ticketQuery.data?.title ?? worker.topic}
+      {ticket?.title ?? worker.topic}
     </h1>
   )
 }
