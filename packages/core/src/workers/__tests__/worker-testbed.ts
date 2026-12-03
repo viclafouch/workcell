@@ -35,6 +35,7 @@ import {
   TEST_STARTER
 } from '#/testing/test-doubles.ts'
 import { openWorkcell } from '#/workcell.ts'
+import type { Prebuild } from '#/workers/prebuilds.ts'
 import type { StepLimitsMs } from '#/workers/sandbox-setup.ts'
 import type { OnWorkerStart, WorkerTask } from '#/workers/workers.ts'
 import {
@@ -262,6 +263,7 @@ export async function openWorkers(
     originUrl,
     setup,
     stepLimitsMs,
+    prebuild,
     isDeafToAborts = false,
     secondOriginUrl,
     holdSecondTurnStart = Promise.resolve(null),
@@ -301,6 +303,7 @@ export async function openWorkers(
     originUrl?: string
     setup?: string[]
     stepLimitsMs?: StepLimitsMs
+    prebuild?: Prebuild
     isDeafToAborts?: boolean
     secondOriginUrl?: string
     holdSecondTurnStart?: Promise<null>
@@ -386,7 +389,7 @@ export async function openWorkers(
       pricing,
       secrets: SANDBOX_SECRETS,
       sandboxes: {
-        [REPOSITORY]: { sandbox, stepLimitsMs },
+        [REPOSITORY]: { sandbox, stepLimitsMs, prebuild },
         [SECOND_REPOSITORY]: { sandbox: secondSandbox }
       },
       sandboxProvider: {

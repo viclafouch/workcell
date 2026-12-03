@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import {
   createServer as createHttpServer,
+  type IncomingHttpHeaders,
   type IncomingMessage,
-  type OutgoingHttpHeaders,
   type Server as HttpServer,
   type ServerResponse
 } from 'node:http'
+import { PassThrough, type Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import {
   createSecureContext,
   createServer as createTlsServer,
@@ -27,9 +29,9 @@ import {
 } from './egress-policy.ts'
 import { relayBody } from './request-body.ts'
 import {
-  connectDirectly,
+  createUpstream,
   HTTPS_PORT,
-  openUpstream,
+  type Upstream,
   type UpstreamOptions
 } from './upstream.ts'
 
@@ -44,10 +46,12 @@ const CREDENTIAL_HEADERS = new Set([
   'cookie',
   'x-api-key'
 ])
-const HOP_BY_HOP_HEADERS = new Set([
+const CONNECTION_HEADERS = new Set([
+  'host',
   'connection',
   'keep-alive',
   'proxy-connection',
+  'transfer-encoding',
   'te',
   'upgrade',
   'expect'
@@ -93,7 +97,7 @@ type RegisteredSandbox = {
 type TerminatedConnection = { sandboxId: string; serverName: string }
 
 type ProxyState = Pick<CredentialProxyParams, 'secrets' | 'logger'> & {
-  upstream: Parameters<typeof openUpstream>[0]['upstream']
+  upstream: Upstream
   sandboxes: Map<string, RegisteredSandbox>
   terminated: WeakMap<TLSSocket, TerminatedConnection>
   http: HttpServer
@@ -121,15 +125,21 @@ function answerBadGateway(response: ServerResponse) {
   }
 }
 
-function upstreamHeaders(
-  incoming: IncomingMessage['headers']
-): OutgoingHttpHeaders {
+function endToEndHeaders(
+  incoming: IncomingHttpHeaders,
+  dropped: ReadonlySet<string>
+): IncomingHttpHeaders {
   return Object.fromEntries(
     Object.entries(incoming).filter(([name]) => {
-      return !CREDENTIAL_HEADERS.has(name) && !HOP_BY_HOP_HEADERS.has(name)
+      return !dropped.has(name)
     })
   )
 }
+
+const DROPPED_REQUEST_HEADERS = new Set([
+  ...CREDENTIAL_HEADERS,
+  ...CONNECTION_HEADERS
+])
 
 function refuse(
   { logger }: Pick<ProxyState, 'logger'>,
@@ -158,7 +168,7 @@ async function filledHeaders(
   { request, response }: Exchange,
   { details, rule }: { details: RequestDetails; rule: CredentialRule | null }
 ) {
-  const headers = upstreamHeaders(request.headers)
+  const headers = endToEndHeaders(request.headers, DROPPED_REQUEST_HEADERS)
 
   if (rule === null) {
     return headers
@@ -179,33 +189,60 @@ async function filledHeaders(
   }
 }
 
-function openAnsweringUpstream(
+type UpstreamRequest = {
+  details: RequestDetails
+  headers: IncomingHttpHeaders
+  body: Buffer | Readable | null
+}
+
+async function sendUpstream(
   state: ProxyState,
   { request, response }: Exchange,
-  {
-    details,
-    headers
-  }: { details: RequestDetails; headers: OutgoingHttpHeaders }
+  { details, headers, body }: UpstreamRequest
 ) {
-  const upstream = openUpstream({
-    request,
-    serverName: details.host,
-    headers,
-    upstream: state.upstream
-  })
-  upstream.on('response', (answer) => {
-    response.writeHead(answer.statusCode ?? BAD_GATEWAY_STATUS, answer.headers)
-    answer.pipe(response)
-  })
-  upstream.on('error', (error) => {
-    state.logger.warn(
-      { ...details, error: error.message },
-      'egress upstream failed'
-    )
-    answerBadGateway(response)
-  })
+  try {
+    return await state.upstream.send({
+      serverName: details.host,
+      method: request.method ?? 'GET',
+      path: request.url ?? '/',
+      headers,
+      body
+    })
+  } catch (error) {
+    if (!response.writableEnded) {
+      state.logger.warn(
+        { ...details, error: errorMessage(error) },
+        'egress upstream failed'
+      )
+      answerBadGateway(response)
+    }
 
-  return upstream
+    return null
+  }
+}
+
+async function answerFromUpstream(
+  state: ProxyState,
+  exchange: Exchange,
+  upstreamRequest: UpstreamRequest
+) {
+  const answer = await sendUpstream(state, exchange, upstreamRequest)
+
+  if (answer === null) {
+    return
+  }
+
+  const { response } = exchange
+  response.writeHead(
+    answer.statusCode,
+    endToEndHeaders(answer.headers, CONNECTION_HEADERS)
+  )
+
+  try {
+    await pipeline(answer.body, response)
+  } catch {
+    response.destroy()
+  }
 }
 
 async function forward(
@@ -248,8 +285,22 @@ async function forward(
   const refusedSecret = await relayBody({
     request,
     egress: sandbox.egress,
-    openUpstream: () => {
-      return openAnsweringUpstream(state, exchange, { details, headers })
+    sendStreamed: () => {
+      const streamed = new PassThrough()
+      void answerFromUpstream(state, exchange, {
+        details,
+        headers,
+        body: streamed
+      })
+
+      return streamed
+    },
+    sendWhole: (whole) => {
+      void answerFromUpstream(state, exchange, {
+        details,
+        headers,
+        body: whole.length === 0 ? null : whole
+      })
     }
   })
 
@@ -433,7 +484,7 @@ export async function startCredentialProxy({
   secrets,
   logger,
   host = LOOPBACK,
-  upstream: { connect = connectDirectly, certificateAuthorities } = {}
+  upstream: upstreamOptions = {}
 }: CredentialProxyParams): Promise<CredentialProxy> {
   const relayAuthority = await createCertificateAuthority(
     'Workcell relay authority'
@@ -447,7 +498,7 @@ export async function startCredentialProxy({
   const state = createProxyHttpServer({
     secrets,
     logger,
-    upstream: { connect, certificateAuthorities },
+    upstream: createUpstream(upstreamOptions),
     sandboxes: new Map(),
     terminated: new WeakMap()
   })
@@ -504,7 +555,7 @@ export async function startCredentialProxy({
         socket.destroy()
       }
 
-      await once(listener, 'close')
+      await Promise.all([once(listener, 'close'), state.upstream.close()])
     }
   }
 }

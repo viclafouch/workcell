@@ -58,6 +58,7 @@ import {
   type ListedSandboxProvider,
   type RepositorySandboxes
 } from './workers/lifecycle.ts'
+import { createPrebuilds } from './workers/prebuilds.ts'
 import { destroyWorkerSandboxes } from './workers/stop-sandboxes.ts'
 import { createWorkerActivity } from './workers/worker-activity.ts'
 import { createWorkerSandbox } from './workers/worker-sandbox.ts'
@@ -451,8 +452,19 @@ export async function openWorkcell({
     return workerMetadataSchema.parse(entry?.metadata).repository
   }
   const instances = createSandboxInstanceStore(database)
+  const prebuilds = createPrebuilds({
+    prebuilds: Object.fromEntries(
+      Object.entries(sandboxes).flatMap(([repository, { prebuild }]) => {
+        return prebuild === undefined ? [] : [[repository, prebuild]]
+      })
+    ),
+    logger
+  })
   const workerSandbox = createWorkerSandbox({
     sandboxes,
+    prebuildReady: async (threadId, signal) => {
+      await prebuilds.ready(await repositoryOf(threadId), signal)
+    },
     repositoryOf,
     listSandboxes: sandboxProvider.list,
     instances,
@@ -560,6 +572,7 @@ export async function openWorkcell({
           readMessage: messageReaderOf(orchestratorOptions.model)
         })
   await waitUntilReady('sandbox provider', sandboxProvider.list, startLog)
+  prebuilds.start()
   await workers.recover()
 
   return {
@@ -581,6 +594,7 @@ export async function openWorkcell({
     },
     [Symbol.asyncDispose]: async () => {
       await host.close({ recoverable: true })
+      await prebuilds[Symbol.asyncDispose]()
       await skillSources[Symbol.asyncDispose]()
       await lifecycle.stopIdleTimers()
       await destroyWorkerSandboxes(sandboxProvider, sharedSandboxKeys, logger)

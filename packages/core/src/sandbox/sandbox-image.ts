@@ -1,7 +1,13 @@
 import { randomUUIDv7 } from 'node:crypto'
 import Dockerode from 'dockerode'
 import type { SandboxDefinition } from '@tanstack/ai-sandbox'
-import { findImage, hasStatus, isNotFound } from './proxied-docker-sandbox.ts'
+import type { Prebuild } from '#/workers/prebuilds.ts'
+import {
+  findImage,
+  hasStatus,
+  inspectImage,
+  isNotFound
+} from './proxied-docker-sandbox.ts'
 
 const BASE_IMAGE_LABEL = 'workcell.base-image'
 
@@ -17,6 +23,8 @@ const IMAGE_CONTEXT = { threadId: IMAGE_THREAD, runId: IMAGE_THREAD }
 
 const CONFLICT_STATUS = 409
 
+const MAX_REFRESHES = 10
+
 type EnsureSandboxImageParams = {
   tag: string
   baseImage: string
@@ -27,18 +35,7 @@ type EnsureSandboxImageParams = {
   logger: {
     info: (details: Record<string, unknown>, message: string) => void
   }
-}
-
-async function inspectImage(docker: Dockerode, tag: string) {
-  try {
-    return await docker.getImage(tag).inspect()
-  } catch (error) {
-    if (isNotFound(error)) {
-      return null
-    }
-
-    throw error
-  }
+  signal?: AbortSignal
 }
 
 async function removeImage(docker: Dockerode, id: string) {
@@ -55,15 +52,17 @@ type ImageCommit = {
   sandbox: SandboxDefinition
   tag: string
   labels: Readonly<Record<string, string>>
+  signal: AbortSignal | undefined
 }
 
 async function commitSetup(
   docker: Dockerode,
-  { sandbox, tag, labels }: ImageCommit
+  { sandbox, tag, labels, signal }: ImageCommit
 ) {
   const handle = await sandbox.ensure({
     threadId: `${IMAGE_THREAD}/${randomUUIDv7()}`,
-    runId: randomUUIDv7()
+    runId: randomUUIDv7(),
+    signal
   })
 
   try {
@@ -80,13 +79,14 @@ async function commitSetup(
   }
 }
 
-export async function ensureSandboxImage({
+async function ensureSandboxImage({
   tag,
   baseImage,
   build,
   refresh,
   version,
   maxRefreshes,
+  signal,
   logger
 }: EnsureSandboxImageParams) {
   const docker = new Dockerode()
@@ -115,6 +115,7 @@ export async function ensureSandboxImage({
   await commitSetup(docker, {
     sandbox: canRefresh ? refresh : build,
     tag,
+    signal,
     labels: {
       [BASE_IMAGE_LABEL]: base.Id,
       [SETUP_LABEL]: setup,
@@ -129,5 +130,29 @@ export async function ensureSandboxImage({
 
   if (current !== null) {
     await removeImage(docker, current.Id)
+  }
+}
+
+type DockerPrebuildParams = Omit<
+  EnsureSandboxImageParams,
+  'version' | 'maxRefreshes' | 'signal'
+> &
+  Pick<Prebuild, 'version'> & { maxRefreshes?: number }
+
+export function dockerPrebuild({
+  version,
+  maxRefreshes = MAX_REFRESHES,
+  ...image
+}: DockerPrebuildParams): Prebuild {
+  return {
+    version,
+    ensure: async (current, signal) => {
+      await ensureSandboxImage({
+        ...image,
+        version: current,
+        maxRefreshes,
+        signal
+      })
+    }
   }
 }

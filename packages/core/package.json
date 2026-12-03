@@ -36,7 +36,8 @@
     "node-pg-migrate": "catalog:",
     "pg": "catalog:",
     "read-tls-client-hello": "catalog:",
-    "reflect-metadata": "catalog:"
+    "reflect-metadata": "catalog:",
+    "undici": "catalog:"
   },
   "devDependencies": {
     "@modelcontextprotocol/server": "catalog:",

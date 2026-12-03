@@ -18,6 +18,7 @@ const SESSION_STATUS = {
 } as const satisfies Record<LiveWorker['liveStatus'], SessionStatus>
 
 const WAITING_SETUP_STEPS = new Set<WorkerSandboxSetupEvent['step']>([
+  'prebuild',
   'create',
   'clone',
   'setup',

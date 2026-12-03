@@ -1,62 +1,77 @@
-import type { IncomingMessage, OutgoingHttpHeaders } from 'node:http'
-import { request as httpsRequest } from 'node:https'
 import { connect as netConnect, type Socket } from 'node:net'
-import { connect as tlsConnect } from 'node:tls'
+import { Agent, buildConnector, type Dispatcher } from 'undici'
 
 export const HTTPS_PORT = 443
 
-export type UpstreamTarget = { host: string; port: number }
+const CONNECTIONS_PER_ORIGIN = 16
+
+type UpstreamTarget = { host: string; port: number }
 
 export type UpstreamOptions = {
   connect?: (target: UpstreamTarget) => Socket
   certificateAuthorities?: readonly string[]
 }
 
-type OpenUpstreamParams = {
-  request: IncomingMessage
-  serverName: string
-  headers: OutgoingHttpHeaders
-  upstream: Required<Pick<UpstreamOptions, 'connect'>> &
-    Pick<UpstreamOptions, 'certificateAuthorities'>
-}
+type SendUpstreamParams = Pick<
+  Dispatcher.RequestOptions,
+  'method' | 'path' | 'headers' | 'body'
+> & { serverName: string }
 
-export function connectDirectly({ host, port }: UpstreamTarget) {
+function connectDirectly({ host, port }: UpstreamTarget) {
   return netConnect({ host, port })
 }
 
-export function openUpstream({
-  request,
-  serverName,
-  headers,
-  upstream: { connect, certificateAuthorities }
-}: OpenUpstreamParams) {
-  return httpsRequest({
-    host: serverName,
-    port: HTTPS_PORT,
-    servername: serverName,
-    method: request.method,
-    path: request.url,
-    headers,
-    createConnection: (_options, onCreate) => {
-      const socket = connect({ host: serverName, port: HTTPS_PORT })
-      socket.once('error', onCreate)
-      socket.once('connect', () => {
-        socket.off('error', onCreate)
-        onCreate(
-          null,
-          tlsConnect({
-            socket,
-            servername: serverName,
-            ca:
-              certificateAuthorities === undefined
-                ? undefined
-                : [...certificateAuthorities],
-            ALPNProtocols: ['http/1.1']
-          })
-        )
-      })
-
-      return null
-    }
+function upstreamConnector({
+  connect,
+  certificateAuthorities
+}: UpstreamOptions): buildConnector.connector {
+  const connectTls = buildConnector({
+    ca:
+      certificateAuthorities === undefined
+        ? undefined
+        : [...certificateAuthorities],
+    allowH2: true,
+    preferH2: true
   })
+
+  if (connect === undefined) {
+    return connectTls
+  }
+
+  // oxlint-disable-next-line promise/prefer-await-to-callbacks -- undici hands a connector a callback
+  return (options, callback) => {
+    const httpSocket = connect({
+      host: options.hostname,
+      port: Number(options.port) || HTTPS_PORT
+    })
+    const fail = (error: Error) => {
+      // oxlint-disable-next-line promise/prefer-await-to-callbacks -- undici hands a connector a callback
+      callback(error, null)
+    }
+    httpSocket.once('error', fail)
+    httpSocket.once('connect', () => {
+      httpSocket.off('error', fail)
+      connectTls({ ...options, httpSocket }, callback)
+    })
+  }
 }
+
+export function createUpstream(options: UpstreamOptions) {
+  const agent = new Agent({
+    connections: CONNECTIONS_PER_ORIGIN,
+    allowH2: true,
+    connect: upstreamConnector(options)
+  })
+
+  return {
+    connect: options.connect ?? connectDirectly,
+    send: async ({ serverName, ...request }: SendUpstreamParams) => {
+      return agent.request({ origin: `https://${serverName}`, ...request })
+    },
+    close: async () => {
+      await agent.destroy()
+    }
+  }
+}
+
+export type Upstream = ReturnType<typeof createUpstream>

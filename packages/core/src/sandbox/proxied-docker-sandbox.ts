@@ -57,6 +57,7 @@ export type ProxiedDockerSandboxParams = {
     'port' | 'registerSandbox' | 'forgetSandbox'
   >
   logger: { info: LogLine; warn: LogLine }
+  prebuildImage?: string
   proxyHost?: string
   relayImage?: string
   keepAliveCommand?: string[]
@@ -142,19 +143,28 @@ export function isNotFound(error: unknown) {
   return hasStatus(error, NOT_FOUND_STATUS)
 }
 
-export async function findImage(docker: Dockerode, tag: string) {
+export async function inspectImage(docker: Dockerode, tag: string) {
   try {
     return await docker.getImage(tag).inspect()
   } catch (error) {
     if (isNotFound(error)) {
-      throw new Error(
-        `The Docker image ${tag} is missing: build it before the first sandbox.`,
-        { cause: error }
-      )
+      return null
     }
 
     throw error
   }
+}
+
+export async function findImage(docker: Dockerode, tag: string) {
+  const image = await inspectImage(docker, tag)
+
+  if (image === null) {
+    throw new Error(
+      `The Docker image ${tag} is missing: build it before the first sandbox.`
+    )
+  }
+
+  return image
 }
 
 function refuseFork(): never {
@@ -188,6 +198,7 @@ export async function destroyProxiedDockerSandbox(id: string) {
 
 export function proxiedDockerSandbox({
   image,
+  prebuildImage,
   egress,
   credentialProxy,
   proxyHost = HOST_GATEWAY_NAME,
@@ -284,14 +295,27 @@ export function proxiedDockerSandbox({
     return handle
   }
 
-  async function startSandbox(key: string) {
+  async function imageToStart() {
+    if (
+      prebuildImage !== undefined &&
+      (await inspectImage(docker, prebuildImage)) !== null
+    ) {
+      return prebuildImage
+    }
+
+    await findImage(docker, image)
+
+    return image
+  }
+
+  async function startSandbox(key: string, startImage: string) {
     const egressName = `workcell-egress-${randomUUID()}`
     const relay = await createRelay(docker, { egressName, relayImage })
 
     const container = await docker.createContainer(
       sandboxContainerDefinition({
         key,
-        image,
+        image: startImage,
         keepAliveCommand,
         sandboxEnv,
         labels,
@@ -318,10 +342,13 @@ export function proxiedDockerSandbox({
       return CAPABILITIES
     },
     create: async ({ id, env }: SandboxCreateInput) => {
-      await findImage(docker, image)
+      const startImage = await imageToStart()
       await seedOnce()
-      const container = await startSandbox(id ?? UNNAMED_SANDBOX)
-      logger.info({ sandboxId: container.id }, 'sandbox created')
+      const container = await startSandbox(id ?? UNNAMED_SANDBOX, startImage)
+      logger.info(
+        { sandboxId: container.id, image: startImage },
+        'sandbox created'
+      )
       const handle = await toHandle(container)
 
       if (env !== undefined) {

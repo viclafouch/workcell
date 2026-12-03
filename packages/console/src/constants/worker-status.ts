@@ -95,6 +95,7 @@ const OUTCOME_STATUSES_WITHOUT_PULL_REQUEST = {
 } as const satisfies Record<Outcome, WorkerStatus>
 
 const SETUP_STEP_NAMES = {
+  prebuild: 'wait for the prebuild',
   create: 'creation',
   clone: 'clone',
   setup: 'setup commands',

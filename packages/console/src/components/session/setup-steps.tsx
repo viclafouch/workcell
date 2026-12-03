@@ -2,6 +2,7 @@ import {
   CircleCheckIcon,
   DownloadIcon,
   HardDriveIcon,
+  LayersIcon,
   LinkIcon,
   PackageIcon,
   RotateCcwIcon,
@@ -19,6 +20,11 @@ import {
 type SetupStep = Exclude<WorkerSandboxSetupEvent['step'], 'done'>
 
 const SETUP_STEPS = {
+  prebuild: {
+    icon: LayersIcon,
+    done: 'Waited for the prebuild of its repository',
+    running: 'Waiting for the prebuild of its repository'
+  },
   create: {
     icon: HardDriveIcon,
     done: 'Created its sandbox',
