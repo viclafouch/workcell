@@ -1,5 +1,5 @@
 import type { Tracer } from '@opentelemetry/api'
-import type { HarnessHost } from '@tanstack/ai-harness'
+import type { HarnessHost, PluginSetupContext } from '@tanstack/ai-harness'
 import {
   capUsdOf,
   spentUsdOf,
@@ -10,6 +10,7 @@ import type { TaskEnd, WorkerMetadata } from '#/session/metadata.ts'
 import { taskAttributes } from '#/telemetry/worker-telemetry.ts'
 import { withIntervention, type NewIntervention } from './interventions.ts'
 import type { NamedWorker, WorkerLog } from './lifecycle.ts'
+import type { SandboxSetupFailure } from './sandbox-setup.ts'
 import type { WorkerSandbox } from './worker-sandbox.ts'
 
 type IndexEntry = { metadata?: WorkerMetadata }
@@ -29,6 +30,25 @@ export type WorkerEnd = {
 }
 
 type FinishStep = { name: string; run: () => Promise<void> }
+
+export async function blockedSetupEnd(
+  session: PluginSetupContext<WorkerMetadata>['session'],
+  { step, cause }: SandboxSetupFailure
+): Promise<WorkerEnd> {
+  const entry = await session.indexEntry()
+
+  return {
+    worker: { threadId: session.threadId, name: entry?.metadata?.name },
+    outcome: {
+      value: 'blocked',
+      cause: `The sandbox setup failed twice, at its ${step} step: ${cause}`
+    },
+    spending: session.snapshot(),
+    updateIndexEntry: async (update) => {
+      return session.updateIndexEntry(update)
+    }
+  }
+}
 
 type FinishStepsParams = WorkerEnd &
   TaskBudget & {

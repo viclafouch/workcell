@@ -380,7 +380,9 @@ export async function openWorkcell({
   feedback
 }: OpenWorkcellParams) {
   requireOneSandboxPackage([
-    ...Object.values(sandboxes),
+    ...Object.values(sandboxes).map(({ sandbox }) => {
+      return sandbox
+    }),
     ...(orchestratorOptions === undefined
       ? []
       : [orchestratorOptions.library.sandbox])

@@ -32,6 +32,11 @@ const SANDBOX_MEMORY_BYTES = SANDBOX_MEMORY_GIBIBYTES * BYTES_PER_GIBIBYTE
 
 const DEFAULT_KEEP_ALIVE_COMMAND = ['tail', '-f', '/dev/null']
 
+const GIT_STALL_ENV = {
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000',
+  GIT_HTTP_LOW_SPEED_TIME: '60'
+}
+
 const CAPABILITIES: SandboxCapabilities = {
   ...DOCKER_CAPS,
   snapshots: false,
@@ -89,11 +94,13 @@ export function sandboxContainerDefinition({
     Image: image,
     Cmd: keepAliveCommand,
     WorkingDir: WORKDIR,
-    Env: Object.entries({ ...sandboxEnv, NODE_USE_SYSTEM_CA: '1' }).map(
-      ([name, value]) => {
-        return `${name}=${value}`
-      }
-    ),
+    Env: Object.entries({
+      ...GIT_STALL_ENV,
+      ...sandboxEnv,
+      NODE_USE_SYSTEM_CA: '1'
+    }).map(([name, value]) => {
+      return `${name}=${value}`
+    }),
     Labels: { ...labels, [SANDBOX_LABEL]: key, [EGRESS_LABEL]: egressName },
     HostConfig: {
       NetworkMode: egressName,

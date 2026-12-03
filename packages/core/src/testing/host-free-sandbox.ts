@@ -135,7 +135,9 @@ export function createHostFreeLifecycle(
   return createWorkerLifecycle({
     host,
     sandboxes: {
-      [HOST_FREE_REPOSITORY]: defineSandbox({ id: 'host-free', provider })
+      [HOST_FREE_REPOSITORY]: {
+        sandbox: defineSandbox({ id: 'host-free', provider })
+      }
     },
     sandboxProvider: { destroy: provider.destroy, list },
     sharedSandboxKeys: [],

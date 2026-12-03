@@ -34,4 +34,29 @@ describe('the container definition of a proxied Docker sandbox', () => {
       }
     ])
   })
+
+  it('makes git give up on a stalled transfer, unless the distribution sets its own speed', () => {
+    const byDefault = sandboxContainerDefinition({
+      ...SANDBOX,
+      cacheVolumes: []
+    })
+    const distribution = sandboxContainerDefinition({
+      ...SANDBOX,
+      sandboxEnv: { GIT_HTTP_LOW_SPEED_TIME: '300' },
+      cacheVolumes: []
+    })
+
+    expect(byDefault.Env).toStrictEqual(
+      expect.arrayContaining([
+        'GIT_HTTP_LOW_SPEED_LIMIT=1000',
+        'GIT_HTTP_LOW_SPEED_TIME=60'
+      ])
+    )
+    expect(distribution.Env).toStrictEqual(
+      expect.arrayContaining([
+        'GIT_HTTP_LOW_SPEED_LIMIT=1000',
+        'GIT_HTTP_LOW_SPEED_TIME=300'
+      ])
+    )
+  })
 })

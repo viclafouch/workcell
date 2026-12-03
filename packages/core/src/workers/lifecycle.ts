@@ -37,8 +37,10 @@ import {
   type TaskEnd,
   type WorkerMetadata
 } from '#/session/metadata.ts'
-import { finishSteps, type WorkerEnd } from './finish-steps.ts'
+import { blockedSetupEnd, finishSteps, type WorkerEnd } from './finish-steps.ts'
 import { createPersonTurn } from './person-turn.ts'
+import { SandboxSetupBlocked, type StepLimitsMs } from './sandbox-setup.ts'
+import { destroyOwnedSandboxes, sandboxKeysOf } from './stop-sandboxes.ts'
 import type { WorkerSandbox } from './worker-sandbox.ts'
 
 const MS_PER_MINUTE = 60_000
@@ -57,7 +59,12 @@ export type ListedSandboxProvider = Pick<SandboxProvider, 'destroy'> & {
   list: ListSandboxes
 }
 
-export type RepositorySandboxes = Readonly<Record<string, SandboxDefinition>>
+export type RepositorySandbox = {
+  sandbox: SandboxDefinition
+  stepLimitsMs?: StepLimitsMs
+}
+
+export type RepositorySandboxes = Readonly<Record<string, RepositorySandbox>>
 
 export type WorkerLog = { info: LogLine; warn: LogLine; error: LogLine }
 
@@ -145,7 +152,7 @@ const branchOfTask: TaskFact = ({ branch }) => {
 
 function cloneHistoryOf(sandboxes: RepositorySandboxes): TaskFact {
   return ({ repository }) => {
-    const source = sandboxes[repository]?.workspace?.source
+    const source = sandboxes[repository]?.sandbox.workspace?.source
 
     return source?.type === 'git' && source.depth !== 'full'
       ? shallowCloneFact(source.depth ?? 1)
@@ -387,12 +394,6 @@ const stopOnCancelledAnswers: ChatMiddleware = {
   }
 }
 
-function sandboxKeysOf(sandboxes: RepositorySandboxes, threadId: string) {
-  return Object.values(sandboxes).map((sandbox) => {
-    return sandbox.key({ threadId, runId: threadId })
-  })
-}
-
 export function createWorkerLifecycle({
   host,
   sandboxes,
@@ -415,18 +416,13 @@ export function createWorkerLifecycle({
   }
 
   const destroySandboxOf = async (worker: NamedWorker) => {
-    const keys = new Set(sandboxKeysOf(sandboxes, worker.threadId))
-    const listed = await sandboxProvider.list()
-    const owned = listed.filter(({ key }) => {
-      return keys.has(key)
+    const destroyed = await destroyOwnedSandboxes({
+      sandboxes,
+      sandboxProvider,
+      threadId: worker.threadId
     })
-    await Promise.all(
-      owned.map(({ id }) => {
-        return sandboxProvider.destroy({ id })
-      })
-    )
 
-    if (owned.length > 0) {
+    if (destroyed > 0) {
       logOf(worker).info({}, 'worker sandbox destroyed')
     }
   }
@@ -614,6 +610,9 @@ export function createWorkerLifecycle({
           TaskFacts.item(branchOfTask),
           TaskFacts.item(cloneHistoryOf(sandboxes)),
           FinishRefusals.item(successWithAPullRequest),
+          SandboxSetupBlocked.item(async (failure) => {
+            await finish(await blockedSetupEnd(setupContext.session, failure))
+          }),
           PermissionRules.item({
             tool: FINISH_TASK,
             decision: 'allow',

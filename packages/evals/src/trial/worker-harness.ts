@@ -4,8 +4,8 @@ import type {
   HarnessUser,
   PermissionMode
 } from '@tanstack/ai-harness'
-import type { SandboxConfig, SandboxDefinition } from '@tanstack/ai-sandbox'
-import type { openWorkcell } from '@workcell/core'
+import type { SandboxConfig } from '@tanstack/ai-sandbox'
+import type { openWorkcell, RepositorySandboxes } from '@workcell/core'
 import type { EvalCase } from '#/cases/eval-case.ts'
 import { CASE_ARTIFACT } from './case-artifact.ts'
 import type { Grade } from './grade.ts'
@@ -26,7 +26,7 @@ export type TrialWorkcell = Pick<
   AsyncDisposable
 
 export type OpenTrialWorkcell = (trial: {
-  sandboxes: Readonly<Record<string, SandboxDefinition>>
+  sandboxes: RepositorySandboxes
   plugins: readonly HarnessPlugin[]
   permissionMode: PermissionMode
 }) => Promise<TrialWorkcell>
@@ -95,7 +95,7 @@ export function workerHarness({
       const startedAt = Date.now()
       const sandbox = trialSandbox(sandboxAt(input), input)
       await using workcell = await openTrial(openWorkcell, {
-        sandboxes: { [input.repository]: sandbox.definition },
+        sandboxes: { [input.repository]: { sandbox: sandbox.definition } },
         plugins: [trialPlugin],
         permissionMode: 'bypass'
       })
