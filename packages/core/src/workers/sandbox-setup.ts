@@ -7,6 +7,7 @@ import type { SandboxSetupStep } from '@tanstack/ai-sandbox'
 import { scrubSecrets } from '@tanstack/ai/byok'
 import { AsyncRetryer } from '@tanstack/pacer'
 import type { WorkerLogger } from './lifecycle.ts'
+import { PREBUILD_LIMIT_MS } from './prebuilds.ts'
 
 const SETUP_PLUGIN = 'workcell/worker-sandbox-setup'
 
@@ -15,21 +16,33 @@ const CLONE_LIMIT_MS = 600_000
 const SETUP_LIMIT_MS = 1_800_000
 const RESTORE_LIMIT_MS = 300_000
 const BIND_LIMIT_MS = 60_000
+const PREBUILD_WAIT_LIMIT_MS = PREBUILD_LIMIT_MS + BIND_LIMIT_MS
 
 const ABANDON_AFTER_ABORT_MS = 10_000
 
 const SETUP_ATTEMPTS = 2
 
 export type WorkerSandboxStep =
+  | { step: 'prebuild' }
   | SandboxSetupStep
   | { step: 'restore' }
   | { step: 'bind' }
 
 export type SandboxStepName = WorkerSandboxStep['step']
 
+export const SANDBOX_STEP_NAMES = [
+  'prebuild',
+  'create',
+  'clone',
+  'setup',
+  'restore',
+  'bind'
+] as const satisfies readonly SandboxStepName[]
+
 export type StepLimitsMs = Readonly<Partial<Record<SandboxStepName, number>>>
 
 const DEFAULT_STEP_LIMITS_MS: Record<SandboxStepName, number> = {
+  prebuild: PREBUILD_WAIT_LIMIT_MS,
   create: CREATE_LIMIT_MS,
   clone: CLONE_LIMIT_MS,
   setup: SETUP_LIMIT_MS,

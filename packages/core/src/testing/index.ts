@@ -8,7 +8,6 @@ export {
   destroySandboxesUnder,
   listSandboxesUnder
 } from '#/sandbox/sandboxes-under-keys.ts'
-export { ensureSandboxImage } from '#/sandbox/sandbox-image.ts'
 export {
   createHostFreeLifecycle,
   createHostFreeSandbox,

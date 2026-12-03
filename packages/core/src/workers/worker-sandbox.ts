@@ -57,8 +57,11 @@ type OpenedSandbox = {
   repositorySandbox: RepositorySandbox
 }
 
+type PrebuildReady = (threadId: string, signal: AbortSignal) => Promise<void>
+
 type CreateWorkerSandboxParams = {
   sandboxes: RepositorySandboxes
+  prebuildReady: PrebuildReady
   repositoryOf: (threadId: string) => Promise<string>
   listSandboxes: ListSandboxes
   instances: SandboxInstanceStore
@@ -148,8 +151,23 @@ async function discardSandbox({
   }
 }
 
+type PrebuildWait = (signal: AbortSignal) => Promise<void>
+
+function prebuildWaitOf(
+  { prebuild }: RepositorySandbox,
+  prebuildReady: PrebuildReady,
+  run: RunContext
+): PrebuildWait | null {
+  return prebuild === undefined
+    ? null
+    : async (signal) => {
+        await prebuildReady(run.threadId, signal)
+      }
+}
+
 type CreateFreshParams = {
   sandbox: SandboxDefinition
+  waitForPrebuild: PrebuildWait | null
   run: RunContext
   attempt: SetupAttempt
   instances: SandboxInstanceStore
@@ -159,12 +177,18 @@ type CreateFreshParams = {
 
 async function createFresh({
   sandbox,
+  waitForPrebuild,
   run,
   attempt: { steps, signal },
   instances,
   changes,
   log
 }: CreateFreshParams) {
+  if (waitForPrebuild !== null) {
+    steps.start({ step: 'prebuild' })
+    await waitForPrebuild(signal)
+  }
+
   const handle = await sandbox.ensure({
     threadId: run.threadId,
     runId: run.runId,
@@ -190,6 +214,7 @@ async function createFresh({
 
 export function createWorkerSandbox({
   sandboxes,
+  prebuildReady,
   repositoryOf,
   listSandboxes,
   instances,
@@ -238,6 +263,7 @@ export function createWorkerSandbox({
       live ??
       (await createFresh({
         sandbox,
+        waitForPrebuild: prebuildWaitOf(repositorySandbox, prebuildReady, run),
         run,
         attempt,
         instances,

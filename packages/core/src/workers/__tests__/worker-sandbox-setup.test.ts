@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi
+} from 'vitest'
 import { z } from 'zod'
 import { definePlugin } from '@tanstack/ai-harness'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
@@ -147,6 +155,41 @@ describe('the setup of a worker sandbox', () => {
       { step: 'setup', commands: ['echo ready'] },
       { step: 'bind' },
       { step: 'done' }
+    ])
+  })
+
+  it('waits for the prebuild of its repository as a step of its own, before the sandbox is created', async () => {
+    const url = await createMigratedDatabase()
+    const recorded = recordSetupEvents()
+    const prebuildDone = Promise.withResolvers<null>()
+    await using agent = await openWorkers(url, [{ text: 'Done.' }], {
+      originUrl: origin.url,
+      setup: ['true'],
+      plugins: [recorded.plugin],
+      prebuild: {
+        version: async () => {
+          return 'lockfile-1'
+        },
+        ensure: async () => {
+          await prebuildDone.promise
+        }
+      }
+    })
+
+    const worker = await agent.workers.startWorker({
+      starter: TEST_STARTER,
+      repository: REPOSITORY,
+      task: 'Say done.'
+    })
+    await vi.waitFor(() => {
+      expect(recorded.events).toStrictEqual([{ step: 'prebuild' }])
+    })
+    prebuildDone.resolve(null)
+    await worker.firstTurn
+
+    expect(recorded.events.slice(0, 2)).toStrictEqual([
+      { step: 'prebuild' },
+      { step: 'create' }
     ])
   })
 

@@ -55,6 +55,9 @@ export {
   proxiedDockerSandbox,
   type ProxiedDockerSandboxParams
 } from './sandbox/proxied-docker-sandbox.ts'
+export { dockerPrebuild } from './sandbox/sandbox-image.ts'
+export { maintenanceSetup } from './sandbox/maintenance-setup.ts'
+export type { Prebuild } from './workers/prebuilds.ts'
 export {
   startCredentialProxy,
   type CredentialProxy,

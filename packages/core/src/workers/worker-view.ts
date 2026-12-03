@@ -11,6 +11,7 @@ import {
 import type { WorkerHarness } from './harness.ts'
 import type { WorkerLifecycle } from './lifecycle.ts'
 import { listedWorkerOf, type ListedWorker } from './live-workers.ts'
+import { SANDBOX_STEP_NAMES } from './sandbox-setup.ts'
 import type { TurnActivity, WorkerActivity } from './worker-activity.ts'
 import type {
   SandboxInSetup,
@@ -53,7 +54,7 @@ export const workerViewSchema = z.object({
   startupMs: z.number().optional(),
   sandboxFailure: z
     .object({
-      step: z.enum(['create', 'clone', 'setup', 'restore', 'bind']),
+      step: z.enum(SANDBOX_STEP_NAMES),
       cause: z.string(),
       failedAt: z.number()
     })
@@ -67,7 +68,7 @@ export const workerViewSchema = z.object({
       z.object({
         state: z.literal('setup'),
         id: z.string().optional(),
-        step: z.enum(['create', 'clone', 'setup', 'restore', 'bind']),
+        step: z.enum(SANDBOX_STEP_NAMES),
         commands: z.array(z.string()).optional(),
         elapsedMs: z.number()
       }),

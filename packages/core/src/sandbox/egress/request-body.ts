@@ -1,5 +1,6 @@
 import { once } from 'node:events'
-import type { ClientRequest, IncomingMessage } from 'node:http'
+import type { IncomingMessage } from 'node:http'
+import type { Writable } from 'node:stream'
 import {
   longestPlaceholderLength,
   secretCarriedIn,
@@ -11,13 +12,14 @@ const INSPECTED_BODY_BYTES = 1_048_576
 type RelayBodyParams = {
   request: IncomingMessage
   egress: SandboxEgress
-  openUpstream: () => ClientRequest
+  sendStreamed: () => Writable
+  sendWhole: (body: Buffer) => void
 }
 
 type HeldBody = {
   chunks: Buffer[]
   bytes: number
-  upstream: ClientRequest | null
+  upstream: Writable | null
 }
 
 function lastCharacters(text: string, count: number) {
@@ -27,11 +29,14 @@ function lastCharacters(text: string, count: number) {
 async function passOn(
   body: HeldBody,
   chunk: Buffer,
-  openUpstream: () => ClientRequest
+  sendStreamed: () => Writable
 ) {
   if (body.upstream !== null) {
     if (!body.upstream.write(chunk)) {
-      await once(body.upstream, 'drain')
+      await Promise.race([
+        once(body.upstream, 'drain'),
+        once(body.upstream, 'close')
+      ])
     }
 
     return
@@ -41,7 +46,7 @@ async function passOn(
   body.bytes += chunk.length
 
   if (body.bytes > INSPECTED_BODY_BYTES) {
-    body.upstream = openUpstream()
+    body.upstream = sendStreamed()
     body.upstream.write(Buffer.concat(body.chunks.splice(0)))
   }
 }
@@ -49,7 +54,8 @@ async function passOn(
 export async function relayBody({
   request,
   egress,
-  openUpstream
+  sendStreamed,
+  sendWhole
 }: RelayBodyParams) {
   const overlap = longestPlaceholderLength(egress) - 1
   const body: HeldBody = { chunks: [], bytes: 0, upstream: null }
@@ -71,15 +77,18 @@ export async function relayBody({
       }
 
       tail = lastCharacters(scanned, overlap)
-      await passOn(body, chunk, openUpstream)
+      await passOn(body, chunk, sendStreamed)
     }
   } catch (error) {
     body.upstream?.destroy()
     throw error
   }
 
-  const upstream = body.upstream ?? openUpstream()
-  upstream.end(Buffer.concat(body.chunks))
+  if (body.upstream === null) {
+    sendWhole(Buffer.concat(body.chunks))
+  } else {
+    body.upstream.end()
+  }
 
   return null
 }
