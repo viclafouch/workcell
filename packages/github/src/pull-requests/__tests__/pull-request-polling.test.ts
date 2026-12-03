@@ -32,7 +32,7 @@ describe('the pull request watch', () => {
       }
     ]
     githubFake.missingRepositories = ['acme/moved']
-    const { watcher, updates } = openWatcher({
+    const { watcher } = openWatcher({
       liveWorkers: [
         {
           threadId: 'thread-moved',
@@ -45,12 +45,7 @@ describe('the pull request watch', () => {
 
     await pollTwice(watcher)
 
-    expect(updates).toContainEqual({
-      threadId: WORKER.threadId,
-      metadata: {
-        mergeCommand: `gh pr merge ${PULL_REQUEST_URL} --squash --match-head-commit head-1`
-      }
-    })
+    expect(githubFake.mergeRequests).toHaveLength(1)
   })
 
   it('reads the failed jobs of a run on every page of its jobs', async () => {
@@ -98,9 +93,9 @@ describe('the pull request watch', () => {
         )
       }
     ]
-    const before = openWatcher({ merge: false })
+    const before = openWatcher()
     await pollTwice(before.watcher)
-    const after = openWatcher({ merge: false })
+    const after = openWatcher()
 
     await pollTwice(after.watcher)
 
@@ -176,17 +171,19 @@ describe('the pull request watch', () => {
   })
 })
 
-describe('the line of a pull request whose checks turn green, with merging turned off', () => {
+describe('the go of a pull request on a repository that waits for one', () => {
   serveGithubPerTest()
 
-  it('posts one line in its thread once per head commit when its checks turn green, and wakes nothing', async () => {
+  it('posts one line in its thread once per ready head commit, and wakes nothing', async () => {
     const pullRequest = openPullRequest(
       checks('SUCCESS', status('Review gate', 'SUCCESS'))
     )
     githubFake.pullRequests = [
       { repository: REPOSITORY, branch: WORKER.branch, pullRequest }
     ]
-    const { watcher, wakes, posts } = openWatcher({ merge: false })
+    const { watcher, wakes, posts } = openWatcher({
+      mergeAfterAGo: [REPOSITORY]
+    })
 
     await pollTwice(watcher)
     githubFake.pullRequests = [
@@ -202,18 +199,18 @@ describe('the line of a pull request whose checks turn green, with merging turne
     expect(posts).toStrictEqual([
       {
         threadId: WORKER.threadId,
-        inputId: 'github:acme/app#42:green-check:head-1',
-        line: `Checks green: ${PULL_REQUEST_URL}`
+        inputId: 'github:acme/app#42:ready:head-1',
+        line: `Ready to merge, it waits for your go: ${PULL_REQUEST_URL}`
       },
       {
         threadId: WORKER.threadId,
-        inputId: 'github:acme/app#42:green-check:head-2',
-        line: `Checks green: ${PULL_REQUEST_URL}`
+        inputId: 'github:acme/app#42:ready:head-2',
+        line: `Ready to merge, it waits for your go: ${PULL_REQUEST_URL}`
       }
     ])
   })
 
-  it('posts the green line of a head commit with the same input id after a host restart, so the thread drops the duplicate', async () => {
+  it('posts the line of a ready head commit with the same input id after a host restart, so the thread drops the duplicate', async () => {
     githubFake.pullRequests = [
       {
         repository: REPOSITORY,
@@ -221,9 +218,9 @@ describe('the line of a pull request whose checks turn green, with merging turne
         pullRequest: openPullRequest(checks('SUCCESS'))
       }
     ]
-    const before = openWatcher({ merge: false })
+    const before = openWatcher({ mergeAfterAGo: [REPOSITORY] })
     await pollTwice(before.watcher)
-    const after = openWatcher({ merge: false })
+    const after = openWatcher({ mergeAfterAGo: [REPOSITORY] })
 
     await pollTwice(after.watcher)
 

@@ -1,5 +1,6 @@
 import type { NewIntervention } from '@workcell/core'
 import type { Author, WatchedPullRequest } from '#/api/github-api.ts'
+import type { HostMerge } from './merge-metadata.ts'
 import type { EventOf } from './pull-request-events.ts'
 import { isAPerson } from './pull-request-people.ts'
 import { isMergedByHand, isWorkerCommit } from './until-a-github-app.ts'
@@ -7,7 +8,7 @@ import { isMergedByHand, isWorkerCommit } from './until-a-github-app.ts'
 type HandMergeParams = {
   pullRequest: WatchedPullRequest
   mergeId: string
-  workerRanMerge: boolean | undefined
+  hostMerge: HostMerge
 }
 
 type PersonComment = {
@@ -53,11 +54,11 @@ export function personCommitEvents(
 }
 
 export function handMergeOf({
-  pullRequest: { url, mergedBy, mergedAt },
+  pullRequest: { url, mergedBy, mergedAt, headRefOid },
   mergeId,
-  workerRanMerge
+  hostMerge
 }: HandMergeParams): NewIntervention | undefined {
-  return isMergedByHand(workerRanMerge)
+  return isMergedByHand(hostMerge, headRefOid)
     ? {
         id: `merge:${mergeId}`,
         kind: 'merge',

@@ -67,11 +67,8 @@ export function openPullRequestRefusal(pullRequest: string) {
   return `The pull request ${pullRequest} is still open, so the task goes on. End your turn: what happens next on the pull request reaches you as a new message. To give up the task, close the pull request first.`
 }
 
-export function mergeGateRefusal(recorded: string | undefined) {
-  return recorded === undefined
-    ? 'A merge runs only once the pull request is ready: run the exact merge command that the pull request watcher sends you, and no other. Until it sends one, end your turn.'
-    : `A merge runs only as the pull request watcher sent it, with no flag added or removed. Run this one: ${recorded}`
-}
+export const MERGE_GATE_REFUSAL =
+  'A worker never merges: the host merges the pull request once it is ready, or a person does. End your turn: the merge reaches you on its own.'
 
 export function pullRequestFact(pullRequest: string) {
   return `The pull request of this task: ${pullRequest}.`
@@ -92,6 +89,11 @@ type MergeRefusal = EndedPullRequest & {
   starterId: string | undefined
 }
 
+type ReadyForAGo = {
+  pullRequestUrl: string
+  starterId: string | undefined
+}
+
 type ApprovalWait = {
   pullRequestUrl: string
   reviewers: readonly string[]
@@ -107,7 +109,7 @@ export type PullRequestLines = {
   merged: (end: EndedPullRequest) => string
   closed: (end: EndedPullRequest) => string
   mergeRefused: (refusal: MergeRefusal) => string
-  greenCheck: (pullRequestUrl: string) => string
+  readyForAGo: (ready: ReadyForAGo) => string
   approvalWait: (wait: ApprovalWait) => string
   personCheck: (failure: PersonCheck) => string
   redRoundCap: (cap: RedRoundCap) => string
@@ -139,8 +141,13 @@ export const PULL_REQUEST_LINES: PullRequestLines = {
       ...subjectLines(subject)
     ].join('\n')
   },
-  greenCheck: (pullRequestUrl) => {
-    return `Checks green: ${pullRequestUrl}`
+  readyForAGo: ({ pullRequestUrl, starterId }) => {
+    const mention = starterId === undefined ? [] : [`@${starterId}`]
+
+    return [
+      ...mention,
+      `Ready to merge, it waits for your go: ${pullRequestUrl}`
+    ].join(' ')
   },
   approvalWait: ({ pullRequestUrl, reviewers }) => {
     const whose =

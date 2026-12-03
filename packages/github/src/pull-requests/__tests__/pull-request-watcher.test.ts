@@ -313,7 +313,7 @@ describe('the outcome of the task of a pull request', () => {
       }
     ]
     const { watcher, wakes, posts, finishes } = openWatcher({
-      liveWorkers: [{ ...WORKER, workerRanMerge: true }]
+      liveWorkers: [{ ...WORKER, hostMerge: { head: 'head-1' } }]
     })
 
     await pollTwice(watcher)
@@ -604,7 +604,7 @@ describe('the red checks of a pull request', () => {
       conclusion: 'cancelled',
       jobs: [{ name: 'unit tests', conclusion: 'cancelled' }]
     })
-    const { watcher, wakes, posts } = openWatcher({ merge: false })
+    const { watcher, wakes, posts } = openWatcher()
 
     await pollTwice(watcher)
 

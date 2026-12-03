@@ -8,6 +8,7 @@ import type {
 import type { NewIntervention, TaskEnd, WakeWorkerParams } from '@workcell/core'
 import type {
   FailedJob,
+  RequestMergeParams,
   StatusContext,
   WatchedPullRequest
 } from '#/api/github-api.ts'
@@ -18,7 +19,8 @@ import {
   REVIEW_THREADS_TOOL_NAME,
   type PullRequestLines
 } from '#/prompts/github.ts'
-import { mergeCommandOf } from './merge-command.ts'
+import type { HostMerge } from './merge-metadata.ts'
+import { mergeRequestOf } from './merge-request.ts'
 import {
   handMergeOf,
   personCommentOf,
@@ -72,7 +74,7 @@ type PullRequestAction =
       intervention?: NewIntervention
     }
   | { type: 'post'; line: string }
-  | { type: 'merge'; command: string; message: string }
+  | { type: 'merge'; request: RequestMergeParams }
   | { type: 'intervene'; intervention: NewIntervention }
   | {
       type: 'finish'
@@ -116,11 +118,11 @@ type PullRequestEventsParams = {
   failedJobs?: readonly FailedJob[]
   personChecks?: readonly string[]
   redCommits?: RedCommits
-  merge?: boolean
+  isAfterAGo?: boolean
   mergeRefusal?: string
   starterId?: string
   workerName?: string
-  workerRanMerge?: boolean
+  hostMerge?: HostMerge
 }
 
 type RedCheckParams = {
@@ -342,9 +344,17 @@ function isReady(
   )
 }
 
+type ReadyParams = {
+  repository: string
+  redChecks: readonly RedCheck[]
+  isAfterAGo: boolean
+  starterId: string | undefined
+  lines: PullRequestLines
+}
+
 function readyEvents(
   pullRequest: WatchedPullRequest,
-  redChecks: readonly RedCheck[],
+  { repository, redChecks, isAfterAGo, starterId, lines }: ReadyParams,
   eventOf: EventOf
 ) {
   if (!isReady(pullRequest, redChecks)) {
@@ -352,7 +362,6 @@ function readyEvents(
   }
 
   const { url, headRefOid } = pullRequest
-  const command = mergeCommandOf(pullRequest)
   const lastEjection = lastEjectionOf(pullRequest)
 
   return [
@@ -362,11 +371,9 @@ function readyEvents(
         lastEjection === undefined
           ? headRefOid
           : `${headRefOid}:${lastEjection}`,
-      action: {
-        type: 'merge',
-        command,
-        message: `The pull request watcher sends this, not a person. The pull request ${url} is ready: its checks are green on ${headRefOid}. Merge it with this exact command, and no other: ${command} GitHub can take minutes to merge it, through its merge queue: the merge reaches the host on its own, so watch nothing and ask no one. When GitHub refuses it, change nothing: the host ends the task. ${END_TURN}`
-      }
+      action: isAfterAGo
+        ? post(lines.readyForAGo({ pullRequestUrl: url, starterId }))
+        : { type: 'merge', request: mergeRequestOf(repository, pullRequest) }
     })
   ]
 }
@@ -406,22 +413,6 @@ function approvalWaitEvents(
               reviewers: reviewerNamesOf(pullRequest)
             })
           )
-        })
-      ]
-    : []
-}
-
-function greenCheckEvents(
-  { statusCheckRollup, headRefOid, url }: WatchedPullRequest,
-  lines: PullRequestLines,
-  eventOf: EventOf
-) {
-  return statusCheckRollup?.state === 'SUCCESS'
-    ? [
-        eventOf({
-          kind: 'green-check',
-          id: headRefOid,
-          action: post(lines.greenCheck(url))
         })
       ]
     : []
@@ -553,6 +544,7 @@ function mergeQueueEvents(
 
 function stateEvents(
   {
+    repository,
     pullRequest,
     viewerLogin,
     subject,
@@ -561,10 +553,10 @@ function stateEvents(
     failedJobs = [],
     personChecks = [],
     redCommits,
-    merge = true,
+    isAfterAGo = false,
     mergeRefusal,
     starterId,
-    workerRanMerge
+    hostMerge
   }: PullRequestEventsParams,
   eventOf: EventOf
 ): PullRequestEvent[] {
@@ -573,7 +565,7 @@ function stateEvents(
 
   if (merged) {
     const mergeId = mergeCommit?.oid ?? headRefOid
-    const handMerge = handMergeOf({ pullRequest, mergeId, workerRanMerge })
+    const handMerge = handMergeOf({ pullRequest, mergeId, hostMerge })
 
     return [
       eventOf({
@@ -650,12 +642,12 @@ function stateEvents(
       { redChecks, personChecks, lines, redCommits },
       eventOf
     ),
-    ...(merge
-      ? [
-          ...readyEvents(pullRequest, redChecks, eventOf),
-          ...approvalWaitEvents(pullRequest, { redChecks, lines }, eventOf)
-        ]
-      : greenCheckEvents(pullRequest, lines, eventOf)),
+    ...readyEvents(
+      pullRequest,
+      { repository, redChecks, isAfterAGo, starterId, lines },
+      eventOf
+    ),
+    ...approvalWaitEvents(pullRequest, { redChecks, lines }, eventOf),
     ...commentEvents(pullRequest, viewerLogin, eventOf),
     ...conflictEvents,
     ...reviewGateEvents(pullRequest, reviewGate, eventOf),

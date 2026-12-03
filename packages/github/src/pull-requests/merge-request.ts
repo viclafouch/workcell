@@ -1,10 +1,13 @@
 import type { PullRequestMergeMethod } from '@octokit/graphql-schema'
-import type { WatchedPullRequest } from '#/api/github-api.ts'
+import type {
+  RequestMergeParams,
+  WatchedPullRequest
+} from '#/api/github-api.ts'
 
 const MERGE_METHODS = {
-  SQUASH: { flag: '--squash', setting: 'squashMergeAllowed' },
-  REBASE: { flag: '--rebase', setting: 'rebaseMergeAllowed' },
-  MERGE: { flag: '--merge', setting: 'mergeCommitAllowed' }
+  SQUASH: { name: 'squash', setting: 'squashMergeAllowed' },
+  REBASE: { name: 'rebase', setting: 'rebaseMergeAllowed' },
+  MERGE: { name: 'merge', setting: 'mergeCommitAllowed' }
 } as const satisfies Record<PullRequestMergeMethod, unknown>
 
 const MERGE_METHOD_ORDER: readonly PullRequestMergeMethod[] = [
@@ -64,17 +67,17 @@ function mergeMethodOf(
   )
 }
 
-export function mergeCommandOf(pullRequest: WatchedPullRequest) {
-  const { url, headRefOid, isMergeQueueEnabled } = pullRequest
-  const methodFlags = isMergeQueueEnabled
-    ? []
-    : [MERGE_METHODS[mergeMethodOf(pullRequest)].flag]
+export function mergeRequestOf(
+  repository: string,
+  pullRequest: WatchedPullRequest
+): RequestMergeParams {
+  const { number, headRefOid, isMergeQueueEnabled } = pullRequest
+  const request = { repository, number, sha: headRefOid }
 
-  return [
-    'gh pr merge',
-    url,
-    ...methodFlags,
-    '--match-head-commit',
-    headRefOid
-  ].join(' ')
+  return isMergeQueueEnabled
+    ? request
+    : {
+        ...request,
+        mergeMethod: MERGE_METHODS[mergeMethodOf(pullRequest)].name
+      }
 }
