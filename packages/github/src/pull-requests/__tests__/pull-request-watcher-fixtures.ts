@@ -1,3 +1,4 @@
+import type { JsonBodyType } from 'msw'
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
 import { afterAll, beforeAll, beforeEach } from 'vitest'
@@ -95,8 +96,20 @@ type FakeWorkflowRun = {
   jobs: FakeJob[]
 }
 
+export type MergeAnswer = {
+  status: number
+  body: JsonBodyType
+  headers?: Record<string, string>
+}
+
+type SentMerge = { number: number; body: unknown }
+
 type GithubFake = {
   pullRequests: FakePullRequest[]
+  mergeRequests: SentMerge[]
+  mergeAnswer: MergeAnswer
+  mergeResults: Record<string, MergeAnswer>
+  mergeResultReads: string[]
   workflowRuns: FakeWorkflowRun[]
   requests: number
   actionsReads: string[]
@@ -105,8 +118,30 @@ type GithubFake = {
   branchProtectionHidden: boolean
 }
 
+export const MERGE_UUID = 'merge-request-1'
+
+export function pendingMerge(uuid = MERGE_UUID): MergeAnswer {
+  return {
+    status: 202,
+    body: {
+      status: 'pending',
+      details: {
+        message: 'The merge is pending.',
+        uuid,
+        merge_method: 'squash',
+        merge_action: 'default',
+        expected_head_sha: 'head-1'
+      }
+    }
+  }
+}
+
 export const githubFake: GithubFake = {
   pullRequests: [],
+  mergeRequests: [],
+  mergeAnswer: pendingMerge(),
+  mergeResults: {},
+  mergeResultReads: [],
   workflowRuns: [],
   requests: 0,
   actionsReads: [],
@@ -344,6 +379,37 @@ function watchAnswer(variables: z.infer<typeof variablesSchema>) {
 }
 
 const network = setupServer(
+  http.put(
+    `${GITHUB_API}/repos/acme/app/pulls/:number/merge-async`,
+    async ({ request, params }) => {
+      if (request.headers.get('authorization') !== `token ${GITHUB_TOKEN}`) {
+        return HttpResponse.json(
+          { message: 'Bad credentials' },
+          { status: 401 }
+        )
+      }
+
+      githubFake.mergeRequests.push({
+        number: Number(params.number),
+        body: await request.json()
+      })
+      const { status: answerStatus, body, headers } = githubFake.mergeAnswer
+
+      return HttpResponse.json(body, { status: answerStatus, headers })
+    }
+  ),
+  http.get(
+    `${GITHUB_API}/repos/acme/app/pulls/:number/merge-async/:uuid`,
+    ({ params }) => {
+      const uuid = String(params.uuid)
+      githubFake.mergeResultReads.push(uuid)
+      const result = githubFake.mergeResults[uuid]
+
+      return result === undefined
+        ? HttpResponse.json({ message: 'Not Found' }, { status: 404 })
+        : HttpResponse.json(result.body, { status: result.status })
+    }
+  ),
   http.get(`${GITHUB_API}/repos/acme/app/actions/runs`, ({ request }) => {
     const headSha = new URL(request.url).searchParams.get('head_sha')
 
@@ -407,7 +473,7 @@ type OpenWatcherParams = {
   finishWorker?: (finish: WorkerFinish) => Promise<boolean>
   refusedUpdates?: number
   maxRedRounds?: number
-  merge?: boolean
+  mergeAfterAGo?: readonly string[]
   withChat?: boolean
 }
 
@@ -418,7 +484,7 @@ export function openWatcher({
   },
   refusedUpdates = 0,
   maxRedRounds,
-  merge,
+  mergeAfterAGo,
   withChat = true
 }: OpenWatcherParams = {}) {
   let updatesToRefuse = refusedUpdates
@@ -485,7 +551,7 @@ export function openWatcher({
     reviewGate: REVIEW_GATE,
     personChecks: ['Validate risk'],
     maxRedRounds,
-    merge,
+    mergeAfterAGo,
     pollIntervalMs: 60_000,
     logger: { info: record, error: record }
   })
@@ -509,6 +575,10 @@ export function serveGithubPerTest() {
 
   beforeEach(() => {
     githubFake.pullRequests = []
+    githubFake.mergeRequests = []
+    githubFake.mergeAnswer = pendingMerge()
+    githubFake.mergeResults = {}
+    githubFake.mergeResultReads = []
     githubFake.workflowRuns = []
     githubFake.actionsReads = []
     githubFake.actionsRefused = false

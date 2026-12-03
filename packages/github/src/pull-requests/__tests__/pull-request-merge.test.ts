@@ -6,18 +6,17 @@ import {
   REPOSITORY,
   WORKER,
   PULL_REQUEST_URL,
+  MERGE_UUID,
+  pendingMerge,
   githubFake,
   openPullRequest,
   checks,
-  status,
   rollup,
   workflowRuns,
   openWatcher,
   serveGithubPerTest,
   pollTwice
 } from './pull-request-watcher-fixtures.ts'
-
-const SQUASH_COMMAND = `gh pr merge ${PULL_REQUEST_URL} --squash --match-head-commit head-1`
 
 function onTheBranch(changes: Parameters<typeof openPullRequest>[0] = {}) {
   return [
@@ -32,39 +31,28 @@ function onTheBranch(changes: Parameters<typeof openPullRequest>[0] = {}) {
 describe('the merge of a ready pull request', () => {
   serveGithubPerTest()
 
-  it('records the exact merge command of a green, mergeable pull request and wakes the worker with it once', async () => {
+  it('asks GitHub once to merge a green, mergeable pull request on its head commit, and wakes no worker', async () => {
     githubFake.pullRequests = onTheBranch()
-    const { watcher, updates, wakes, posts } = openWatcher()
+    const { watcher, wakes, posts } = openWatcher()
 
     await pollTwice(watcher)
 
-    expect(updates).toContainEqual({
-      threadId: WORKER.threadId,
-      metadata: { mergeCommand: SQUASH_COMMAND }
-    })
-    expect(wakes).toStrictEqual([
-      {
-        threadId: WORKER.threadId,
-        inputId: 'github:acme/app#42:ready:head-1',
-        delivery: 'followUp',
-        message: `The pull request watcher sends this, not a person. The pull request ${PULL_REQUEST_URL} is ready: its checks are green on head-1. Merge it with this exact command, and no other: ${SQUASH_COMMAND} GitHub can take minutes to merge it, through its merge queue: the merge reaches the host on its own, so watch nothing and ask no one. When GitHub refuses it, change nothing: the host ends the task. Then end your turn.`
-      }
+    expect(githubFake.mergeRequests).toStrictEqual([
+      { number: 42, body: { sha: 'head-1', merge_method: 'squash' } }
     ])
+    expect(wakes).toStrictEqual([])
     expect(posts).toStrictEqual([])
   })
 
-  it('records a command with no merge method when the base branch requires a merge queue', async () => {
+  it('lets GitHub pick the merge queue, with no merge method, when the base branch requires one', async () => {
     githubFake.pullRequests = onTheBranch({ isMergeQueueEnabled: true })
-    const { watcher, updates } = openWatcher()
+    const { watcher } = openWatcher()
 
     await pollTwice(watcher)
 
-    expect(updates).toContainEqual({
-      threadId: WORKER.threadId,
-      metadata: {
-        mergeCommand: `gh pr merge ${PULL_REQUEST_URL} --match-head-commit head-1`
-      }
-    })
+    expect(githubFake.mergeRequests).toStrictEqual([
+      { number: 42, body: { sha: 'head-1' } }
+    ])
   })
 
   it('posts once per head commit the people whose approval a green pull request waits for, and records no command', async () => {
@@ -94,126 +82,143 @@ describe('the merge of a ready pull request', () => {
     ])
   })
 
-  it('clears the recorded command once the pull request is no longer ready, and only then', async () => {
-    githubFake.pullRequests = onTheBranch({
-      ...checks('FAILURE', status('code/scan', 'FAILURE')),
-      headRefOid: 'head-2'
-    })
-    const recorded = openWatcher({
-      liveWorkers: [
-        {
-          ...WORKER,
-          pullRequest: PULL_REQUEST_URL,
-          mergeCommand: SQUASH_COMMAND
-        }
-      ]
-    })
-    const never = openWatcher({
-      liveWorkers: [{ ...WORKER, pullRequest: PULL_REQUEST_URL }]
-    })
-
-    await pollTwice(recorded.watcher)
-    await pollTwice(never.watcher)
-
-    expect(recorded.updates).toStrictEqual([
-      { threadId: WORKER.threadId, metadata: { mergeCommand: undefined } }
-    ])
-    expect(never.updates).toStrictEqual([])
-  })
-
   it('ends the task as blocked once GitHub refused its merge, with the refusal as its cause and a report that names its starter, once', async () => {
     githubFake.pullRequests = onTheBranch()
+    githubFake.mergeAnswer = {
+      status: 403,
+      body: { message: 'Resource not accessible by personal access token' }
+    }
     const { watcher, wakes, finishes } = openWatcher({
-      liveWorkers: [
-        {
-          ...WORKER,
-          pullRequest: PULL_REQUEST_URL,
-          starterId: 'starter-1',
-          mergeCommand: SQUASH_COMMAND,
-          mergeRefusal:
-            'Pull request is not mergeable: a required review is missing.'
-        }
-      ]
+      liveWorkers: [{ ...WORKER, starterId: 'starter-1' }]
     })
 
     await pollTwice(watcher)
+    await watcher.pollOnce()
 
     expect(wakes).toStrictEqual([])
+    expect(githubFake.mergeRequests).toHaveLength(1)
     expect(finishes).toStrictEqual([
       {
         threadId: WORKER.threadId,
-        report: `@starter-1 GitHub refused the merge of ${PULL_REQUEST_URL}: Pull request is not mergeable: a required review is missing.\nSubject: TASK-1`,
+        report: `@starter-1 GitHub refused the merge of ${PULL_REQUEST_URL}: Resource not accessible by personal access token\nSubject: TASK-1`,
         outcome: {
           value: 'blocked',
           cause:
-            'GitHub refused the merge: Pull request is not mergeable: a required review is missing.'
+            'GitHub refused the merge: Resource not accessible by personal access token'
         }
       }
     ])
   })
 
-  it('wakes the worker with one input id and one command across host restarts while the merge waits for the checks, and ends it once merged', async () => {
+  it('asks the merge again at the next poll when GitHub limits the rate of its requests, and ends nothing', async () => {
+    githubFake.pullRequests = onTheBranch()
+    githubFake.mergeAnswer = {
+      status: 403,
+      body: { message: 'You have exceeded a secondary rate limit.' },
+      headers: { 'retry-after': '60' }
+    }
+    const { watcher, finishes } = openWatcher()
+
+    await pollTwice(watcher)
+    await watcher.pollOnce()
+
+    expect(githubFake.mergeRequests).toHaveLength(2)
+    expect(finishes).toStrictEqual([])
+  })
+
+  it('ends the task as blocked once the merge that GitHub accepted fails in the background', async () => {
+    githubFake.pullRequests = onTheBranch()
+    const { watcher, finishes } = openWatcher({
+      liveWorkers: [{ ...WORKER, starterId: 'starter-1' }]
+    })
+
+    await pollTwice(watcher)
+    githubFake.mergeResults[MERGE_UUID] = {
+      status: 200,
+      body: {
+        status: 'failed',
+        details: { message: 'Required status check "e2e" is expected.' }
+      }
+    }
+    await pollTwice(watcher)
+
+    expect(githubFake.mergeRequests).toHaveLength(1)
+    expect(finishes).toMatchObject([
+      {
+        outcome: {
+          value: 'blocked',
+          cause:
+            'GitHub refused the merge: Required status check "e2e" is expected.'
+        }
+      }
+    ])
+  })
+
+  it('keeps one merge request across host restarts while the merge waits for the checks, and ends the task once merged, with no hand merge', async () => {
     githubFake.pullRequests = onTheBranch(checks('PENDING'))
     const waiting = openWatcher()
     await pollTwice(waiting.watcher)
     githubFake.pullRequests = onTheBranch()
-    const restarted = openWatcher({
+    const requested = openWatcher({
       liveWorkers: [{ ...WORKER, pullRequest: PULL_REQUEST_URL }]
     })
-    await pollTwice(restarted.watcher)
-    const restartedAgain = openWatcher({
+    await pollTwice(requested.watcher)
+    githubFake.mergeAnswer = {
+      status: 409,
+      body: pendingMerge().body
+    }
+    const restarted = openWatcher({
       liveWorkers: [
         {
           ...WORKER,
           pullRequest: PULL_REQUEST_URL,
-          mergeCommand: SQUASH_COMMAND
+          hostMerge: { head: 'head-1' }
         }
       ]
     })
-    await pollTwice(restartedAgain.watcher)
+    await pollTwice(restarted.watcher)
     githubFake.pullRequests = onTheBranch({
       merged: true,
       mergeCommit: { oid: 'merge-1' }
     })
-    await pollTwice(restartedAgain.watcher)
+    await pollTwice(restarted.watcher)
 
-    const wakes = [
-      ...waiting.wakes,
-      ...restarted.wakes,
-      ...restartedAgain.wakes
-    ]
-    expect(
-      new Set(
-        wakes.map(({ inputId }) => {
-          return inputId
-        })
-      )
-    ).toStrictEqual(new Set(['github:acme/app#42:ready:head-1']))
-    expect(restartedAgain.updates).toContainEqual({
+    expect(waiting.updates).toStrictEqual([
+      { threadId: WORKER.threadId, metadata: { pullRequest: PULL_REQUEST_URL } }
+    ])
+    expect(restarted.updates).toContainEqual({
       threadId: WORKER.threadId,
-      metadata: { mergeCommand: SQUASH_COMMAND }
+      metadata: { hostMerge: { head: 'head-1', uuid: MERGE_UUID } }
     })
-    expect(restartedAgain.finishes).toMatchObject([
+    expect(restarted.finishes).toMatchObject([
       { outcome: { value: 'success' } }
     ])
+    expect(restarted.interventions).toStrictEqual([])
   })
 
-  it('posts the green line and records no command with merging turned off', async () => {
+  it('pings the starter once per ready head commit on a repository that waits for a go, and asks no merge and wakes no worker', async () => {
     githubFake.pullRequests = onTheBranch()
-    const { watcher, updates, wakes, posts } = openWatcher({ merge: false })
+    const { watcher, wakes, posts } = openWatcher({
+      mergeAfterAGo: [REPOSITORY],
+      liveWorkers: [{ ...WORKER, starterId: 'starter-1' }]
+    })
 
     await pollTwice(watcher)
 
-    expect(updates).toStrictEqual([
-      { threadId: WORKER.threadId, metadata: { pullRequest: PULL_REQUEST_URL } }
-    ])
+    expect(githubFake.mergeRequests).toStrictEqual([])
     expect(wakes).toStrictEqual([])
-    expect(posts).toMatchObject([{ line: `Checks green: ${PULL_REQUEST_URL}` }])
+    expect(posts).toStrictEqual([
+      {
+        threadId: WORKER.threadId,
+        inputId: 'github:acme/app#42:ready:head-1',
+        line: `@starter-1 Ready to merge, it waits for your go: ${PULL_REQUEST_URL}`
+      }
+    ])
   })
 
-  it('wakes the worker with the merge command again once the merge queue ejected the pull request on the same head commit', async () => {
+  it('asks GitHub again once the merge queue ejected the pull request on the same head commit', async () => {
     githubFake.pullRequests = onTheBranch()
-    const { watcher, wakes } = openWatcher()
+    const { watcher } = openWatcher()
     await pollTwice(watcher)
     githubFake.pullRequests = onTheBranch({ isInMergeQueue: true })
     await pollTwice(watcher)
@@ -231,18 +236,7 @@ describe('the merge of a ready pull request', () => {
     })
     await pollTwice(watcher)
 
-    expect(
-      wakes
-        .map(({ inputId }) => {
-          return inputId
-        })
-        .filter((inputId) => {
-          return inputId.includes(':ready:')
-        })
-    ).toStrictEqual([
-      'github:acme/app#42:ready:head-1',
-      'github:acme/app#42:ready:head-1:ejected-1'
-    ])
+    expect(githubFake.mergeRequests).toHaveLength(2)
   })
 
   it('reads a pull request as ready when the only failed runs of its checks were run again green', async () => {
@@ -262,22 +256,14 @@ describe('the merge of a ready pull request', () => {
         jobs: [{ name: 'Code checks', conclusion: 'success' }]
       }
     )
-    const { watcher, updates, wakes } = openWatcher()
+    const { watcher } = openWatcher()
 
     await pollTwice(watcher)
 
-    expect(updates).toContainEqual({
-      threadId: WORKER.threadId,
-      metadata: { mergeCommand: SQUASH_COMMAND }
-    })
-    expect(
-      wakes.map(({ inputId }) => {
-        return inputId
-      })
-    ).toStrictEqual(['github:acme/app#42:ready:head-1'])
+    expect(githubFake.mergeRequests).toHaveLength(1)
   })
 
-  it('records no command while GitHub reads the pull request as blocked or unstable', async () => {
+  it('asks no merge while GitHub reads the pull request as blocked or unstable', async () => {
     githubFake.pullRequests = onTheBranch({ mergeStateStatus: 'BLOCKED' })
     const blocked = openWatcher()
     await pollTwice(blocked.watcher)
@@ -285,7 +271,7 @@ describe('the merge of a ready pull request', () => {
     const unstable = openWatcher()
     await pollTwice(unstable.watcher)
 
-    expect([...blocked.wakes, ...unstable.wakes]).toStrictEqual([])
+    expect(githubFake.mergeRequests).toStrictEqual([])
   })
 })
 
@@ -381,7 +367,7 @@ describe('the merge method of a ready pull request', () => {
   serveGithubPerTest()
 
   it.each(MERGE_METHOD_CASES)(
-    'records the $method method on a branch $base',
+    'asks for the $method method on a branch $base',
     async ({ baseRepository, baseRef, method }) => {
       githubFake.pullRequests = onTheBranch({
         baseRepository,
@@ -392,16 +378,13 @@ describe('the merge method of a ready pull request', () => {
           ...baseRef
         }
       })
-      const { watcher, updates } = openWatcher()
+      const { watcher } = openWatcher()
 
       await pollTwice(watcher)
 
-      expect(updates).toContainEqual({
-        threadId: WORKER.threadId,
-        metadata: {
-          mergeCommand: `gh pr merge ${PULL_REQUEST_URL} --${method} --match-head-commit head-1`
-        }
-      })
+      expect(githubFake.mergeRequests).toStrictEqual([
+        { number: 42, body: { sha: 'head-1', merge_method: method } }
+      ])
     }
   )
 })

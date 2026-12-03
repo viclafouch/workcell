@@ -9,13 +9,14 @@ import {
   type WorkerFinish
 } from '@workcell/core'
 import type {
+  AsyncMerge,
   FailedJob,
   GithubApi,
   PullRequestHead,
   WatchedPullRequest
 } from '#/api/github-api.ts'
 import type { PullRequestLines } from '#/prompts/github.ts'
-import { mergeMetadataSchema } from './merge-metadata.ts'
+import { mergeMetadataSchema, type HostMerge } from './merge-metadata.ts'
 import {
   failedCheckRunCount,
   pullRequestEvents,
@@ -35,9 +36,8 @@ export type WatchedWorker = {
   pullRequest?: string
   pullRequestRevision?: unknown
   redCommits?: unknown
-  mergeCommand?: unknown
+  hostMerge?: unknown
   mergeRefusal?: unknown
-  workerRanMerge?: unknown
   starterId?: string
 }
 
@@ -54,7 +54,7 @@ type PullRequestWatcherParams = {
   reviewGate?: ReviewGate
   personChecks?: readonly string[]
   maxRedRounds?: number
-  merge?: boolean
+  mergeAfterAGo?: readonly string[]
   postLine?: (line: ThreadLine) => Promise<void>
 }
 
@@ -76,38 +76,6 @@ function recordedNumberOf(pullRequest: string | undefined) {
 
 function matchIsOnABranch(worker: WatchedWorker): worker is WorkerOnABranch {
   return worker.branch !== undefined
-}
-
-type ClearStaleMergeCommandParams = Pick<
-  PullRequestWatcherParams,
-  'updateWorker' | 'logger'
-> & {
-  worker: WatchedWorker
-  events: readonly PullRequestEvent[]
-}
-
-async function clearStaleMergeCommand({
-  updateWorker,
-  logger,
-  worker: { threadId, mergeCommand },
-  events
-}: ClearStaleMergeCommandParams) {
-  const isStillReady = events.some(({ action }) => {
-    return action.type === 'merge'
-  })
-
-  if (mergeCommand === undefined || isStillReady) {
-    return
-  }
-
-  try {
-    await updateWorker({ threadId, metadata: { mergeCommand: undefined } })
-  } catch (error) {
-    logger.error(
-      { threadId, error },
-      'merge command not cleared: the next poll clears it again'
-    )
-  }
 }
 
 type RecordRevisionParams = Pick<
@@ -140,13 +108,93 @@ async function recordRevision({
   }
 }
 
+type RecordMergeParams = Pick<PullRequestWatcherParams, 'updateWorker'> & {
+  threadId: string
+  head: string
+  merge: AsyncMerge
+}
+
+async function recordMerge({
+  updateWorker,
+  threadId,
+  head,
+  merge
+}: RecordMergeParams) {
+  switch (merge.status) {
+    case 'pending': {
+      await updateWorker({
+        threadId,
+        metadata: { hostMerge: { head, uuid: merge.uuid } }
+      })
+
+      return
+    }
+    case 'done': {
+      await updateWorker({ threadId, metadata: { hostMerge: { head } } })
+
+      return
+    }
+    case 'refused': {
+      await updateWorker({ threadId, metadata: { mergeRefusal: merge.cause } })
+    }
+  }
+}
+
+type RecordBackgroundMergeParams = Pick<
+  PullRequestWatcherParams,
+  'github' | 'updateWorker' | 'logger'
+> & {
+  worker: WatchedWorker
+  pullRequest: WatchedPullRequest
+  hostMerge: HostMerge
+}
+
+async function recordBackgroundMerge({
+  github,
+  updateWorker,
+  logger,
+  worker: { threadId, repository },
+  pullRequest: { number, headRefOid, merged, closed, isInMergeQueue },
+  hostMerge
+}: RecordBackgroundMergeParams) {
+  const uuid = hostMerge?.uuid
+
+  if (
+    uuid === undefined ||
+    hostMerge?.head !== headRefOid ||
+    merged ||
+    closed ||
+    isInMergeQueue
+  ) {
+    return
+  }
+
+  try {
+    const merge = await github.readMerge({ repository, number, uuid })
+
+    if (merge !== undefined && merge.status !== 'pending') {
+      await recordMerge({ updateWorker, threadId, head: headRefOid, merge })
+    }
+  } catch (error) {
+    logger.error(
+      { threadId, uuid, error },
+      'merge result not read: the next poll reads it again'
+    )
+  }
+}
+
 type ActionHandlerParams = Pick<
   PullRequestWatcherParams,
-  'wakeWorker' | 'updateWorker' | 'finishWorker' | 'recordIntervention'
+  | 'github'
+  | 'wakeWorker'
+  | 'updateWorker'
+  | 'finishWorker'
+  | 'recordIntervention'
 > &
   Required<Pick<PullRequestWatcherParams, 'postLine'>>
 
 function actionHandler({
+  github,
   wakeWorker,
   postLine,
   updateWorker,
@@ -172,15 +220,16 @@ function actionHandler({
         return true
       }
       case 'merge': {
+        const { request } = action
         await updateWorker({
           threadId,
-          metadata: { mergeCommand: action.command }
+          metadata: { hostMerge: { head: request.sha } }
         })
-        await wakeWorker({
+        await recordMerge({
+          updateWorker,
           threadId,
-          inputId,
-          message: action.message,
-          delivery: 'followUp'
+          head: request.sha,
+          merge: await github.requestMerge(request)
         })
 
         return true
@@ -220,13 +269,14 @@ export function createPullRequestWatcher({
   reviewGate,
   personChecks,
   maxRedRounds,
-  merge
+  mergeAfterAGo = []
 }: PullRequestWatcherParams) {
   const pullRequestNumbers = new Map<string, number>()
   let sentInputIds = new Set<string>()
   let failedJobsByRedHead = new Map<string, readonly FailedJob[]>()
 
   const handle = actionHandler({
+    github,
     wakeWorker,
     postLine:
       postLine ??
@@ -390,10 +440,19 @@ export function createPullRequestWatcher({
       await recordRevision({ updateWorker, logger, worker, pullRequest })
 
       const mergeMetadata = mergeMetadataSchema.safeParse(worker).data
+      // oxlint-disable-next-line no-await-in-loop -- the result of a merge in the background is recorded before the events of the pull request
+      await recordBackgroundMerge({
+        github,
+        updateWorker,
+        logger,
+        worker,
+        pullRequest,
+        hostMerge: mergeMetadata?.hostMerge
+      })
       const events = pullRequestEvents({
         repository: worker.repository,
         workerName: worker.name,
-        workerRanMerge: mergeMetadata?.workerRanMerge,
+        hostMerge: mergeMetadata?.hostMerge,
         pullRequest,
         viewerLogin,
         subject: worker.subject,
@@ -402,7 +461,7 @@ export function createPullRequestWatcher({
         // oxlint-disable-next-line no-await-in-loop -- the failed jobs read shares the paced budget of the poll
         failedJobs: await failedJobsOf(worker, pullRequest, redHeadsRead),
         personChecks,
-        merge,
+        isAfterAGo: mergeAfterAGo.includes(worker.repository),
         mergeRefusal: mergeMetadata?.mergeRefusal,
         starterId: worker.starterId,
         redCommits:
@@ -413,9 +472,6 @@ export function createPullRequestWatcher({
                 recorded: redCommitsOf(worker)
               }
       })
-
-      // oxlint-disable-next-line no-await-in-loop -- a stale command is cleared before the events reach the worker
-      await clearStaleMergeCommand({ updateWorker, logger, worker, events })
 
       for (const event of events) {
         const isSent =

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { StatusContext, WatchedPullRequest } from '#/api/github-api.ts'
 import type { PullRequestLines } from '#/prompts/github.ts'
+import type { HostMerge } from '#/pull-requests/merge-metadata.ts'
 import {
   pullRequestEvents,
   type ReviewGate
@@ -19,8 +20,8 @@ const PROJECT_LINES: PullRequestLines = {
   merged: ({ pullRequestUrl, subject }) => {
     return `shipped ${pullRequestUrl} for https://tasks.example.com/${subject}`
   },
-  greenCheck: (pullRequestUrl) => {
-    return `green ${pullRequestUrl}`
+  readyForAGo: ({ pullRequestUrl, starterId }) => {
+    return `go ${starterId} ${pullRequestUrl}`
   },
   personCheck: ({ check }) => {
     return `cleared by a person: ${check}`
@@ -124,7 +125,7 @@ const WAITING_ON_AN_OWNER = pullRequestWith({
 function actionsOf(
   pullRequest: WatchedPullRequest,
   lines?: PullRequestLines,
-  merge?: boolean
+  isAfterAGo?: boolean
 ) {
   return pullRequestEvents({
     repository: REPOSITORY,
@@ -132,8 +133,9 @@ function actionsOf(
     viewerLogin: 'host-developer',
     subject: 'TASK-7',
     lines,
-    merge,
-    workerRanMerge: true
+    isAfterAGo,
+    starterId: 'starter-1',
+    hostMerge: { head: 'head-1' }
   }).map(({ action }) => {
     return action
   })
@@ -269,7 +271,7 @@ describe('the events of a pull request', () => {
       repository: REPOSITORY,
       pullRequest: MERGED,
       viewerLogin: 'host-developer',
-      workerRanMerge: true
+      hostMerge: { head: 'head-1' }
     })
 
     expect(events).toStrictEqual([
@@ -285,12 +287,12 @@ describe('the events of a pull request', () => {
     ])
   })
 
-  it('writes the lines and the merged report of the project, the green line with merging turned off', () => {
+  it('writes the lines and the merged report of the project, the go line on a repository that waits for one', () => {
     expect([
-      ...actionsOf(QUEUED, PROJECT_LINES, false),
+      ...actionsOf(QUEUED, PROJECT_LINES, true),
       ...actionsOf(MERGED, PROJECT_LINES)
     ]).toStrictEqual([
-      { type: 'post', line: `green ${PULL_REQUEST_URL}` },
+      { type: 'post', line: `go starter-1 ${PULL_REQUEST_URL}` },
       { type: 'post', line: `queued ${PULL_REQUEST_URL}` },
       {
         type: 'finish',
@@ -339,14 +341,14 @@ const PERSON_COMMIT = {
 
 function interventionsOf(
   pullRequest: WatchedPullRequest,
-  workerRanMerge?: boolean
+  hostMerge?: HostMerge
 ) {
   return pullRequestEvents({
     repository: REPOSITORY,
     pullRequest,
     viewerLogin: 'host-developer',
     workerName: 'Alpha',
-    workerRanMerge
+    hostMerge
   }).flatMap(({ action }) => {
     return 'intervention' in action && action.intervention !== undefined
       ? [action.intervention]
@@ -380,7 +382,7 @@ describe('the interventions of a person in a pull request', () => {
         mergedAt: '2026-11-20T11:00:00Z'
       }),
       viewerLogin: 'host-developer',
-      workerRanMerge: true
+      hostMerge: { head: 'head-1' }
     })
 
     expect(end?.action).toMatchObject({
@@ -467,13 +469,15 @@ describe('the interventions of a person in a pull request', () => {
     ])
   })
 
-  it('records no intervention for a merge that the worker ran, nor for its own commits', () => {
-    const mergedByTheWorker = pullRequestWith({
+  it('records no intervention for a merge that the host asked for, nor for the commits of its worker', () => {
+    const mergedByTheHost = pullRequestWith({
       merged: true,
       mergeCommit: { oid: 'merge-1' },
       history: { nodes: [WORKER_COMMIT] }
     })
 
-    expect(interventionsOf(mergedByTheWorker, true)).toStrictEqual([])
+    expect(interventionsOf(mergedByTheHost, { head: 'head-1' })).toStrictEqual(
+      []
+    )
   })
 })

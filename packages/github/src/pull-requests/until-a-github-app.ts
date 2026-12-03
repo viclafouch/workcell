@@ -1,4 +1,5 @@
 import type { PushedCommit } from '#/api/github-api.ts'
+import type { HostMerge } from './merge-metadata.ts'
 
 export function isWorkerCommit({ message }: PushedCommit, workerName: string) {
   return message
@@ -6,6 +7,6 @@ export function isWorkerCommit({ message }: PushedCommit, workerName: string) {
     .includes(`co-authored-by: ${workerName.toLowerCase()} `)
 }
 
-export function isMergedByHand(workerRanMerge: boolean | undefined) {
-  return workerRanMerge !== true
+export function isMergedByHand(hostMerge: HostMerge, mergedHead: string) {
+  return hostMerge?.head !== mergedHead
 }

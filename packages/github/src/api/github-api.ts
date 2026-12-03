@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type {
   Actor,
   AddedToMergeQueueEvent,
@@ -23,9 +24,12 @@ import type {
   StatusCheckRollupContextConnection,
   User
 } from '@octokit/graphql-schema'
+import { RequestError } from '@octokit/request-error'
+import type { Endpoints } from '@octokit/types'
 import {
   dataOnNotFound,
   splitRepository,
+  undefinedOnStatus,
   type GithubOctokit
 } from './github-octokit.ts'
 
@@ -40,6 +44,90 @@ const RUN_CONCLUSIONS_WITHOUT_FAILURE = new Set([
 ])
 
 const FAILED_JOB_CONCLUSIONS = new Set(['failure', 'timed_out'])
+
+const BAD_REQUEST_STATUS = 400
+
+const FORBIDDEN_STATUS = 403
+
+const NOT_FOUND_STATUS = 404
+
+const CONFLICT_STATUS = 409
+
+const UNPROCESSABLE_STATUS = 422
+
+const MERGE_REFUSAL_STATUSES = new Set([
+  BAD_REQUEST_STATUS,
+  FORBIDDEN_STATUS,
+  NOT_FOUND_STATUS,
+  UNPROCESSABLE_STATUS
+])
+
+const errorMessageSchema = z.object({ message: z.string() })
+
+const pendingMergeSchema = z.object({ details: z.object({ uuid: z.string() }) })
+
+type AsyncMergeResult =
+  Endpoints['PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge-async']['response']['data']
+
+export type RequestMergeParams = {
+  repository: string
+  number: number
+  sha: string
+  mergeMethod?: 'merge' | 'squash' | 'rebase'
+}
+
+export type AsyncMerge =
+  | { status: 'pending'; uuid: string | undefined }
+  | { status: 'done' }
+  | { status: 'refused'; cause: string }
+
+type ReadMergeParams = { repository: string; number: number; uuid: string }
+
+function asyncMergeOf(result: AsyncMergeResult): AsyncMerge {
+  switch (result.status) {
+    case 'pending': {
+      return { status: 'pending', uuid: result.details.uuid }
+    }
+    case 'failed': {
+      return { status: 'refused', cause: result.details.message }
+    }
+    case 'merged':
+    case 'enqueued': {
+      return { status: 'done' }
+    }
+  }
+}
+
+function isRateLimited({ response }: RequestError) {
+  const headers = response?.headers
+
+  return (
+    headers?.['retry-after'] !== undefined ||
+    headers?.['x-ratelimit-remaining'] === '0'
+  )
+}
+
+function answerOfAFailedMerge(error: unknown): AsyncMerge | undefined {
+  if (!(error instanceof RequestError) || isRateLimited(error)) {
+    return
+  }
+
+  if (error.status === CONFLICT_STATUS) {
+    const uuid = pendingMergeSchema.safeParse(error.response?.data).data
+      ?.details.uuid
+
+    return { status: 'pending', uuid }
+  }
+
+  return MERGE_REFUSAL_STATUSES.has(error.status)
+    ? {
+        status: 'refused',
+        cause:
+          errorMessageSchema.safeParse(error.response?.data).data?.message ??
+          error.message
+      }
+    : undefined
+}
 
 type ActorKind = Bot | EnterpriseUserAccount | Mannequin | Organization | User
 
@@ -348,7 +436,53 @@ export function createGithubApi(octokit: GithubOctokit) {
       })
   }
 
-  return { readPullRequests, readFailedJobs }
+  const requestMerge = async ({
+    repository,
+    number,
+    sha,
+    mergeMethod
+  }: RequestMergeParams): Promise<AsyncMerge> => {
+    const { owner, repo } = splitRepository(repository)
+
+    try {
+      const { data } = await octokit.request(
+        'PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge-async',
+        {
+          owner,
+          repo,
+          pull_number: number,
+          sha,
+          ...(mergeMethod === undefined ? {} : { merge_method: mergeMethod }),
+          request: { retries: 0 }
+        }
+      )
+
+      return asyncMergeOf(data)
+    } catch (error) {
+      const answer = answerOfAFailedMerge(error)
+
+      if (answer === undefined) {
+        throw error
+      }
+
+      return answer
+    }
+  }
+
+  const readMerge = async ({ repository, number, uuid }: ReadMergeParams) => {
+    const { owner, repo } = splitRepository(repository)
+    const answer = await undefinedOnStatus(
+      NOT_FOUND_STATUS,
+      octokit.request(
+        'GET /repos/{owner}/{repo}/pulls/{pull_number}/merge-async/{uuid}',
+        { owner, repo, pull_number: number, uuid }
+      )
+    )
+
+    return answer === undefined ? undefined : asyncMergeOf(answer.data)
+  }
+
+  return { readPullRequests, readFailedJobs, requestMerge, readMerge }
 }
 
 export type GithubApi = ReturnType<typeof createGithubApi>

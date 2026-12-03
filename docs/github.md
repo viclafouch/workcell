@@ -18,7 +18,7 @@ The robot never writes on the issue itself. Its review page says it closes the i
 2. **Writes the change** on its own line of work.
 3. **Saves the change** under the name of the person who runs the agent, with a line that says a robot helped.
 4. **Opens a review page** (a pull request), and names itself in the summary of the page.
-5. **Merges the page itself** once every check is green, then closes its box. Your team can turn this off: a person then merges.
+5. **Gets the page merged** once every check is green, then closes its box. For each project, your team picks who merges: the agent at once, or a person after a ping.
 
 ## Ask the lead robot about GitHub
 
@@ -44,19 +44,19 @@ The agent looks at the review page of each robot at every check. Each event wake
 
 A comment on a spot of the change, from a person or a review bot, wakes the robot too. The robot reads the conversation of that spot: the file, the place in the file, who wrote it, and the answers below it. It answers in that conversation, under the name of the person who runs the agent, then marks the conversation resolved once its fix is on the page.
 
-## The robot merges on its own
+## How the page merges
 
-The checks are the safety lock. Once every check of the page is green, every conversation on a spot of the change is resolved, and GitHub says the page can merge, the agent wakes the robot with the one merge it may run. The robot runs exactly that merge, and nothing else. When your project uses a merge queue, the page goes into the queue.
+The checks are the safety lock. Once every check of the page is green, every conversation on a spot of the change is resolved, and GitHub says the page can merge, the agent merges it itself. It wakes no robot for it, so a robot whose box closed while it waited never opens a new one. When your project uses a merge queue, the page goes into the queue, and the robot stays with it until it merges.
 
-- **A person must approve first**, such as an owner of the code: the agent names who in the thread of the robot, once for each new version of the page, and the robot merges once they approve.
+- **A person must approve first**, such as an owner of the code: the agent names who in the thread of the robot, once for each new version of the page, and merges once they approve.
 - **GitHub refuses the merge**: the robot stops, and the agent tells the person who handed the work over in the thread, with the answer of GitHub.
+- **Your team chose to merge by hand on this project**: once the page can merge, the agent pings the person who handed the work over in the thread, once for each new version of the page, and that person merges it.
 
-Four more events need no robot: the agent handles them itself, so they cost nothing.
+Three more events need no robot: the agent handles them itself, so they cost nothing.
 
 - **The page enters the merge queue**: the agent says so in the thread of the robot, with the link.
 - **The page merges**: the agent posts a short report with the link of the page, and closes the box of the robot for good.
 - **The checks go red more times than your team allows**: the agent says so in the thread of the robot, for each new red version of the page, and lets the robot rest. The robot works on it again only when a person tells it to in the thread.
-- **Your team turned the merge off, and all the checks turn green**: the agent says so in the thread of the robot, with the link, once for each new version of the page. The page then waits for a person.
 
 ## What the robot skips
 

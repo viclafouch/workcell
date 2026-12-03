@@ -1,7 +1,10 @@
 import { z } from 'zod'
 
 export const mergeMetadataSchema = z.object({
-  mergeCommand: z.string().optional(),
-  mergeRefusal: z.string().optional(),
-  workerRanMerge: z.boolean().optional()
+  hostMerge: z
+    .object({ head: z.string(), uuid: z.string().optional() })
+    .optional(),
+  mergeRefusal: z.string().optional()
 })
+
+export type HostMerge = z.infer<typeof mergeMetadataSchema>['hostMerge']

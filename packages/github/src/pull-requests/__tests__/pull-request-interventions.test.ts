@@ -71,7 +71,7 @@ describe('the interventions of a person in the pull request of a worker', () => 
     expect(endInterventionIds).toStrictEqual(['merge:merge-1', 'merge:merge-1'])
   })
 
-  it('hands no merge by hand to the end of the task for the merge that the worker ran', async () => {
+  it('hands no merge by hand to the end of the task for the merge that the host asked for', async () => {
     githubFake.pullRequests = [
       {
         repository: REPOSITORY,
@@ -83,7 +83,7 @@ describe('the interventions of a person in the pull request of a worker', () => 
       }
     ]
     const { watcher, interventions, finishes } = openWatcher({
-      liveWorkers: [{ ...WORKER, workerRanMerge: true }]
+      liveWorkers: [{ ...WORKER, hostMerge: { head: 'head-1' } }]
     })
 
     await pollTwice(watcher)
