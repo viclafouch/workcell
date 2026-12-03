@@ -6,12 +6,14 @@ import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
   WorkerSandboxSetup,
   type WorkerSandboxSetupEvent
-} from '#/workers/worker-sandbox.ts'
+} from '#/workers/sandbox-setup.ts'
 import { createOrigin, loggedLines, REPOSITORY } from './worker-fixtures.ts'
 import {
   closeWorkerTestbed,
+  liveSandboxKeys,
   openWorkers,
-  openWorkerTestbed
+  openWorkerTestbed,
+  waitForArchive
 } from './worker-testbed.ts'
 
 const stepLineSchema = z.tuple([
@@ -20,7 +22,7 @@ const stepLineSchema = z.tuple([
     step: z.string(),
     commands: z.array(z.string()).optional(),
     durationMs: z.number().nonnegative().optional(),
-    error: z.unknown().optional()
+    cause: z.string().optional()
   }),
   z.string()
 ])
@@ -41,9 +43,23 @@ function setupStepLines(threadId: string) {
         step: details.step,
         commands: details.commands,
         timed: details.durationMs !== undefined,
-        failed: details.error !== undefined
+        failed: details.cause !== undefined
       }
     ]
+  })
+}
+
+function failedStepCauses(threadId: string) {
+  return loggedLines.flatMap((line) => {
+    const [details, message] = stepLineSchema
+      .catch([{ threadId: '', step: '' }, ''])
+      .parse(JSON.parse(line))
+
+    return details.threadId === threadId &&
+      message === 'sandbox step failed' &&
+      details.cause !== undefined
+      ? [{ step: details.step, cause: details.cause }]
+      : []
   })
 }
 
@@ -134,7 +150,7 @@ describe('the setup of a worker sandbox', () => {
     ])
   })
 
-  it('logs the error and the duration of a failed step, and tells the worker plugins the setup is over', async () => {
+  it('logs the cause and the duration of a failed step, runs the setup once more on a fresh sandbox, and tells the worker plugins the setup is over', async () => {
     const url = await createMigratedDatabase()
     const recorded = recordSetupEvents()
     await using agent = await openWorkers(url, [{ text: 'Done.' }], {
@@ -150,7 +166,7 @@ describe('the setup of a worker sandbox', () => {
     })
     await worker.firstTurn
 
-    expect(setupStepLines(worker.threadId)).toStrictEqual([
+    const attempt = [
       stepLine('sandbox step started', 'create'),
       stepLine('sandbox step ended', 'create'),
       stepLine('sandbox step started', 'clone'),
@@ -160,11 +176,117 @@ describe('the setup of a worker sandbox', () => {
         commands: ['exit 3'],
         failed: true
       })
+    ]
+
+    expect(setupStepLines(worker.threadId)).toStrictEqual([
+      ...attempt,
+      ...attempt
     ])
     expect(recorded.events.at(-1)).toStrictEqual({ step: 'done' })
+    expect(await liveSandboxKeys()).not.toContain(
+      agent.sandboxKey(worker.threadId)
+    )
   })
 
-  it('shows the failed step and its cause in the view of the worker', async () => {
+  it('fails the clone step, not the next one, when the clone exits with an error', async () => {
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(url, [{ text: 'Done.' }], {
+      originUrl: `${origin.url}-gone`,
+      setup: ['true']
+    })
+
+    const worker = await agent.workers.startWorker({
+      starter: TEST_STARTER,
+      repository: REPOSITORY,
+      task: 'Say done.'
+    })
+    await worker.firstTurn
+
+    const failedSteps = setupStepLines(worker.threadId).filter(({ failed }) => {
+      return failed
+    })
+
+    expect(failedSteps.length).toBeGreaterThan(0)
+    expect(
+      failedSteps.every(({ step }) => {
+        return step === 'clone'
+      })
+    ).toBe(true)
+  })
+
+  it('fails a step past its limit, with the tail of its output', async () => {
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(url, [{ text: 'Done.' }], {
+      originUrl: origin.url,
+      setup: ['echo half-way && sleep 10'],
+      stepLimitsMs: { setup: 500 }
+    })
+
+    const worker = await agent.workers.startWorker({
+      starter: TEST_STARTER,
+      repository: REPOSITORY,
+      task: 'Say done.'
+    })
+    await worker.firstTurn
+    const failures = failedStepCauses(worker.threadId)
+    const [failure] = failures
+
+    expect(failures).toHaveLength(2)
+    expect(failure?.step).toBe('setup')
+    expect(failure?.cause).toContain('past its limit')
+    expect(failure?.cause).toContain('half-way')
+  })
+
+  it('fails the clone past its limit, even when the sandbox lets the stopped command end well', async () => {
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(url, [{ text: 'Done.' }], {
+      originUrl: origin.url,
+      setup: ['true'],
+      stepLimitsMs: { clone: 1 },
+      isDeafToAborts: true
+    })
+
+    const worker = await agent.workers.startWorker({
+      starter: TEST_STARTER,
+      repository: REPOSITORY,
+      task: 'Say done.'
+    })
+    await worker.firstTurn
+    const failures = failedStepCauses(worker.threadId)
+    const pastItsLimit = failures.filter(({ cause }) => {
+      return cause.includes('past its limit')
+    })
+
+    expect(
+      failures.map(({ step }) => {
+        return step
+      })
+    ).toStrictEqual(['clone', 'clone'])
+    expect(pastItsLimit).toHaveLength(2)
+  })
+
+  it('runs the work when the setup passes on the fresh sandbox', async () => {
+    const url = await createMigratedDatabase()
+    const tried = `$HOME/tried-${crypto.randomUUID()}`
+    await using agent = await openWorkers(url, [{ text: 'Done.' }], {
+      originUrl: origin.url,
+      setup: [`test -f ${tried} || { touch ${tried}; exit 3; }`]
+    })
+
+    const worker = await agent.workers.startWorker({
+      starter: TEST_STARTER,
+      repository: REPOSITORY,
+      task: 'Say done.'
+    })
+    await worker.firstTurn
+    const [view] = await agent.viewWorkers()
+
+    expect(failedStepCauses(worker.threadId)).toHaveLength(1)
+    expect(view?.sandboxFailure).toBeUndefined()
+    expect(await liveSandboxKeys()).toContain(agent.sandboxKey(worker.threadId))
+  })
+
+  it('ends the task as blocked, naming the step, when the setup fails on the fresh sandbox too', async () => {
     const url = await createMigratedDatabase()
     await using agent = await openWorkers(url, [{ text: 'Done.' }], {
       originUrl: origin.url,
@@ -177,9 +299,11 @@ describe('the setup of a worker sandbox', () => {
       task: 'Say done.'
     })
     await worker.firstTurn
-    const [view] = await agent.viewWorkers()
+    await waitForArchive(agent, worker.threadId)
+    const view = await agent.viewWorker(worker.threadId)
 
-    expect(view?.sandboxFailure?.step).toBe('setup')
-    expect(view?.sandboxFailure?.cause).toBeTypeOf('string')
+    expect(view?.outcome?.value).toBe('blocked')
+    expect(view?.outcome?.cause).toContain('setup')
+    expect(view?.outcome?.cause).toContain('exit 3')
   })
 })

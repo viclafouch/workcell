@@ -30,6 +30,20 @@ Pass `depth` to trade history for a faster start:
 | `'full'`, the default | The slowest: the clone holds the whole repository | Every branch and every commit |
 | A number | Faster | The last commits of one branch. The worker learns it, and fetches more with a depth |
 
+## The setup of a worker sandbox
+
+A fresh sandbox runs its steps in order: create, clone, setup (one step per group of setup commands), restore the saved changes, then bind. Each step logs its name, its commands and its duration, and the tail of its output when it fails. The clone gives up on a stalled transfer.
+
+Each step has a time limit, and `stepLimitsMs` sets it per repository, beside its sandbox:
+
+```ts
+sandboxes: {
+  'owner/app': { sandbox, stepLimitsMs: { setup: 10 * 60_000 } }
+}
+```
+
+A step that fails or goes past its limit destroys the sandbox, and the setup runs once more on a fresh one. A second failure ends the task as blocked, with the step and its cause.
+
 ## Packages
 
 Each integration is its own package, and a project picks the ones it uses.

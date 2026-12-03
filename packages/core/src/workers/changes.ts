@@ -87,15 +87,19 @@ export type WorkerChanges = {
 
 type CapturedChanges = SavedChanges & { content: string }
 
+type RunOptions = { env?: Record<string, string>; signal?: AbortSignal }
+
 async function run(
   handle: SandboxHandle,
   command: string,
-  env: Record<string, string> = {}
+  { env = {}, signal }: RunOptions = {}
 ) {
   const { exitCode, stdout, stderr } = await handle.process.exec(command, {
     cwd: WORKSPACE_ROOT,
-    env
+    env,
+    signal
   })
+  signal?.throwIfAborted()
 
   if (exitCode !== 0) {
     throw new Error(`The git command failed with the exit code ${exitCode}.`, {
@@ -120,7 +124,7 @@ function prerequisitesOf(bundle: Uint8Array) {
 export async function captureChanges(
   handle: SandboxHandle
 ): Promise<CapturedChanges | null> {
-  const output = await run(handle, CAPTURE_SCRIPT, CAPTURE_ENV)
+  const output = await run(handle, CAPTURE_SCRIPT, { env: CAPTURE_ENV })
   const branchLine = BRANCH_LINE.exec(output)
 
   if (branchLine === null) {
@@ -149,12 +153,16 @@ export async function captureChanges(
 
 export async function restoreChanges(
   handle: SandboxHandle,
-  { branch, bundle }: SavedChanges
+  { branch, bundle }: SavedChanges,
+  signal?: AbortSignal
 ) {
   await handle.fs.write(`${WORKSPACE_ROOT}/${BUNDLE}`, bundle)
   await run(handle, RESTORE_SCRIPT, {
-    WORKCELL_PREREQUISITES: prerequisitesOf(bundle).join(' '),
-    WORKCELL_BRANCH: branch ?? '',
-    GIT_TERMINAL_PROMPT: '0'
+    env: {
+      WORKCELL_PREREQUISITES: prerequisitesOf(bundle).join(' '),
+      WORKCELL_BRANCH: branch ?? '',
+      GIT_TERMINAL_PROMPT: '0'
+    },
+    signal
   })
 }

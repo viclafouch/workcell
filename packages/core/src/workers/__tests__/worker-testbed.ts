@@ -8,6 +8,8 @@ import {
   createSecrets,
   defineSandbox,
   defineWorkspace,
+  type ProcessOptions,
+  type SandboxHandle,
   type SandboxProvider,
   type Secrets
 } from '@tanstack/ai-sandbox'
@@ -33,6 +35,7 @@ import {
   TEST_STARTER
 } from '#/testing/test-doubles.ts'
 import { openWorkcell } from '#/workcell.ts'
+import type { StepLimitsMs } from '#/workers/sandbox-setup.ts'
 import type { OnWorkerStart, WorkerTask } from '#/workers/workers.ts'
 import {
   allowGit,
@@ -51,6 +54,36 @@ import {
   TEST_NAMES,
   WORK_ON_A_BRANCH
 } from './worker-fixtures.ts'
+
+function deafToAborts(handle: SandboxHandle) {
+  const { exec } = handle.process
+
+  return Object.assign(handle, {
+    process: Object.assign(handle.process, {
+      exec: (command: string, options?: ProcessOptions) => {
+        return exec(command, { ...options, signal: undefined })
+      }
+    })
+  })
+}
+
+function ignoringAborts(provider: SandboxProvider): SandboxProvider {
+  return {
+    ...provider,
+    create: async (input) => {
+      return deafToAborts(await provider.create(input))
+    },
+    resume: async (input) => {
+      const handle = await provider.resume(input)
+
+      return handle === null ? null : deafToAborts(handle)
+    }
+  }
+}
+
+function workerProviderOf(provider: SandboxProvider, isDeafToAborts: boolean) {
+  return isDeafToAborts ? ignoringAborts(provider) : provider
+}
 
 type WorkerTestbed = {
   hostFree: Awaited<ReturnType<typeof createHostFreeProvider>>
@@ -228,6 +261,8 @@ export async function openWorkers(
     idleSandboxMs,
     originUrl,
     setup,
+    stepLimitsMs,
+    isDeafToAborts = false,
     secondOriginUrl,
     holdSecondTurnStart = Promise.resolve(null),
     limits = ROOMY_LIMITS,
@@ -265,6 +300,8 @@ export async function openWorkers(
     maxRunningTurns?: number
     originUrl?: string
     setup?: string[]
+    stepLimitsMs?: StepLimitsMs
+    isDeafToAborts?: boolean
     secondOriginUrl?: string
     holdSecondTurnStart?: Promise<null>
     limits?: BudgetLimits
@@ -297,7 +334,7 @@ export async function openWorkers(
   model.setResponses(responses)
   const sandbox = defineSandbox({
     id: 'worker-test',
-    provider: testbed.hostFree.provider,
+    provider: workerProviderOf(testbed.hostFree.provider, isDeafToAborts),
     workspace: defineWorkspace({
       source:
         originUrl === undefined
@@ -348,7 +385,10 @@ export async function openWorkers(
       },
       pricing,
       secrets: SANDBOX_SECRETS,
-      sandboxes: { [REPOSITORY]: sandbox, [SECOND_REPOSITORY]: secondSandbox },
+      sandboxes: {
+        [REPOSITORY]: { sandbox, stepLimitsMs },
+        [SECOND_REPOSITORY]: { sandbox: secondSandbox }
+      },
       sandboxProvider: {
         destroy: testbed.hostFree.provider.destroy,
         list: testbed.hostFree.list

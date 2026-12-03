@@ -476,7 +476,7 @@ catalogs:
 
 patchedDependencies:
   '@tanstack/ai-harness@0.4.0': 42cdb0e22fcc42567720a4e203b4d963ced0664e33c209985da7a839a20660df
-  '@tanstack/ai-sandbox@1.5.0': 4557c71e639b922b7f2daa5dd4cdef0b3736857f8e0099b5e4ecd7c502bc7974
+  '@tanstack/ai-sandbox@1.5.0': 414b8028e8fde12d58d987d5dc29a7344c45ffd5db5c4cd04e91fcdf5b621293
   '@tanstack/ai-skills@1.0.3': 94fac9cf2db0ad93425bccf3a3dda0064dd905ee0c602bb933d8aad8f3c0aeb7
   '@tanstack/ai@1.8.0': 1f277d40266f0a2ba59847d040cd4407b59c58a3e71b9f7948df96de5ea8662e
 
@@ -856,13 +856,13 @@ importers:
         version: 1.1.0(@tanstack/ai@1.8.0(patch_hash=1f277d40266f0a2ba59847d040cd4407b59c58a3e71b9f7948df96de5ea8662e)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(msw@3.0.5(@types/node@26.6.6)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1)))
       '@tanstack/ai-sandbox':
         specifier: 'catalog:'
-        version: 1.5.0(patch_hash=4557c71e639b922b7f2daa5dd4cdef0b3736857f8e0099b5e4ecd7c502bc7974)(09021722f826295a775d1c9669834475)
+        version: 1.5.0(patch_hash=414b8028e8fde12d58d987d5dc29a7344c45ffd5db5c4cd04e91fcdf5b621293)(09021722f826295a775d1c9669834475)
       '@tanstack/ai-sandbox-docker':
         specifier: 'catalog:'
-        version: 1.1.0(@tanstack/ai-sandbox@1.5.0(patch_hash=4557c71e639b922b7f2daa5dd4cdef0b3736857f8e0099b5e4ecd7c502bc7974)(09021722f826295a775d1c9669834475))
+        version: 1.1.0(@tanstack/ai-sandbox@1.5.0(patch_hash=414b8028e8fde12d58d987d5dc29a7344c45ffd5db5c4cd04e91fcdf5b621293)(09021722f826295a775d1c9669834475))
       '@tanstack/ai-sandbox-local-process':
         specifier: 'catalog:'
-        version: 1.0.0(@tanstack/ai-sandbox@1.5.0(patch_hash=4557c71e639b922b7f2daa5dd4cdef0b3736857f8e0099b5e4ecd7c502bc7974)(09021722f826295a775d1c9669834475))
+        version: 1.0.0(@tanstack/ai-sandbox@1.5.0(patch_hash=414b8028e8fde12d58d987d5dc29a7344c45ffd5db5c4cd04e91fcdf5b621293)(09021722f826295a775d1c9669834475))
       '@tanstack/ai-skills':
         specifier: 'catalog:'
         version: 1.0.3(patch_hash=94fac9cf2db0ad93425bccf3a3dda0064dd905ee0c602bb933d8aad8f3c0aeb7)(6ae99cbfe210413c62e15fdd00aed671)
@@ -914,7 +914,7 @@ importers:
         version: 0.4.0(patch_hash=42cdb0e22fcc42567720a4e203b4d963ced0664e33c209985da7a839a20660df)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.1.0(@tanstack/ai@1.8.0(patch_hash=1f277d40266f0a2ba59847d040cd4407b59c58a3e71b9f7948df96de5ea8662e)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(msw@3.0.5(@types/node@26.6.6)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.8.0(patch_hash=1f277d40266f0a2ba59847d040cd4407b59c58a3e71b9f7948df96de5ea8662e)(@opentelemetry/api@1.10.0)(zod@4.6.7))
       '@tanstack/ai-sandbox':
         specifier: 'catalog:'
-        version: 1.5.0(patch_hash=4557c71e639b922b7f2daa5dd4cdef0b3736857f8e0099b5e4ecd7c502bc7974)(09021722f826295a775d1c9669834475)
+        version: 1.5.0(patch_hash=414b8028e8fde12d58d987d5dc29a7344c45ffd5db5c4cd04e91fcdf5b621293)(09021722f826295a775d1c9669834475)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -8880,19 +8880,19 @@ snapshots:
     optionalDependencies:
       vitest: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(msw@3.0.5(@types/node@26.6.6)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
 
-  '@tanstack/ai-sandbox-docker@1.1.0(@tanstack/ai-sandbox@1.5.0(patch_hash=4557c71e639b922b7f2daa5dd4cdef0b3736857f8e0099b5e4ecd7c502bc7974)(09021722f826295a775d1c9669834475))':
+  '@tanstack/ai-sandbox-docker@1.1.0(@tanstack/ai-sandbox@1.5.0(patch_hash=414b8028e8fde12d58d987d5dc29a7344c45ffd5db5c4cd04e91fcdf5b621293)(09021722f826295a775d1c9669834475))':
     dependencies:
-      '@tanstack/ai-sandbox': 1.5.0(patch_hash=4557c71e639b922b7f2daa5dd4cdef0b3736857f8e0099b5e4ecd7c502bc7974)(09021722f826295a775d1c9669834475)
+      '@tanstack/ai-sandbox': 1.5.0(patch_hash=414b8028e8fde12d58d987d5dc29a7344c45ffd5db5c4cd04e91fcdf5b621293)(09021722f826295a775d1c9669834475)
       dockerode: 4.0.12
     transitivePeerDependencies:
       - supports-color
 
-  '@tanstack/ai-sandbox-local-process@1.0.0(@tanstack/ai-sandbox@1.5.0(patch_hash=4557c71e639b922b7f2daa5dd4cdef0b3736857f8e0099b5e4ecd7c502bc7974)(09021722f826295a775d1c9669834475))':
+  '@tanstack/ai-sandbox-local-process@1.0.0(@tanstack/ai-sandbox@1.5.0(patch_hash=414b8028e8fde12d58d987d5dc29a7344c45ffd5db5c4cd04e91fcdf5b621293)(09021722f826295a775d1c9669834475))':
     dependencies:
-      '@tanstack/ai-sandbox': 1.5.0(patch_hash=4557c71e639b922b7f2daa5dd4cdef0b3736857f8e0099b5e4ecd7c502bc7974)(09021722f826295a775d1c9669834475)
+      '@tanstack/ai-sandbox': 1.5.0(patch_hash=414b8028e8fde12d58d987d5dc29a7344c45ffd5db5c4cd04e91fcdf5b621293)(09021722f826295a775d1c9669834475)
       '@tanstack/ai-utils': 1.1.0
 
-  '@tanstack/ai-sandbox@1.5.0(patch_hash=4557c71e639b922b7f2daa5dd4cdef0b3736857f8e0099b5e4ecd7c502bc7974)(09021722f826295a775d1c9669834475)':
+  '@tanstack/ai-sandbox@1.5.0(patch_hash=414b8028e8fde12d58d987d5dc29a7344c45ffd5db5c4cd04e91fcdf5b621293)(09021722f826295a775d1c9669834475)':
     dependencies:
       '@modelcontextprotocol/server': 2.4.0
       '@tanstack/ai': 1.8.0(patch_hash=1f277d40266f0a2ba59847d040cd4407b59c58a3e71b9f7948df96de5ea8662e)(@opentelemetry/api@1.10.0)(zod@4.6.7)

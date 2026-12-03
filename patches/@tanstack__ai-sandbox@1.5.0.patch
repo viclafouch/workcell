@@ -14,10 +14,10 @@ index 018fcdbe4822eb44ea3162d08642b05bca794eb9..87247297eac3db1216e51ae51a0979f6
 +    onStep?: (step: SandboxSetupStep) => void | Promise<void>;
  }): Promise<BootstrapResult>;
 diff --git a/dist/esm/bootstrap.js b/dist/esm/bootstrap.js
-index 315fa6529035f23e56fd890ded9c959702e6232d..c2c06c807b39211f661e5bd4381c75b3c0dbfcfb 100644
+index 315fa6529035f23e56fd890ded9c959702e6232d..17725d876238fb071920f921c2f9e5adb01a6512 100644
 --- a/dist/esm/bootstrap.js
 +++ b/dist/esm/bootstrap.js
-@@ -39,12 +39,16 @@ async function bootstrapWorkspace(handle, workspace, options = {}) {
+@@ -39,12 +39,17 @@ async function bootstrapWorkspace(handle, workspace, options = {}) {
  		if (Object.keys(resolved).length > 0) await handle.env.set(resolved);
  	}
  	if (workspace.source.type === "git") {
@@ -34,13 +34,14 @@ index 315fa6529035f23e56fd890ded9c959702e6232d..c2c06c807b39211f661e5bd4381c75b3
 +				ref: workspace.source.ref,
 +				auth: workspace.source.auth,
 +				...workspace.source.depth !== void 0 ? { depth: workspace.source.depth } : {},
-+				...workspace.source.filter !== void 0 ? { filter: workspace.source.filter } : {}
++				...workspace.source.filter !== void 0 ? { filter: workspace.source.filter } : {},
++				...options.signal ? { signal: options.signal } : {}
 +			});
 +		}
  	}
  	const skills = workspace.skills ?? [];
  	for (const skill of skills) if (skill.kind === "git") {
-@@ -73,28 +77,34 @@ async function bootstrapWorkspace(handle, workspace, options = {}) {
+@@ -73,28 +78,39 @@ async function bootstrapWorkspace(handle, workspace, options = {}) {
  	if (plan.length > 0) {
  		const shell = await createBootstrapShell(handle, { cwd: root });
  		try {
@@ -70,7 +71,7 @@ index 315fa6529035f23e56fd890ded9c959702e6232d..c2c06c807b39211f661e5bd4381c75b3
 +					commands: group.kind === "serial" ? [group.command] : group.commands
 +				});
 +				if (group.kind === "serial") {
-+					const result = await shell.run(group.command);
++					const result = await shell.run(group.command, { signal: options.signal });
 +					if (result.exitCode !== 0) {
 +						const tail = result.stdout.trim().slice(-1500);
 +						throw new Error(`setup step failed: ${group.command} (exit ${result.exitCode})${tail ? `\n${tail}` : ""}`);
@@ -78,14 +79,19 @@ index 315fa6529035f23e56fd890ded9c959702e6232d..c2c06c807b39211f661e5bd4381c75b3
 +					ranSetup.push(group.command);
 +				} else {
 +					const { cwd, env } = await shell.forkState();
-+					const failed = (await Promise.all(group.commands.map((command) => handle.process.exec(command, {
++					const results = await Promise.all(group.commands.map((command) => handle.process.exec(command, {
 +						cwd,
 +						env,
 +						...options.signal ? { signal: options.signal } : {}
 +					}).then((res) => ({
 +						command,
 +						res
-+					}))))).find((entry) => entry.res.exitCode !== 0);
++					}))));
++					const failed = results.find((entry) => entry.res.exitCode !== 0);
++					if (options.signal?.aborted) {
++						const tail = results.map(({ res }) => `${res.stdout}\n${res.stderr}`).join("\n").trim().slice(-1500);
++						throw new Error(`setup step stopped: ${group.commands.join(" & ")}${tail ? `\n${tail}` : ""}`, { cause: options.signal.reason });
++					}
 +					if (failed !== void 0) {
 +						const tail = `${failed.res.stdout}\n${failed.res.stderr}`.trim().slice(-1500);
 +						throw new Error(`setup step failed: ${failed.command} (exit ${failed.res.exitCode})${tail ? `\n${tail}` : ""}`);
@@ -109,10 +115,24 @@ index 2a25396529d19f248271a8406f64f5ee0b0abc18..7017bbe92238dddb1f8cf080023812dc
      }) => Promise<void>;
      status: (dir?: string) => Promise<string>;
 diff --git a/dist/esm/git-exec.js b/dist/esm/git-exec.js
-index 5329b6e499405e281acb396adc23fc96fbd90985..2feb95b56a2d83c771ce07d63fc9e5c83d4490af 100644
+index 5329b6e499405e281acb396adc23fc96fbd90985..9fa472146ec946c80aac2627811b383c03eefec9 100644
 --- a/dist/esm/git-exec.js
 +++ b/dist/esm/git-exec.js
-@@ -15,7 +15,7 @@ function createExecBackedGit(process, defaultRoot) {
+@@ -7,6 +7,13 @@ function q(value) {
+ function assertNoLeadingDash(value, name) {
+ 	if (value.startsWith("-")) throw new Error(`git-exec: ${name} "${value}" must not begin with "-" (argument-injection guard).`);
+ }
++/** Throw when a clone exits non-zero or was stopped, with the tail of its output. */
++function assertCloned(result, signal) {
++	if (result.exitCode === 0 && !signal?.aborted) return;
++	const tail = `${result.stdout}\n${result.stderr}`.trim().slice(-1500);
++	const failure = signal?.aborted ? "git clone stopped" : `git clone failed (exit ${result.exitCode})`;
++	throw new Error(`${failure}${tail ? `\n${tail}` : ""}`, signal?.aborted ? { cause: signal.reason } : void 0);
++}
+ var CREDENTIAL_HELPER = "!f() { echo \"username=${GIT_ASKPASS_USER}\"; echo \"password=${GIT_ASKPASS_TOKEN}\"; }; f";
+ function createExecBackedGit(process, defaultRoot) {
+ 	const at = (dir) => {
+@@ -15,7 +22,7 @@ function createExecBackedGit(process, defaultRoot) {
  		return q(d);
  	};
  	return {
@@ -121,7 +141,7 @@ index 5329b6e499405e281acb396adc23fc96fbd90985..2feb95b56a2d83c771ce07d63fc9e5c8
  			assertNoLeadingDash(url, "url");
  			const target = dir ?? defaultRoot;
  			assertNoLeadingDash(target, "dir");
-@@ -24,10 +24,12 @@ function createExecBackedGit(process, defaultRoot) {
+@@ -24,20 +31,22 @@ function createExecBackedGit(process, defaultRoot) {
  			const resolvedDepth = depth ?? 1;
  			if (resolvedDepth !== "full" && (!Number.isInteger(resolvedDepth) || resolvedDepth <= 0)) throw new Error("git-exec: depth must be a positive integer or \"full\".");
  			const depthArg = resolvedDepth === "full" ? "" : `--depth ${resolvedDepth} --single-branch `;
@@ -131,16 +151,19 @@ index 5329b6e499405e281acb396adc23fc96fbd90985..2feb95b56a2d83c771ce07d63fc9e5c8
  			if (parentSlash > 0) await process.exec(`mkdir -p ${q(target.slice(0, parentSlash))}`, signal && { signal });
  			if (auth?.token) {
 -				await process.exec(`git -c credential.helper=${q(CREDENTIAL_HELPER)} clone ${refArg}${depthArg}-- ${q(url)} ${q(target)}`, {
-+				await process.exec(`git -c credential.helper=${q(CREDENTIAL_HELPER)} clone ${refArg}${depthArg}${filterArg}-- ${q(url)} ${q(target)}`, {
++				assertCloned(await process.exec(`git -c credential.helper=${q(CREDENTIAL_HELPER)} clone ${refArg}${depthArg}${filterArg}-- ${q(url)} ${q(target)}`, {
  					env: {
  						GIT_ASKPASS_USER: auth.username ?? "x-access-token",
  						GIT_ASKPASS_TOKEN: auth.token,
-@@ -37,7 +39,7 @@ function createExecBackedGit(process, defaultRoot) {
- 				});
+ 						GIT_TERMINAL_PROMPT: "0"
+ 					},
+ 					...signal && { signal }
+-				});
++				}), signal);
  				return;
  			}
 -			await process.exec(`git clone ${refArg}${depthArg}-- ${q(url)} ${q(target)}`, signal && { signal });
-+			await process.exec(`git clone ${refArg}${depthArg}${filterArg}-- ${q(url)} ${q(target)}`, signal && { signal });
++			assertCloned(await process.exec(`git clone ${refArg}${depthArg}${filterArg}-- ${q(url)} ${q(target)}`, signal && { signal }), signal);
  		},
  		status: async (dir) => (await process.exec(`git -C ${at(dir)} status --porcelain`)).stdout,
  		add: async (paths, dir) => {
@@ -218,6 +241,105 @@ index ba7099440905d9f8c7be202dc93743823844e801..76f9ce43389e3af127e813126059c151
  			} catch (error) {
  				await created.destroy().catch(() => {});
  				throw error;
+diff --git a/dist/esm/shell.d.ts b/dist/esm/shell.d.ts
+index 38f5789e48d7d8fa262a43f5366bad6ac2d19d7a..fa8a69f1e3206ce13acb0ff3e761ef718204955a 100644
+--- a/dist/esm/shell.d.ts
++++ b/dist/esm/shell.d.ts
+@@ -2,7 +2,10 @@ import { SandboxHandle } from './contracts.js';
+ /** The surface the bootstrap engine uses. */
+ export interface BootstrapShell {
+     /** Run a shell command and capture its stdout + exit code. */
+-    run: (command: string) => Promise<{
++    run: (command: string, options?: {
++        /** Stop the command when this signal fires. */
++        signal?: AbortSignal;
++    }) => Promise<{
+         exitCode: number;
+         stdout: string;
+     }>;
+diff --git a/dist/esm/shell.js b/dist/esm/shell.js
+index 1efb1e3ca63c9698c2a681db69f2ad1bde0c800d..26ceb04fb5850bb06bf67cb47672c2314c51ea2f 100644
+--- a/dist/esm/shell.js
++++ b/dist/esm/shell.js
+@@ -22,6 +22,13 @@ var DEFAULT_COMMAND_TIMEOUT_MS = 18e5;
+ /** Race marker for the per-command deadline. A symbol cannot collide with a
+ *  literal stdout line (a line of text `'timeout'` would). */
+ var TIMED_OUT = Symbol("bootstrap-shell-timeout");
++/** Race marker for an aborted `run()`. */
++var ABORTED = Symbol("bootstrap-shell-aborted");
++/** The last lines a command printed, for the error of a command that did not finish. */
++function outputTail(lines) {
++	const tail = lines.join("\n").trim().slice(-1500);
++	return tail ? `\n${tail}` : "";
++}
+ /**
+ * Spawn one `sh` process and return a {@link BootstrapShell} that drives it
+ * via the sentinel-echo protocol.
+@@ -79,21 +86,31 @@ async function createBootstrapShell(handle, opts = {}) {
+ 		});
+ 	}
+ 	let counter = 0;
+-	async function run(command) {
++	async function run(command, runOptions = {}) {
+ 		const id = counter;
+ 		counter += 1;
+ 		const sentinel = `__BSSH_${id}__`;
++		const { signal } = runOptions;
++		signal?.throwIfAborted();
+ 		await proc.stdin.write(`{ ${command} ; } 2>&1; printf "\\n${sentinel} $?\\n"\n`);
+ 		const outputLines = [];
+ 		let timer;
++		let stopAbort = () => {};
+ 		const deadline = new Promise((resolve) => {
+ 			timer = setTimeout(() => resolve(TIMED_OUT), opts.commandTimeoutMs ?? DEFAULT_COMMAND_TIMEOUT_MS);
+ 		});
++		const aborted = new Promise((resolve) => {
++			if (signal === void 0) return;
++			const onAbort = () => resolve(ABORTED);
++			signal.addEventListener("abort", onAbort, { once: true });
++			stopAbort = () => signal.removeEventListener("abort", onAbort);
++		});
+ 		try {
+ 			for (;;) {
+-				const line = await Promise.race([nextLine(), deadline]);
+-				if (line === TIMED_OUT) throw new Error(`bootstrap shell: timed out after ${opts.commandTimeoutMs ?? DEFAULT_COMMAND_TIMEOUT_MS}ms waiting for the sentinel of command: ${command}`);
+-				if (line === null) throw new Error(`bootstrap shell: the shell exited before the sentinel was printed; command: ${command}`, streamError === void 0 ? void 0 : { cause: streamError });
++				const line = await Promise.race([nextLine(), deadline, aborted]);
++				if (line === ABORTED) throw new Error(`bootstrap shell: stopped; command: ${command}${outputTail(outputLines)}`, { cause: signal.reason });
++				if (line === TIMED_OUT) throw new Error(`bootstrap shell: timed out after ${opts.commandTimeoutMs ?? DEFAULT_COMMAND_TIMEOUT_MS}ms waiting for the sentinel of command: ${command}${outputTail(outputLines)}`);
++				if (line === null) throw new Error(`bootstrap shell: the shell exited before the sentinel was printed; command: ${command}${outputTail(outputLines)}`, streamError === void 0 ? void 0 : { cause: streamError });
+ 				if (line.startsWith(`${sentinel} `)) {
+ 					const codeStr = line.slice(sentinel.length + 1).trim();
+ 					const exitCode = parseInt(codeStr, 10);
+@@ -106,6 +123,7 @@ async function createBootstrapShell(handle, opts = {}) {
+ 			}
+ 		} finally {
+ 			clearTimeout(timer);
++			stopAbort();
+ 		}
+ 	}
+ 	async function forkState() {
+@@ -138,7 +156,7 @@ function createExecBootstrapShell(handle, opts = {}) {
+ 	let cwd = opts.cwd ?? "/";
+ 	let env = {};
+ 	let counter = 0;
+-	async function run(command) {
++	async function run(command, runOptions = {}) {
+ 		const id = counter;
+ 		counter += 1;
+ 		const sentinel = `__BSSH_${id}__`;
+@@ -153,8 +171,10 @@ function createExecBootstrapShell(handle, opts = {}) {
+ 		].join("\n");
+ 		const res = await handle.process.exec(script, {
+ 			cwd,
+-			env
++			env,
++			...runOptions.signal ? { signal: runOptions.signal } : {}
+ 		});
++		runOptions.signal?.throwIfAborted();
+ 		const cmdOut = [];
+ 		const cwdLines = [];
+ 		const envLines = [];
 diff --git a/dist/esm/workspace.d.ts b/dist/esm/workspace.d.ts
 index e1ed4af17e86354bcb763eb47a0503ae328da9f0..1001ef157b6c404ac8520027f04c98168d37085d 100644
 --- a/dist/esm/workspace.d.ts

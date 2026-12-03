@@ -87,7 +87,9 @@ export { denyCommands, type CommandDenial } from './workers/permission-rules.ts'
 export {
   FinishRefusals,
   pausedInterrupts,
-  TaskFacts
+  TaskFacts,
+  type RepositorySandbox,
+  type RepositorySandboxes
 } from './workers/lifecycle.ts'
 export {
   agentMetadataSchema,
@@ -150,9 +152,10 @@ export {
 } from './tracker/ticket-intake.ts'
 export {
   WorkerSandboxSetup,
+  type StepLimitsMs,
   type WorkerSandboxSetupEvent,
   type WorkerSandboxStep
-} from './workers/worker-sandbox.ts'
+} from './workers/sandbox-setup.ts'
 export type {
   NewIntervention,
   RecordInterventionParams
