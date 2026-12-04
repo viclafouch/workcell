@@ -1,5 +1,5 @@
 import { randomUUIDv7 } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { NO_OWNER_EPOCH } from '@tanstack/ai-persistence'
 import { runPersistenceConformance } from '@tanstack/ai-persistence/testkit'
 import type { Database } from '#/store/database.ts'
@@ -122,12 +122,12 @@ describe('createHarnessPersistence', () => {
     database = openTestDatabase(url)
     twinDatabase = openTestDatabase(url)
     stopTwinListener = await listenOnTheTwin()
-  })
 
-  afterAll(async () => {
-    stopTwinListener()
-    await database.close()
-    await twinDatabase.close()
+    return async () => {
+      stopTwinListener()
+      await database.close()
+      await twinDatabase.close()
+    }
   })
 
   it('hears a write that another host makes before its LISTEN is active', async () => {

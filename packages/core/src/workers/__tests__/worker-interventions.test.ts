@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
@@ -10,7 +10,6 @@ import {
   SPENT_AFTER_ONE_CALL
 } from './worker-fixtures.ts'
 import {
-  closeWorkerTestbed,
   openWorkers,
   openWorkerTestbed,
   runWorkerThenStop,
@@ -59,12 +58,8 @@ async function recordingTimesOf(agent: OpenedWorkers, threadId: string) {
 }
 
 describe('the interventions of a person in a task', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('shows zero for a task that needed nobody', async () => {
@@ -256,12 +251,8 @@ describe('the interventions of a person in a task', () => {
 })
 
 describe('the interventions that end a task', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('records a task taken over by a person, beside the message that told the worker so', async () => {

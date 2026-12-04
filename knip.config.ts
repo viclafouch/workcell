@@ -4,11 +4,7 @@ export default defineConfig({
   treatConfigHintsAsErrors: true,
   workspaces: {
     'packages/console': {
-      entry: [
-        'src/components/ui/**/*.tsx',
-        'src/hooks/use-mobile.ts',
-        'src/server/development-context.dev.ts'
-      ],
+      entry: ['src/server/development-context.dev.ts'],
       ignoreIssues: {
         'src/components/ui/**': ['exports', 'types']
       }

@@ -1,7 +1,7 @@
 import type { JsonBodyType } from 'msw'
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
-import { afterAll, beforeAll, beforeEach } from 'vitest'
+import { beforeAll, beforeEach } from 'vitest'
 import { z } from 'zod'
 import type { StatusState } from '@octokit/graphql-schema'
 import type {
@@ -571,6 +571,10 @@ export function openWatcher({
 export function serveGithubPerTest() {
   beforeAll(() => {
     network.listen({ onUnhandledFrame: 'error' })
+
+    return () => {
+      network.close()
+    }
   })
 
   beforeEach(() => {
@@ -585,10 +589,6 @@ export function serveGithubPerTest() {
     githubFake.missingRepositories = []
     githubFake.branchProtectionHidden = false
     githubFake.requests = 0
-  })
-
-  afterAll(() => {
-    network.close()
   })
 }
 

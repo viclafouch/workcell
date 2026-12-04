@@ -2,9 +2,9 @@ import type { CardElement } from 'chat'
 import { describe, expect, it } from 'vitest'
 import { EventType, type StreamChunk } from '@tanstack/ai'
 import {
-  BUDGET_END_EVENT,
+  budgetEndActivity,
+  sentFileActivity,
   type AskOrchestratorParams,
-  SENT_FILE_EVENT,
   type Orchestrator
 } from '@workcell/core'
 import {
@@ -16,7 +16,7 @@ import {
   TEAM,
   useSlackApi
 } from '#/__tests__/test-doubles.ts'
-import { CARD_EVENT, cardEventValue } from '#/cards/card-event.ts'
+import { cardActivity } from '#/cards/card-activity.ts'
 import { openChatConnection } from '#/connection/chat-connection.ts'
 import { createChatSurface } from '#/connection/chat-surface.ts'
 import type { TextLink } from '#/connection/text-links.ts'
@@ -360,23 +360,17 @@ describe('an orchestrator thread', () => {
     }
     const fake = fakeOrchestrator({
       events: [
+        cardActivity.snapshot('card-1', { card: tableCard }),
         {
-          type: EventType.CUSTOM,
-          name: CARD_EVENT,
-          value: cardEventValue(tableCard)
+          type: EventType.ACTIVITY_SNAPSHOT,
+          messageId: 'card-2',
+          activityType: cardActivity.activityType,
+          content: { card: 'none' },
+          replace: true
         },
-        { type: EventType.CUSTOM, name: CARD_EVENT, value: { card: 'none' } },
         ...ANSWER_EVENTS,
-        {
-          type: EventType.CUSTOM,
-          name: CARD_EVENT,
-          value: cardEventValue(chartCard)
-        },
-        {
-          type: EventType.CUSTOM,
-          name: SENT_FILE_EVENT,
-          value: SENT_DECK
-        }
+        cardActivity.snapshot('card-3', { card: chartCard }),
+        sentFileActivity.snapshot('sent-file-1', SENT_DECK)
       ]
     })
     await using chat = await openOrchestratorChat(fake.orchestrator)
@@ -481,11 +475,9 @@ describe('the end of an orchestrator turn', () => {
   })
 
   it('ends a turn that its budget stopped with the budget line only', async () => {
-    const budgetEnd: StreamChunk = {
-      type: EventType.CUSTOM,
-      name: BUDGET_END_EVENT,
-      value: { reason: 'budget', message: 'The orchestrator used its budget.' }
-    }
+    const budgetEnd = budgetEndActivity.snapshot('budget-end-1', {
+      message: 'The orchestrator used its budget.'
+    })
     const fake = fakeOrchestrator({
       events: [...LIST_WORKERS_TURN.slice(-1), budgetEnd],
       answer: answered({ outcome: 'aborted' })

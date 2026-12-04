@@ -12,8 +12,8 @@ type LaunchAgentParams = {
   appName: string
   workingDirectory: string
   hostArguments: readonly string[]
-  environment: Readonly<Record<string, string>>
-  logFileVariable: string
+  environment: Readonly<Record<string, string | undefined>>
+  logFileVariable?: string
 }
 
 export function defineLaunchAgent({
@@ -22,7 +22,7 @@ export function defineLaunchAgent({
   workingDirectory,
   hostArguments,
   environment,
-  logFileVariable
+  logFileVariable = 'LOG_FILE'
 }: LaunchAgentParams) {
   const logFolder = join(homedir(), 'Library', 'Logs', appName)
   const userDomain = `gui/${userInfo().uid}`
@@ -59,7 +59,11 @@ export function defineLaunchAgent({
         ProgramArguments: [process.execPath, ...hostArguments],
         WorkingDirectory: workingDirectory,
         EnvironmentVariables: {
-          ...environment,
+          ...Object.fromEntries(
+            Object.entries(environment).filter(([, value]) => {
+              return value !== undefined
+            })
+          ),
           [logFileVariable]: join(logFolder, 'host.log')
         },
         KeepAlive: { SuccessfulExit: false },

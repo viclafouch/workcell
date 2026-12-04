@@ -1,7 +1,8 @@
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import type { SandboxHandle } from '@tanstack/ai-sandbox'
 import { createHostFreeProvider } from '#/testing/host-free-sandbox.ts'
+import { execInWorkspace } from '#/testing/sandbox-exec.ts'
 import { captureChanges, restoreChanges } from '#/workers/changes.ts'
 
 const AS_WORKER = 'git -c user.name=Worker -c user.email=worker@example.com'
@@ -55,30 +56,16 @@ const LEFT_NOTHING_BEHIND = `find .git -maxdepth 1 -name '*.bundle' && git for-e
 
 let hostFree: Awaited<ReturnType<typeof createHostFreeProvider>>
 
-async function exec(handle: SandboxHandle, command: string) {
-  const { exitCode, stdout, stderr } = await handle.process.exec(command, {
-    cwd: '/workspace'
-  })
-
-  if (exitCode !== 0) {
-    throw new Error(`The command failed with the exit code ${exitCode}.`, {
-      cause: stderr
-    })
-  }
-
-  return stdout
-}
-
 async function seedOrigin() {
   const seeded = await hostFree.provider.create({})
-  await exec(seeded, SEED_ORIGIN)
+  await execInWorkspace(seeded, SEED_ORIGIN)
 
   return `file://${join(seeded.id, 'origin.git')}`
 }
 
 async function shallowClone(origin: string) {
   const sandbox = await hostFree.provider.create({})
-  await exec(
+  await execInWorkspace(
     sandbox,
     `git clone --quiet --depth 1 --single-branch --branch dev ${origin} .`
   )
@@ -88,14 +75,14 @@ async function shallowClone(origin: string) {
 
 async function fullClone(origin: string) {
   const sandbox = await hostFree.provider.create({})
-  await exec(sandbox, `git clone --quiet --branch dev ${origin} .`)
+  await execInWorkspace(sandbox, `git clone --quiet --branch dev ${origin} .`)
 
   return sandbox
 }
 
 async function bloblessClone(origin: string) {
   const sandbox = await hostFree.provider.create({})
-  await exec(
+  await execInWorkspace(
     sandbox,
     `git clone --quiet --filter=blob:none --branch dev ${origin} .`
   )
@@ -106,7 +93,7 @@ async function bloblessClone(origin: string) {
 async function workerOnTheStaleBranch(clone = shallowClone) {
   const origin = await seedOrigin()
   const sandbox = await clone(origin)
-  await exec(sandbox, MERGE_THE_STALE_BRANCH)
+  await execInWorkspace(sandbox, MERGE_THE_STALE_BRANCH)
 
   return { origin, sandbox }
 }
@@ -124,10 +111,10 @@ async function capture(handle: SandboxHandle) {
 describe('the save of the worker changes', () => {
   beforeAll(async () => {
     hostFree = await createHostFreeProvider()
-  })
 
-  afterAll(async () => {
-    await hostFree.destroy()
+    return async () => {
+      await hostFree.destroy()
+    }
   })
 
   it('leaves out the history of the remote branch the worker merged', async () => {
@@ -143,7 +130,7 @@ describe('the save of the worker changes', () => {
 
   it('leaves out the commits the worker pushed', async () => {
     const { sandbox } = await workerOnTheStaleBranch()
-    await exec(sandbox, PUSH)
+    await execInWorkspace(sandbox, PUSH)
 
     const { content } = await capture(sandbox)
 
@@ -156,12 +143,14 @@ describe('the save of the worker changes', () => {
 
     await capture(sandbox)
 
-    await expect(exec(sandbox, LEFT_NOTHING_BEHIND)).resolves.toBe('')
+    await expect(execInWorkspace(sandbox, LEFT_NOTHING_BEHIND)).resolves.toBe(
+      ''
+    )
   })
 
   it('refuses changes above the size limit and leaves no bundle', async () => {
     const { sandbox } = await workerOnTheStaleBranch()
-    await exec(
+    await execInWorkspace(
       sandbox,
       `head -c ${ABOVE_THE_LIMIT_BYTES} /dev/urandom > big.bin`
     )
@@ -169,7 +158,9 @@ describe('the save of the worker changes', () => {
     await expect(captureChanges(sandbox)).rejects.toThrow(
       /above the limit of \d+ bytes/u
     )
-    await expect(exec(sandbox, LEFT_NOTHING_BEHIND)).resolves.toBe('')
+    await expect(execInWorkspace(sandbox, LEFT_NOTHING_BEHIND)).resolves.toBe(
+      ''
+    )
   })
 
   it.each([
@@ -179,7 +170,10 @@ describe('the save of the worker changes', () => {
     'saves the changes of a $kind clone when the remote is out of reach',
     async ({ clone }) => {
       const { sandbox } = await workerOnTheStaleBranch(clone)
-      await exec(sandbox, 'git remote set-url origin file:///nowhere')
+      await execInWorkspace(
+        sandbox,
+        'git remote set-url origin file:///nowhere'
+      )
 
       const { content } = await capture(sandbox)
 
@@ -196,7 +190,7 @@ describe('the save of the worker changes', () => {
     await restoreChanges(fresh, captured)
 
     await expect(
-      exec(
+      execInWorkspace(
         fresh,
         'git status --short --branch && git log --format=%s -1 && cat mine.md uncommitted.md'
       )
@@ -210,14 +204,14 @@ describe('the save of the worker changes', () => {
     { moment: 'after the push', push: PUSH }
   ])('comes back in a fresh shallow clone $moment', async ({ push }) => {
     const { origin, sandbox } = await workerOnTheStaleBranch()
-    await exec(sandbox, push)
+    await execInWorkspace(sandbox, push)
     const captured = await capture(sandbox)
     const fresh = await shallowClone(origin)
 
     await restoreChanges(fresh, captured)
 
     await expect(
-      exec(
+      execInWorkspace(
         fresh,
         'git status --short --branch && git log --format=%s -1 && cat mine.md uncommitted.md'
       )
@@ -228,15 +222,15 @@ describe('the save of the worker changes', () => {
 
   it('comes back in a fresh full clone that lacks its pushed commit, and the clone keeps its whole history', async () => {
     const { origin, sandbox } = await workerOnTheStaleBranch()
-    await exec(sandbox, PUSH)
+    await execInWorkspace(sandbox, PUSH)
     const captured = await capture(sandbox)
-    await exec(sandbox, DELETE_THE_REMOTE_BRANCH)
+    await execInWorkspace(sandbox, DELETE_THE_REMOTE_BRANCH)
     const fresh = await fullClone(origin)
 
     await restoreChanges(fresh, captured)
 
     await expect(
-      exec(
+      execInWorkspace(
         fresh,
         'git rev-parse --is-shallow-repository && git rev-list --count dev && cat mine.md uncommitted.md'
       )

@@ -57,19 +57,9 @@ const readsBySource = new WeakMap<
 >()
 
 const readsOf = (pullRequests: PullRequests) => {
-  const known = readsBySource.get(pullRequests)
-
-  if (known !== undefined) {
-    return known
-  }
-
-  const reads = {
-    read: sharedReads(pullRequests.read),
-    diff: sharedReads(pullRequests.diff)
-  }
-  readsBySource.set(pullRequests, reads)
-
-  return reads
+  return readsBySource.getOrInsertComputed(pullRequests, ({ read, diff }) => {
+    return { read: sharedReads(read), diff: sharedReads(diff) }
+  })
 }
 
 export const getPullRequest = createServerFn({ method: 'GET' })

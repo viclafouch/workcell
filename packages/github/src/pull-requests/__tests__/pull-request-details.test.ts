@@ -1,13 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  onTestFinished
-} from 'vitest'
+import { beforeAll, describe, expect, it, onTestFinished } from 'vitest'
 import { z } from 'zod'
 import {
   notFoundError,
@@ -319,10 +312,10 @@ const pullRequests = () => {
 describe('the pull request of a worker', () => {
   beforeAll(() => {
     network.listen({ onUnhandledFrame: 'error' })
-  })
 
-  afterAll(() => {
-    network.close()
+    return () => {
+      network.close()
+    }
   })
 
   it('reads an open pull request with its checks, its files and the checks its token cannot see', async () => {

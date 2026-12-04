@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import type { WorkerView } from '#/workers/worker-view.ts'
@@ -17,7 +17,6 @@ import {
 } from './worker-fixtures.ts'
 import {
   askOrchestrator,
-  closeWorkerTestbed,
   openWorkers,
   openWorkerTestbed,
   outcomeOf,
@@ -109,8 +108,8 @@ async function startWorkerInHeldSetup(agent: OpenedWorkers, held: HeldSetup) {
 describe('the live view of a worker', () => {
   let origin: Awaited<ReturnType<typeof createOrigin>>
 
-  beforeAll(async () => {
-    await openWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   beforeEach(async () => {
@@ -120,8 +119,6 @@ describe('the live view of a worker', () => {
       await origin.destroy()
     }
   })
-
-  afterAll(closeWorkerTestbed)
 
   it('shows the sandbox of a worker in setup, with the running step and its elapsed time', async () => {
     const url = await createMigratedDatabase()

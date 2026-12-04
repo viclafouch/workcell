@@ -1,5 +1,5 @@
 diff --git a/dist/esm/harness.d.ts b/dist/esm/harness.d.ts
-index 6c27edc83da881808a5454fed6bc2543bef53a8d..be94b0de9be54a56a258fbbf6c3ed110d069bfaf 100644
+index 6c27edc..be94b0d 100644
 --- a/dist/esm/harness.d.ts
 +++ b/dist/esm/harness.d.ts
 @@ -1,6 +1,7 @@
@@ -25,17 +25,18 @@ index 6c27edc83da881808a5454fed6bc2543bef53a8d..be94b0de9be54a56a258fbbf6c3ed110
       * Names that a UI handles itself, for example its own `/help`. A skill
       * with one of these names gets the command `/skill:<name>`.
 diff --git a/dist/esm/harness.js b/dist/esm/harness.js
-index afe8e098e3f6e3704e32f35dab7c1c3d775093d4..b4ea7763b2d3e4aec625550d802ab27e41f6fca4 100644
+index cdc4663..48e63bf 100644
 --- a/dist/esm/harness.js
 +++ b/dist/esm/harness.js
-@@ -1,5 +1,7 @@
+@@ -4,6 +4,8 @@ import { firstSentence } from "@tanstack/ai";
+ import { defineCommand, definePlugin } from "@tanstack/ai-harness";
  import { renderCatalog } from "./catalog.js";
  import { estimateTokens, withSkills } from "./middleware.js";
 +import { combineSources } from "./combinators.js";
 +import { createResourceTool } from "./tools/read-resource.js";
  import { skillDirectory } from "./node/index.js";
- import { firstSentence } from "@tanstack/ai";
- import { existsSync, watch } from "node:fs";
+ // src/harness.ts
+ /** The `code` of a Node.js error, for example `ENOENT`. */
 @@ -152,7 +154,7 @@ async function sharedFolders(dirs, { resources, logger }) {
  }
  /** The part of {@link skills} that each session sets up. */

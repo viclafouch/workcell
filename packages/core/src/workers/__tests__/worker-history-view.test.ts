@@ -1,10 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { fakeText } from '@tanstack/ai/testing'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { ROOMY_LIMITS } from '#/testing/test-doubles.ts'
 import { TICKET_START } from './worker-fixtures.ts'
 import {
-  closeWorkerTestbed,
   openWorkers,
   openWorkerTestbed,
   type OpenedWorkers
@@ -36,11 +35,9 @@ function weeksAgo(weeks: number) {
 }
 
 describe('the history of the finished tasks', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
-
-  afterAll(closeWorkerTestbed)
 
   it('reads the tasks that finished since an instant, each with its start and the model that ran it', async () => {
     const url = await createMigratedDatabase()

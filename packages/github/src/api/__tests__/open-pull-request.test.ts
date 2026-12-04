@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { testOctokit } from '#/api/__tests__/test-octokit.ts'
 import { createGithubReader } from '#/api/github-reader.ts'
 
@@ -29,10 +29,10 @@ const network = setupServer(
 describe('the open pull request of a branch', () => {
   beforeAll(() => {
     network.listen({ onUnhandledFrame: 'error' })
-  })
 
-  afterAll(() => {
-    network.close()
+    return () => {
+      network.close()
+    }
   })
 
   it('finds the open pull request of a branch', async () => {

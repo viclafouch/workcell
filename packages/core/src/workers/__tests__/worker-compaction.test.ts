@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { fakeText, FakeTextAdapter } from '@tanstack/ai/testing'
 import type { WorkerObservability } from '#/telemetry/worker-telemetry.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
@@ -22,7 +22,6 @@ import {
 } from './worker-fixtures.ts'
 import {
   askOrchestrator,
-  closeWorkerTestbed,
   openWorkers,
   openWorkerTestbed,
   runWorkerThenStop
@@ -61,12 +60,8 @@ async function readALongFile(
 }
 
 describe('the compaction of a worker', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('keeps its task word for word in the model request, through two compactions in a session reopened after a host restart, and after another restart', async () => {

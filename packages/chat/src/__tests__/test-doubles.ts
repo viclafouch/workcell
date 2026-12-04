@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto'
 import { Chat } from 'chat'
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
-import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import { z } from 'zod'
 import { createSlackAdapter, type SlackAdapter } from '@chat-adapter/slack'
 import { createMemoryState } from '@chat-adapter/state-memory'
@@ -120,6 +120,10 @@ export function useSlackApi() {
 
   beforeAll(() => {
     server.listen({ onUnhandledFrame: 'error' })
+
+    return () => {
+      server.close()
+    }
   })
 
   beforeEach(() => {
@@ -130,10 +134,6 @@ export function useSlackApi() {
 
   afterEach(() => {
     vi.useRealTimers()
-  })
-
-  afterAll(() => {
-    server.close()
   })
 
   return {

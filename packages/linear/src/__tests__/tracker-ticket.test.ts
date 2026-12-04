@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   APP_TICKET,
   fakeLinear,
@@ -12,13 +12,13 @@ import {
 describe('the ticket a worker carries', () => {
   beforeAll(() => {
     network.listen({ onUnhandledFrame: 'error' })
+
+    return () => {
+      network.close()
+    }
   })
 
   beforeEach(resetFakeLinear)
-
-  afterAll(() => {
-    network.close()
-  })
 
   it('reads a ticket by its key, with its description', async () => {
     fakeLinear.tickets = [

@@ -7,12 +7,13 @@ import {
 } from '@chat-adapter/slack'
 import { ErrorCode, type WebAPIPlatformError } from '@slack/web-api'
 import { AsyncRetryer } from '@tanstack/pacer'
-import type {
-  ChatIdentity,
-  ChatMessage,
-  IdentityPost,
-  PlatformExtras,
-  SessionStatus
+import {
+  clipText,
+  type ChatIdentity,
+  type ChatMessage,
+  type IdentityPost,
+  type PlatformExtras,
+  type SessionStatus
 } from '@workcell/chat'
 
 export const SLACK_SECRET_NAMES = [
@@ -32,19 +33,6 @@ export const SLACK_CARD_LIMITS = {
   chartLabel: 20,
   chartSeries: 12,
   chartPoints: 20
-}
-
-function shownStatusLine(line: string) {
-  const characters = Array.from(
-    new Intl.Segmenter().segment(line),
-    ({ segment }) => {
-      return segment
-    }
-  )
-
-  return characters.length > SLACK_STATUS_LINE_MAX_LENGTH
-    ? `${characters.slice(0, SLACK_STATUS_LINE_MAX_LENGTH - 1).join('')}…`
-    : line
 }
 
 const FILE_NOT_READY_ERROR = 'invalid_blocks'
@@ -301,7 +289,7 @@ export function slackPlatform(
     identity?: ChatIdentity
   ) => {
     const { channel, threadTs } = adapter.decodeThreadId(threadId)
-    const shown = shownStatusLine(line)
+    const shown = clipText(line, SLACK_STATUS_LINE_MAX_LENGTH)
     await adapter.webClient.assistant.threads.setStatus(
       shown === ''
         ? { channel_id: channel, thread_ts: threadTs, status: shown }

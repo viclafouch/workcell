@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { createHarnessHost } from '@tanstack/ai-harness'
 import { memoryPersistence } from '@tanstack/ai-persistence'
@@ -272,6 +272,11 @@ describe('the GitHub read tools', () => {
       })
     })
     hostFree = await createHostFreeSandbox()
+
+    return async () => {
+      network.close()
+      await hostFree.destroy()
+    }
   })
 
   beforeEach(() => {
@@ -280,11 +285,6 @@ describe('the GitHub read tools', () => {
     restartFileReads = 0
     restartReadStarted = Promise.withResolvers()
     restartReadAnswer = Promise.resolve(null)
-  })
-
-  afterAll(async () => {
-    network.close()
-    await hostFree.destroy()
   })
 
   it('reads a pull request and its files in plan mode, with no question', async () => {

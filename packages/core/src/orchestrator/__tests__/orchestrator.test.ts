@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { toolDefinition } from '@tanstack/ai'
 import { definePlugin } from '@tanstack/ai-harness'
@@ -36,7 +36,6 @@ import {
 } from '#/workers/__tests__/worker-fixtures.ts'
 import {
   askOrchestrator,
-  closeWorkerTestbed,
   openWorkers,
   openWorkerTestbed,
   ORCHESTRATOR_THREAD
@@ -99,12 +98,8 @@ function recordSystemPrompts(systemPrompts: string[]): FakeResponseStep {
 }
 
 describe('the orchestrator', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('tells the model the scope that config gives it', async () => {
@@ -347,12 +342,8 @@ describe('the orchestrator', () => {
 })
 
 describe('who the orchestrator works for', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('tells the model that an allowed starter sends the message', async () => {
@@ -595,12 +586,8 @@ describe('who the orchestrator works for', () => {
 })
 
 describe('the skills of the orchestrator', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('lists the skills of its skill folders, and loads one', async () => {

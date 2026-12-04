@@ -1,13 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { definePlugin } from '@tanstack/ai-harness'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import { REPOSITORY } from './worker-fixtures.ts'
-import {
-  closeWorkerTestbed,
-  openWorkers,
-  openWorkerTestbed
-} from './worker-testbed.ts'
+import { openWorkers, openWorkerTestbed } from './worker-testbed.ts'
 
 function holdTheTurnStart() {
   const reached = Promise.withResolvers<null>()
@@ -34,12 +30,8 @@ function holdTheTurnStart() {
 }
 
 describe('a host that stops', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('stops while the turn of a worker starts', async () => {

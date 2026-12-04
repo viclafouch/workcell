@@ -14,7 +14,7 @@ export type UpstreamOptions = {
 
 type SendUpstreamParams = Pick<
   Dispatcher.RequestOptions,
-  'method' | 'path' | 'headers' | 'body'
+  'method' | 'path' | 'headers' | 'body' | 'signal'
 > & { serverName: string }
 
 function connectDirectly({ host, port }: UpstreamTarget) {

@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { githubProbe } from '#/api/secret-probe.ts'
 
 const GITHUB_TOKEN = 'github_pat_acme'
@@ -27,10 +27,10 @@ const network = setupServer(
 describe('the GitHub probe', () => {
   beforeAll(() => {
     network.listen({ onUnhandledFrame: 'error' })
-  })
 
-  afterAll(() => {
-    network.close()
+    return () => {
+      network.close()
+    }
   })
 
   it('accepts a GitHub token only when every repository answers', async () => {

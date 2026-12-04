@@ -1,12 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi
-} from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { definePlugin } from '@tanstack/ai-harness'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
@@ -17,7 +9,6 @@ import {
 } from '#/workers/sandbox-setup.ts'
 import { createOrigin, loggedLines, REPOSITORY } from './worker-fixtures.ts'
 import {
-  closeWorkerTestbed,
   liveSandboxKeys,
   openWorkers,
   openWorkerTestbed,
@@ -106,8 +97,8 @@ function recordSetupEvents() {
 describe('the setup of a worker sandbox', () => {
   let origin: Awaited<ReturnType<typeof createOrigin>>
 
-  beforeAll(async () => {
-    await openWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   beforeEach(async () => {
@@ -117,8 +108,6 @@ describe('the setup of a worker sandbox', () => {
       await origin.destroy()
     }
   })
-
-  afterAll(closeWorkerTestbed)
 
   it('logs the start and the end of each step with its duration and the thread of the worker, and tells the worker plugins', async () => {
     const url = await createMigratedDatabase()

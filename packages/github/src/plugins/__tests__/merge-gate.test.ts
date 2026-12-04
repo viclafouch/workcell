@@ -1,7 +1,7 @@
 import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import type { WorkerMetadata } from '@workcell/core'
 import {
   createHostFreeSandbox,
@@ -51,11 +51,11 @@ describe('the merge gate of a worker', () => {
     hostFree = await createHostFreeSandbox({
       PATH: `${fakeBin}:${SYSTEM_PATH}`
     })
-  })
 
-  afterAll(async () => {
-    await hostFree.destroy()
-    await rm(fakeBin, { recursive: true, force: true })
+    return async () => {
+      await hostFree.destroy()
+      await rm(fakeBin, { recursive: true, force: true })
+    }
   })
 
   it.each([

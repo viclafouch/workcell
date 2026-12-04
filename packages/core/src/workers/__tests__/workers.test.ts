@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { definePlugin } from '@tanstack/ai-harness'
 import { runCli } from '@tanstack/ai-harness-cli'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
@@ -18,7 +18,6 @@ import {
   TWO_NAMES
 } from './worker-fixtures.ts'
 import {
-  closeWorkerTestbed,
   openWorkers,
   openWorkerTestbed,
   runWorkerThenCrash,
@@ -38,12 +37,8 @@ async function startTask(agent: OpenedWorkers, task: string) {
 }
 
 describe('a worker', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed({ hasEntrySkill: true })
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed({ hasEntrySkill: true })
   })
 
   it('starts from its entry skill, under a free worker name', async () => {
@@ -268,12 +263,8 @@ describe('a worker', () => {
 })
 
 describe('the secrets of a worker', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('shows the model and the log no sandbox secret when it runs env', async () => {
@@ -344,12 +335,8 @@ describe('the secrets of a worker', () => {
 })
 
 describe('the approval of a worker', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('waits for a person on an approval, and runs the call after a yes, also after a host restart', async () => {
@@ -431,12 +418,8 @@ describe('the approval of a worker', () => {
 })
 
 describe('the question of a worker', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('keeps its question open with no turn slot held, and goes on with the answer', async () => {
@@ -513,12 +496,8 @@ describe('the question of a worker', () => {
 })
 
 describe('the start hook of a worker', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('runs the start hook before the first turn, and the first turn reads the metadata it returned', async () => {

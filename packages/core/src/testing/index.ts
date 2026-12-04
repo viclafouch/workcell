@@ -19,6 +19,7 @@ export {
   openTestDatabase
 } from './test-database.ts'
 export { SILENT_HOST_LOGGER, TEST_STARTER } from './test-doubles.ts'
+export { execInWorkspace } from './sandbox-exec.ts'
 export {
   decideWorkerToolCall,
   defineTestWorker,

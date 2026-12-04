@@ -7,6 +7,7 @@ import type {
   SandboxProvider
 } from '@tanstack/ai-sandbox'
 import { DOCKER_CAPS, DockerHandle } from '@tanstack/ai-sandbox-docker'
+import { isNotFound } from './docker-errors.ts'
 import type { CredentialProxy } from './egress/credential-proxy.ts'
 import type { SandboxEgress } from './egress/egress-policy.ts'
 import {
@@ -25,7 +26,6 @@ const WORKDIR = '/workspace'
 const AGENT_HOME = '/home/agent'
 const SANDBOX_LABEL = 'workcell.sandbox'
 const UNNAMED_SANDBOX = 'unnamed'
-const NOT_FOUND_STATUS = 404
 const BYTES_PER_GIBIBYTE = 1_073_741_824
 const SANDBOX_MEMORY_GIBIBYTES = 6
 const SANDBOX_MEMORY_BYTES = SANDBOX_MEMORY_GIBIBYTES * BYTES_PER_GIBIBYTE
@@ -128,19 +128,6 @@ async function seedCacheVolumes(
     HostConfig: { Mounts: toMounts(cacheVolumes) }
   })
   await seed.remove({ force: true })
-}
-
-export function hasStatus(error: unknown, status: number) {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'statusCode' in error &&
-    error.statusCode === status
-  )
-}
-
-export function isNotFound(error: unknown) {
-  return hasStatus(error, NOT_FOUND_STATUS)
 }
 
 export async function inspectImage(docker: Dockerode, tag: string) {
@@ -272,6 +259,8 @@ export function proxiedDockerSandbox({
   }
 
   class ProxiedDockerHandle extends DockerHandle {
+    override readonly capabilities = CAPABILITIES
+
     override async destroy() {
       const egressName = await egressNameOf(docker.getContainer(this.id))
       await super.destroy()

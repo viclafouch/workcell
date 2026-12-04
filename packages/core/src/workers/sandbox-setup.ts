@@ -1,3 +1,4 @@
+import { addAbortListener } from 'node:events'
 import {
   createExtensionPoint,
   createPluginEvent,
@@ -235,12 +236,11 @@ export async function untilStopped<Result>(
 ) {
   const abandoned = Promise.withResolvers<never>()
   let timer: NodeJS.Timeout | null = null
-  const abandon = () => {
+  using _abortListener = addAbortListener(signal, () => {
     timer = setTimeout(() => {
       abandoned.reject(signal.reason)
     }, ABANDON_AFTER_ABORT_MS)
-  }
-  signal.addEventListener('abort', abandon, { once: true })
+  })
 
   try {
     const result = await Promise.race([attempt, abandoned.promise])
@@ -248,7 +248,6 @@ export async function untilStopped<Result>(
 
     return result
   } finally {
-    signal.removeEventListener('abort', abandon)
     clearTimeout(timer ?? undefined)
   }
 }

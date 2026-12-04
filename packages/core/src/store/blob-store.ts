@@ -42,7 +42,7 @@ async function bytesOf(body: BlobBody) {
     return new Uint8Array(body.buffer, body.byteOffset, body.byteLength)
   }
 
-  return new Uint8Array(await new Response(body).arrayBuffer())
+  return new Response(body).bytes()
 }
 
 function contentTypeOf(body: BlobBody, contentType: string | undefined) {

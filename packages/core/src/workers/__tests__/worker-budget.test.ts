@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { definePlugin } from '@tanstack/ai-harness'
 import { fakeText } from '@tanstack/ai/testing'
 import { EntrySkillLimits } from '#/budget/limits.ts'
@@ -30,7 +30,6 @@ import {
   WORK_ON_A_BRANCH
 } from './worker-fixtures.ts'
 import {
-  closeWorkerTestbed,
   liveSandboxKeys,
   openWorkers,
   openWorkerTestbed,
@@ -41,12 +40,8 @@ import {
 } from './worker-testbed.ts'
 
 describe('the budget of a worker', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed({ hasEntrySkill: true })
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed({ hasEntrySkill: true })
   })
 
   it('takes the limits that a plugin gives its entry skill', async () => {
@@ -238,8 +233,8 @@ describe('the budget of a worker', () => {
 describe('a worker stopped at its budget', () => {
   let origin: Awaited<ReturnType<typeof createOrigin>>
 
-  beforeAll(async () => {
-    await openWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   beforeEach(async () => {
@@ -248,10 +243,6 @@ describe('a worker stopped at its budget', () => {
     return async () => {
       await origin.destroy()
     }
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
   })
 
   it('saves the changes of a turn that stops at its budget, and finds them on an answer after a host restart', async () => {
@@ -463,12 +454,8 @@ describe('a worker stopped at its budget', () => {
 })
 
 describe('the traces of a worker', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('traces its turn as one harness operation and one chat trace joined by its run, with a span per model call and per tool call, each tagged with its name and its task', async () => {

@@ -1,3 +1,4 @@
+import { openAsBlob } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -115,8 +116,8 @@ export const createBrandServer = ({
       logoType !== undefined &&
       pathname === brandOf({ name: '', logo }).logoUrl
     ) {
-      return new Response(await readFile(logo), {
-        headers: { 'content-type': logoType, 'cache-control': NO_CACHE }
+      return new Response(await openAsBlob(logo, { type: logoType }), {
+        headers: { 'cache-control': NO_CACHE }
       })
     }
 

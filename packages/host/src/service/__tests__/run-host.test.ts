@@ -43,4 +43,17 @@ describe('runHost', () => {
     await expect(failure).rejects.toBe(crash)
     expect(lines).toStrictEqual([])
   })
+
+  it('hands the host the signal that stops it, even one sent during its start', async () => {
+    const { log } = recordErrors()
+    const stopped: NodeJS.Signals[] = []
+
+    const run = runHost(async (stop) => {
+      stopped.push(await stop)
+    }, log)
+    process.emit('SIGTERM')
+    await run
+
+    expect(stopped).toStrictEqual(['SIGTERM'])
+  })
 })

@@ -4,10 +4,10 @@ import { memoryPersistence } from '@tanstack/ai-persistence'
 import { fakeText } from '@tanstack/ai/testing'
 import {
   SEND_FILE_TOOL,
-  SENT_FILE_EVENT,
   SENT_FILE_MAX_BYTES,
   sendFiles,
-  sentFileOfEvent,
+  sentFileActivity,
+  sentFileOfChunk,
   type ReadAgentFile,
   type SentFile
 } from '#/files/send-files.ts'
@@ -58,24 +58,29 @@ async function sendFile({ input, readFile = vi.fn() }: SendFileParams) {
     await host.close()
   })
   const session = await host.open(harness, { threadId: 'thread-1' })
-  session.onEvent('CUSTOM', ({ event }) => {
-    if (event.name === SENT_FILE_EVENT) {
-      events.push(sentFileOfEvent(event.value))
-    }
+  session.onEvent('ACTIVITY_SNAPSHOT', ({ event }) => {
+    events.push(sentFileOfChunk(event))
   })
   session.onEvent('TOOL_CALL_RESULT', ({ event }) => {
     results.push(JSON.stringify(event.content))
   })
 
   await session.send('Send me the file.')
+  const kept = (session.snapshot().activities ?? [])
+    .filter(({ activityType }) => {
+      return activityType === sentFileActivity.activityType
+    })
+    .map(({ content }) => {
+      return content
+    })
   await session.close()
 
-  return { stored, events, result: results.join('\n'), readFile }
+  return { stored, events, kept, result: results.join('\n'), readFile }
 }
 
 describe('the send_file tool', () => {
-  it('keeps a file written as text, and hands its key to the chat', async () => {
-    const { stored, events, result } = await sendFile({
+  it('keeps a file written as text, and hands its key to the chat in a row of the session', async () => {
+    const { stored, events, kept, result } = await sendFile({
       input: { name: 'deck.html', content: '<h1>Q4</h1>' }
     })
 
@@ -89,6 +94,7 @@ describe('the send_file tool', () => {
     expect(events).toStrictEqual([
       { key: 'sent-files/thread-1/1', name: 'deck.html' }
     ])
+    expect(kept).toStrictEqual(events)
     expect(result).toContain('deck.html is sent to the person.')
   })
 

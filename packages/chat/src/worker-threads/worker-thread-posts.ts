@@ -1,6 +1,7 @@
+import type { StreamChunk } from '@tanstack/ai'
 import type { PluginState } from '@tanstack/ai-harness'
-import { SENT_FILE_EVENT, sentFileOfEvent } from '@workcell/core'
-import { CARD_EVENT, cardOfEvent } from '#/cards/card-event.ts'
+import { sentFileOfChunk } from '@workcell/core'
+import { cardOfChunk } from '#/cards/card-activity.ts'
 import type {
   ChatIdentity,
   ChatMessage,
@@ -51,18 +52,17 @@ export async function postQuestions(
   }
 }
 
-export async function messageOfEvent(
-  name: string,
-  value: unknown,
+export async function messageOfChunk(
+  chunk: StreamChunk,
   sentFiles?: SentFileSource
 ): Promise<ChatMessage | undefined> {
-  const card = name === CARD_EVENT ? cardOfEvent(value) : undefined
+  const card = cardOfChunk(chunk)
 
   if (card !== undefined) {
     return { card }
   }
 
-  const sentFile = name === SENT_FILE_EVENT ? sentFileOfEvent(value) : undefined
+  const sentFile = sentFileOfChunk(chunk)
   const files =
     sentFile === undefined ? [] : await takeUploads(sentFiles, [sentFile])
 

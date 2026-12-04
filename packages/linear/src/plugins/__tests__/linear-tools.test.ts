@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { toolDefinition, type TextOptions } from '@tanstack/ai'
 import {
@@ -178,15 +178,15 @@ describe('the Linear tools', () => {
   beforeAll(async () => {
     network.listen({ onUnhandledFrame: 'error' })
     hostFree = await createHostFreeSandbox()
+
+    return async () => {
+      network.close()
+      await hostFree.destroy()
+    }
   })
 
   beforeEach(() => {
     linearCalls.length = 0
-  })
-
-  afterAll(async () => {
-    network.close()
-    await hostFree.destroy()
   })
 
   it('gives the model the Linear tools of a worker, and hides the others, in bypass mode', async () => {

@@ -25,11 +25,11 @@ const DZ = (s: string): Int32Array => {
     }
     return out
 }
-const GROUP_COUNT = 209
+const GROUP_COUNT = 184
 const customValidatorNames: string[] = []
-const edgeStart = PS(U("D04000052000021500000002212002000003200002120021200001300022002100:201000200000000302000600000022010301400010120052022020012002000003002030020010100"))
-const labelStart = PS(U(":1118411151111111911465811319;34411111115122343323313211112214411111152226311311111111711616341111111132745111111123411364341321112444432252455117:"))
-const labelText = "@containerabcdurationeasefghinsetlmoprstunderlinewzlignnimatespectuto-rowsaglurorightnessckdrop-blursisrderttom-blrtyoursorlnt-spantartainentillexontlterapr-xyidow-colsrows-sxyeiadingftnest-clampax-bein-lrstxyhw-screenhwpacityrutlinederiginblrtxyioghtng-offsettateundedw-blrtl-spantartchizepace-xtartaleroll-barmypxy-thumbrackadowrinkextoprackingnsformitionlate-xy-offsetill-change"
+const edgeStart = PS(U("D04000042000021400000221200200000320000212001200013000220010910002000000030006000000220030140000120052020120020000030020202001000"))
+const labelStart = PS(U(":111841115111111191146581131;344111111512234332331323111144111113526411311111711656111111113245111111234113643433244443225255117"))
+const labelText = "@containerabcdurationeasefghinsetlmoprstunderlinewzlignnimatespectuto-rowsaglurockdrop-blursisrderttom-blrtoursorlnt-spantartainentillexontlteraprid-xy-colsrows-sxyeineadingft-clampax-wbein-lstxy-screenhwpacityriginutlineblrtxyioghtngtateundedw-blrt-spantartchizepace-xtartaleroll-pxbar-thumbrackadowrinkextoprackingnsitionlate-xy-offset"
 // pre-order tree: targets derived from edge counts via subtree sizes
 const edgeTarget = (() => {
     const N = edgeStart.length - 1
@@ -48,21 +48,21 @@ const edgeTarget = (() => {
     }
     return out
 })()
-const nodeGroup = U("020000000700:0;0=>@AC00000000000000000N0000000000W000000000000000000c0000000000000000q0000000000{0000000000000000000000000000000000±0000", 1)
+const nodeGroup = U("020000000700:0;0=>?@0000000000000000J00000000000000000000000\\0000000000000h0000000000r00u0vwxy00000000000000000000000000¡000", 1)
 // vlists = op-pattern pool + per-list refs; the engine indexes these directly
 const vlistPat = PS(U("1233353634333535136"))
-const vlistOps = U("932423325832483250325B:0325B:4325532632542H<C=153;8432588GA8B:032")
-const vlistRef = U("01112345647878789:;;111:161<=333;;:9999939>139?@339?333333:;173333333976:444444;;:33366A:93B911199:?1;")
-const vlistGroup = DZ("020202020020020020000200200200200200200200200200200200200020020020020202020020200202002020020020020020020020020002000200020002000200200020020200200020000020020020002000020020020020020020020020020200200200200200200200200200200020020020020020020020020020020020020020020020020020020020020020002002002002000202020200020002002000020200")
+const vlistOps = U("932423325832483250325B:0325B:4325632532542H<C=153;8432588GA8B:032")
+const vlistRef = U("0111234564788889::111;161<=333::9999939>3?@339?33333;17333333397;44444::;366A;93B91199;?:")
+const vlistGroup = DZ("02020202002002002000020020020020020020020020020002002002020202002020020200202002002002002002002000200020002000200020020002002002000002002002000200002002002002002002002020020020020020020020020020020002002002002002002002002002002002002002002002002002000200200200200020202000200020020000200")
 // nodeVlist rebuilt sparse: (anchor deltas, vlist ids)
 const nodeVlist = (() => {
-    const out = new Int32Array(148).fill(-1)
-    const A = DZ("024222622244222222642422226222442822224226262242222422222224422222222262242422222426642624222242442424222")
-    const V = DZ("0222222222222222222022222222222222222222222222222222222222222222222222222222222220222222222222222222222")
+    const out = new Int32Array(129).fill(-1)
+    const A = DZ("02422262224422226424222262224426222422624222224222222422222222262424222242646242222424442422")
+    const V = DZ("022222222222222220222222222222222222222222222222222222222222222222222222022222222222222222")
     for (let i = 0; i < A.length; i++) out[A[i]!] = V[i]!
     return out
 })()
-const SETS = "container | block contents flow-root hidden inline inline-block inline-flex inline-grid inline-table table table-caption table-cell table-column table-column-group table-footer-group table-header-group table-row table-row-group| not-sr-only sr-only|isolat e ion-auto|object- contain cover fill none scale-down|overflow- auto clip hidden scroll visible|overflow-x- auto clip hidden scroll visible|overflow-y- auto clip hidden scroll visible|overscroll- auto contain none|overscroll-x- auto contain none| absolute fixed relative static sticky| collapse invisible visible|justify- around baseline between center center-safe end end-safe evenly normal start stretch|justify-items- center center-safe end end-safe normal start stretch|justify-self- auto center center-safe end end-safe start stretch|items- baseline baseline-last center center-safe end end-safe start stretch|self- auto baseline baseline-last center center-safe end end-safe start stretch|place-content- around baseline between center center-safe end end-safe evenly start stretch|place-items- baseline center center-safe end end-safe start stretch| proportional-nums tabular-nums| no-underline overline|truncate |whitespace- break-spaces normal nowrap pre pre-line pre-wrap|break- all keep normal words|wrap- anywhere break-word normal|mix-blend- color color-burn color-dodge darken difference exclusion hard-light hue lighten luminosity multiply normal overlay plus-darker plus-lighter saturation screen soft-light|table- auto fixed|caption- bottom top|appearance- auto none|field-sizing- content fixed|pointer-events- auto none|resize  -none -x -y|snap- align-none center end start|snap- both none x y|snap- mandatory proximity|touch- auto manipulation none|select- all auto none text| normal size| baseline bottom middle sub super text-bottom text-top top| accordion-down accordion-up bounce caret-blink collapsible-down collapsible-up in none out ping pulse signal spin| auto square video| auto fr gutter max min px|none | auto full gutter measure panel panel-aside px|clip- border content padding text|blend- color color-burn color-dodge darken difference exclusion hard-light hue lighten luminosity multiply normal overlay saturation screen soft-light| dashed dotted double hidden none solid| collapse separate| auto full gutter px|auto |full | content none strict| around baseline between center center-safe end end-safe evenly normal start stretch| alias all-scroll auto cell col-resize context-menu copy crosshair default e-resize ew-resize grab grabbing help move n-resize ne-resize nesw-resize no-drop none not-allowed ns-resize nw-resize nwse-resize pointer progress row-resize s-resize se-resize sw-resize text vertical-text w-resize wait zoom-in zoom-out|initial | in in-out initial linear out out-strong| col col-reverse row row-reverse| nowrap wrap wrap-reverse| auto initial none| black bold extrabold extralight light medium normal semibold thin| gutter px| none subgrid| auto dvh dvw fit full gutter lh lvh lvw max min px screen svh svw| gutter loose none normal px relaxed snug tight|through |item | decimal disc none| auto gutter px| auto dvh dvw fit full gutter lh lvh lvw max min none px screen svh svw| auto dvh dvw fit full gutter lvh lvw max measure min none panel panel-aside prose px svh svw| auto dvh dvw fit full gutter lvh lvw max measure min none panel panel-aside px screen svh svw| first last none| bottom bottom-left bottom-right center left left-bottom left-top right right-bottom right-top top top-left top-right| 2xl 3xl 4xl full lg md none sm xl|gutter- auto both stable| auto none thin| inner none| auto dvh dvw fit full gutter lvh lvw max min px svh svw| base label| center end justify left right start| clip ellipsis| balance nowrap pretty wrap| normal tight tighter wide wider widest| cpu gpu none| all colors none opacity shadow transform| full gutter px| auto dvh dvw fit full gutter lvh lvw max measure min panel panel-aside px screen svh svw| auto contents scroll transform".split('|').map((s) => {
+const SETS = "container | block contents flow-root hidden inline inline-block inline-flex inline-grid inline-table list-item table table-caption table-cell table-column table-column-group table-footer-group table-header-group table-row table-row-group| not-sr-only sr-only|isolat e ion-auto|object- contain cover fill none scale-down|overflow- auto clip hidden scroll visible|overflow-x- auto clip hidden scroll visible|overflow-y- auto clip hidden scroll visible|overscroll- auto contain none|overscroll-x- auto contain none| absolute fixed relative static sticky| collapse invisible visible|justify- around baseline between center center-safe end end-safe evenly normal start stretch|justify-items- center center-safe end end-safe normal start stretch|justify-self- auto center center-safe end end-safe start stretch|items- baseline baseline-last center center-safe end end-safe start stretch|self- auto baseline baseline-last center center-safe end end-safe start stretch|place-items- baseline center center-safe end end-safe start stretch| proportional-nums tabular-nums| no-underline overline|truncate |whitespace- break-spaces normal nowrap pre pre-line pre-wrap|break- all keep normal words|wrap- anywhere break-word normal|mix-blend- color color-burn color-dodge darken difference exclusion hard-light hue lighten luminosity multiply normal overlay plus-darker plus-lighter saturation screen soft-light|table- auto fixed|caption- bottom top|pointer-events- auto none|resize  -none -x -y|snap- align-none center end start|snap- both none x y|snap- mandatory proximity|select- all auto none text| normal size| baseline bottom middle sub super text-bottom text-top top| accordion-down accordion-up bounce caret-blink collapsible-down collapsible-up in none out ping pulse signal spin| auto square video| auto fr gutter max min px|none | auto full gutter measure panel panel-aside px|clip- border content padding text|blend- color color-burn color-dodge darken difference exclusion hard-light hue lighten luminosity multiply normal overlay saturation screen soft-light| dashed dotted double hidden none solid| auto full gutter px|auto |full | content none strict| around baseline between center center-safe end end-safe evenly normal start stretch| alias all-scroll auto cell col-resize context-menu copy crosshair default e-resize ew-resize grab grabbing help move n-resize ne-resize nesw-resize no-drop none not-allowed ns-resize nw-resize nwse-resize pointer progress row-resize s-resize se-resize sw-resize text vertical-text w-resize wait zoom-in zoom-out|initial | in in-out initial linear out out-strong| col col-reverse row row-reverse| nowrap wrap wrap-reverse| auto initial none| black bold extrabold extralight light medium normal semibold thin| gutter px| none subgrid| auto dvh dvw fit full gutter lh lvh lvw max min px screen svh svw| gutter loose none normal px relaxed snug tight|through | auto gutter px| auto dvh dvw fit full gutter lvh lvw max measure min none panel panel-aside prose px svh svw| auto dvh dvw fit full gutter lh lvh lvw max min none px screen svh svw| auto dvh dvw fit full gutter lvh lvw max measure min none panel panel-aside px screen svh svw| bottom bottom-left bottom-right center left left-bottom left-top right right-bottom right-top top top-left top-right| 2xl 3xl 4xl full lg md none sm xl|gutter- auto both stable| auto none thin| inner none| auto dvh dvw fit full gutter lvh lvw max min px svh svw| base label| center end justify left right start| clip ellipsis| balance nowrap pretty wrap| normal tight tighter wide wider widest| all colors none opacity shadow transform| full gutter px| auto dvh dvw fit full gutter lvh lvw max measure min panel panel-aside px screen svh svw".split('|').map((s) => {
     const tails = s.split(' ')
     const prefix = tails.shift()!
     for (let i = 0; i < tails.length; i++) {
@@ -70,14 +70,14 @@ const SETS = "container | block contents flow-root hidden inline inline-block in
     }
     return tails
 })
-const AA = DZ("0000000000000000000000000000000000000242226220240>84242022262200244282424226242202424242222222822222222268242222242664220:42240002442424222")
-const AG = DZ("Ĉ222222222222222222222222222222222222ō222222ń2Łń2ı40222Īħ2222Ģ2ġ2422224222222ÖÓ®«222222222222242âÛ222222282222222022222°2«42¦cf£222222222")
-const AS = DZ("022222222222222222222222222222222222222222222258222214AD222I0L222200202K000NMP[^2222302450000082cL000000G;n00000_21=T00L222QGl222qt2220wz2{")
-const litAnchor = new Int32Array(686)
-const litGroup = new Int32Array(686)
-const litPool = new Int32Array(686)
+const AA = DZ("00000000000000000000000000000000024222622024<642420222622002442622242262222242422222262222222266242222426420:422400024442422")
+const AG = DZ("ê22222222222222222222222222222222ħ222222Ğ2ěĞď20222Ċć2222Ă2ā2422222222222À½222222222224ÌÅ222222262222220222¢242[^2222222")
+const AS = DZ("0222222222222222222222222222222222222222225822214?B222G0J222200202K000NMPY\\21042500008[J000000G9f0000Y21;RF222KGf222kn220orq")
+const litAnchor = new Int32Array(622)
+const litGroup = new Int32Array(622)
+const litPool = new Int32Array(622)
 let poolText = ''
-const poolOffsets = new Int32Array(736)
+const poolOffsets = new Int32Array(686)
 {
     const tailRef = new Map()
     let nextRef = 0
@@ -100,11 +100,11 @@ const poolOffsets = new Int32Array(736)
     }
 }
 // conflict adjacency (engine builds claim bitmask CSR at init)
-const adjGid = DZ("0D2>:>6>4264F2<:2<2222:22:4R6FP")
-const adjStart = PS(U("1::4432:442:44:44>2222444212213"))
-const adjTgt = DZ("2ƐŭŰ222Ź152Ƃ22222ƃƆ2ƍż2Ź7Ʋ222ǁn¥2>2Ė2ěĞ«ad7ĞÝgĒ2©Íä8259Ē2ć3984981Č2ć=X2â222ë132ê2é1î2ë5ú2Ý132ä222ãæ2212éê32çæP22222222222ï³:¼24Dv22")
-const patGid = U("")
-const patTgt = U("\\")
+const adjGid = DZ("0D2@>6<4262B2::2:22228:4N6D")
+const adjStart = PS(U("1::432:442:44:44>2222421221"))
+const adjTgt = DZ("2Ů22222ś132Ţ222222222:222Əļ©2<2ø2ýĀY`7ĀÇ_ô2¹Ì8257ú2ñôÿ827þ÷ô2ñ;T2Î222×132Ö2Õ1Ú2×5è2Í132Ô222222212563232V222ß¡:¨24vH")
+const patGid = U("")
+const patTgt = U("W")
 const postfixLookupGroups = U("1")
 const orderSensitiveModifiers = "* ** after backdrop before details-content file first-letter first-line marker placeholder selection"
 export default {

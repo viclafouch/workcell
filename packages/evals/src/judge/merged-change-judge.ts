@@ -4,6 +4,7 @@ import {
   type JsonValue,
   type JudgeHarness
 } from 'vitest-evals'
+import { z } from 'zod'
 import { boolean, decide, type AnyEvaluateAdapter } from '@tanstack/ai'
 import type { EvalCase } from '#/cases/eval-case.ts'
 import { InfrastructureError } from '#/trial/infrastructure-error.ts'
@@ -14,17 +15,16 @@ const VERDICT = 'verdict'
 export const MERGED_CHANGE_RUBRIC =
   'A person merged `merged` to solve `task`. Does `trial` solve the task as well as `merged` on what tests cannot check: the same scope, no unrelated edit, and names and structure a reviewer of this repository would accept? A different but equally good change counts as yes.'
 
+const verdictSchema = z.object({ probability: z.number() })
+
 function probabilityOf(verdict: JsonValue | undefined) {
-  if (
-    typeof verdict === 'object' &&
-    verdict !== null &&
-    !Array.isArray(verdict) &&
-    typeof verdict.probability === 'number'
-  ) {
-    return verdict.probability
+  const parsed = verdictSchema.safeParse(verdict)
+
+  if (!parsed.success) {
+    throw new Error('The judge harness answered with no probability.')
   }
 
-  throw new Error('The judge harness answered with no probability.')
+  return parsed.data.probability
 }
 
 export function decideJudgeHarness(adapter: AnyEvaluateAdapter): JudgeHarness {

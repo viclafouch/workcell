@@ -14,15 +14,8 @@ export {
   createPullRequestWatcher,
   type WatchedWorker
 } from './pull-requests/pull-request-watcher.ts'
-export {
-  createReviewThreadWriter,
-  type ReviewThreadWriter
-} from './api/review-thread-writer.ts'
-export { refuseFinishWithAnOpenPullRequest } from './plugins/finish-refusals.ts'
-export { pullRequestMergeGate } from './plugins/merge-gate.ts'
+export { pullRequestPlugins } from './plugins/pull-request-plugins.ts'
 export { GITHUB_TOOL_NAMES, githubTools } from './plugins/github-tools.ts'
-export { taskPullRequest } from './plugins/task-pull-request.ts'
-export { reviewThreadTools } from './plugins/review-threads.ts'
 export {
   PULL_REQUEST_LINES,
   type EndedPullRequest,

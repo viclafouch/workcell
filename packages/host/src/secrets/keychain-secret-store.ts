@@ -1,11 +1,15 @@
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
-import { text } from 'node:stream/consumers'
+import { z } from 'zod'
+import { execFileAsync } from '#/exec-file.ts'
 import type { SecretStore } from './secret-store.ts'
 
 const SECURITY_BINARY = '/usr/bin/security'
 
 const ITEM_NOT_FOUND_EXIT_CODE = 44
+
+const securityFailureSchema = z.object({
+  code: z.unknown(),
+  stderr: z.string().optional()
+})
 
 export type KeychainParams = {
   appName: string
@@ -23,42 +27,42 @@ export function createKeychainSecretStore<Name extends string>({
   }
 
   const read = async (name: Name) => {
-    const security = spawn(
-      SECURITY_BINARY,
-      ['find-generic-password', ...toItemArguments(name), '-w'],
-      { stdio: ['ignore', 'pipe', 'pipe'] }
-    )
-    const [password, securityError] = await Promise.all([
-      text(security.stdout),
-      text(security.stderr),
-      once(security, 'close')
-    ])
+    try {
+      const { stdout } = await execFileAsync(SECURITY_BINARY, [
+        'find-generic-password',
+        ...toItemArguments(name),
+        '-w'
+      ])
 
-    if (security.exitCode === ITEM_NOT_FOUND_EXIT_CODE) {
-      return
-    }
+      return stdout.replace(/\n$/u, '')
+    } catch (error) {
+      const { code, stderr } = securityFailureSchema.parse(error)
 
-    if (security.exitCode !== 0) {
+      if (code === ITEM_NOT_FOUND_EXIT_CODE) {
+        return
+      }
+
       throw new Error(
-        `The Keychain refused to give the secret ${name}: ${securityError.trim()}`
+        `The Keychain refused to give the secret ${name}: ${stderr?.trim()}`,
+        { cause: error }
       )
     }
-
-    return password.replace(/\n$/u, '')
   }
 
   const write = async (name: Name, value: string) => {
-    const security = spawn(SECURITY_BINARY, ['-i'], {
-      stdio: ['pipe', 'ignore', 'pipe']
-    })
+    const security = execFileAsync(SECURITY_BINARY, ['-i'])
     const hexValue = Buffer.from(value, 'utf8').toString('hex')
-    security.stdin.end(
+    security.child.stdin?.end(
       `add-generic-password -U ${toItemArguments(name).join(' ')} -X ${hexValue}\n`
     )
-    const [securityError] = await Promise.all([
-      text(security.stderr),
-      once(security, 'close')
-    ])
+    let securityError = ''
+
+    try {
+      await security
+    } catch (error) {
+      securityError = securityFailureSchema.parse(error).stderr ?? ''
+    }
+
     const stored = await read(name)
 
     if (stored !== value) {

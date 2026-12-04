@@ -28,6 +28,7 @@ export { defineLaunchAgent, runServiceCommand } from './service/launch-agent.ts'
 export { runSetSecretCommand } from './secrets/set-secret-command.ts'
 export { keepMachineAwake } from './service/keep-awake.ts'
 export { runHost } from './service/run-host.ts'
+export { parseHostEnv } from './host-env.ts'
 export { type HttpRoute, openHttpLayer } from './service/http-layer.ts'
 export { liveViewUrl, readLiveView } from './service/live-view.ts'
 export {

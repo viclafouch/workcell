@@ -1,12 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi
-} from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
 import { SENDER_REFUSAL } from '#/host/allowed-senders.ts'
 import { FILES_ANSWER } from '#/prompts/worker.ts'
@@ -31,7 +23,6 @@ import {
   WORK_ON_A_BRANCH
 } from './worker-fixtures.ts'
 import {
-  closeWorkerTestbed,
   endStateOf,
   liveSandboxKeys,
   openWorkers,
@@ -45,8 +36,8 @@ import {
 describe('the end of a worker from the host', () => {
   let origin: Awaited<ReturnType<typeof createOrigin>>
 
-  beforeAll(async () => {
-    await openWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   beforeEach(async () => {
@@ -55,10 +46,6 @@ describe('the end of a worker from the host', () => {
     return async () => {
       await origin.destroy()
     }
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
   })
 
   it('ends a worker with no model call: its report, its sandbox, its saved changes and its archive', async () => {
@@ -193,8 +180,8 @@ describe('the end of a worker from the host', () => {
 describe('a host stop', () => {
   let origin: Awaited<ReturnType<typeof createOrigin>>
 
-  beforeAll(async () => {
-    await openWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   beforeEach(async () => {
@@ -203,10 +190,6 @@ describe('a host stop', () => {
     return async () => {
       await origin.destroy()
     }
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
   })
 
   it('saves the changes of the turn that a host stop cuts, leaves no sandbox, and runs the turn again after the restart', async () => {
@@ -275,12 +258,8 @@ describe('a host stop', () => {
 })
 
 describe('the wake of a worker', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('wakes a sleeping worker once for one input id, also after a host restart', async () => {
@@ -373,12 +352,8 @@ describe('the wake of a worker', () => {
 })
 
 describe('the thread of a worker', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('answers the question of the worker with a message, and the worker goes on', async () => {

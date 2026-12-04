@@ -1,12 +1,11 @@
 import 'reflect-metadata'
-import { randomBytes } from 'node:crypto'
+import { KeyObject, randomBytes } from 'node:crypto'
 import {
   BasicConstraintsExtension,
   ExtendedKeyUsage,
   ExtendedKeyUsageExtension,
   KeyUsageFlags,
   KeyUsagesExtension,
-  PemConverter,
   SubjectAlternativeNameExtension,
   SubjectKeyIdentifierExtension,
   X509CertificateGenerator
@@ -107,10 +106,11 @@ export async function issueCertificate(
       )
     ]
   })
-  const privateKey = await crypto.subtle.exportKey('pkcs8', keys.privateKey)
-
   return {
     certificate: certificate.toString('pem'),
-    privateKey: PemConverter.encode(privateKey, 'PRIVATE KEY')
+    privateKey: KeyObject.from(keys.privateKey).export({
+      type: 'pkcs8',
+      format: 'pem'
+    })
   }
 }

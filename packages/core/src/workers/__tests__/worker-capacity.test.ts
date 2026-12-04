@@ -1,4 +1,4 @@
-import { afterAll, assert, beforeAll, describe, expect, it } from 'vitest'
+import { assert, beforeAll, describe, expect, it } from 'vitest'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { NoFreePlaceError } from '#/workers/workers.ts'
 import {
@@ -11,7 +11,6 @@ import {
 } from './worker-fixtures.ts'
 import {
   askOrchestrator,
-  closeWorkerTestbed,
   openWorkers,
   openWorkerTestbed
 } from './worker-testbed.ts'
@@ -24,11 +23,9 @@ const SECOND_TICKET = {
 }
 
 describe('the capacity of a project', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
-
-  afterAll(closeWorkerTestbed)
 
   it('refuses a new worker once every place is taken, and still answers the worker of a task it already runs', async () => {
     const url = await createMigratedDatabase()

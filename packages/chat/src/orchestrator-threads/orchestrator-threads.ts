@@ -5,16 +5,14 @@ import {
   type StreamChunk,
   type Thread
 } from 'chat'
-import { z } from 'zod'
 import { EventType, type StreamChunk as TurnEvent } from '@tanstack/ai'
 import {
-  BUDGET_END_EVENT,
-  SENT_FILE_EVENT,
-  sentFileOfEvent,
+  budgetEndOfChunk,
+  sentFileOfChunk,
   type Orchestrator,
   type SentFile
 } from '@workcell/core'
-import { CARD_EVENT, cardOfEvent } from '#/cards/card-event.ts'
+import { cardOfChunk } from '#/cards/card-activity.ts'
 import type {
   ChatPrompt,
   OrchestratorRoute
@@ -25,8 +23,6 @@ import { splitAtSafeSpace } from '#/connection/text-links.ts'
 import { takeUploads, type SentFileSource } from '#/files/sent-file-uploads.ts'
 import { CHAT_LINES, type ChatLines } from '#/prompts/chat.ts'
 import { createTurnPlan } from './turn-plan.ts'
-
-const budgetEndSchema = z.object({ message: z.string() })
 
 type ThreadLog = {
   info: LogLine
@@ -234,24 +230,18 @@ export function createOrchestratorThreads({
 
       plan.onEvent(event)
 
-      if (event.type === EventType.CUSTOM && event.name === BUDGET_END_EVENT) {
-        ending.budgetEnd = budgetEndSchema.safeParse(event.value).data?.message
+      ending.budgetEnd ??= budgetEndOfChunk(event)
+
+      const card = cardOfChunk(event)
+
+      if (card !== undefined) {
+        cards.push(card)
       }
 
-      if (event.type === EventType.CUSTOM && event.name === CARD_EVENT) {
-        const card = cardOfEvent(event.value)
+      const sentFile = sentFileOfChunk(event)
 
-        if (card !== undefined) {
-          cards.push(card)
-        }
-      }
-
-      if (event.type === EventType.CUSTOM && event.name === SENT_FILE_EVENT) {
-        const sentFile = sentFileOfEvent(event.value)
-
-        if (sentFile !== undefined) {
-          filesOfTurn.push(sentFile)
-        }
+      if (sentFile !== undefined) {
+        filesOfTurn.push(sentFile)
       }
     }
 

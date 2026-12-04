@@ -1,12 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi
-} from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   APP_TICKET,
   fakeLinear,
@@ -23,13 +15,13 @@ import {
 describe('the ticket poller under a capacity', () => {
   beforeAll(() => {
     network.listen({ onUnhandledFrame: 'error' })
+
+    return () => {
+      network.close()
+    }
   })
 
   beforeEach(resetFakeLinear)
-
-  afterAll(() => {
-    network.close()
-  })
 
   it('runs as many workers as the capacity, and keeps the other fakeLinear.tickets in the queue, untouched', async () => {
     fakeLinear.tickets = fiveWaitingTickets()

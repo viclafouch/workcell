@@ -38,21 +38,16 @@ export function chatThreadContexts(adapter: Adapter) {
   const users = new Map<string, Promise<UserInfo | null>>()
   const readings = new Map<string, Promise<ChatThreadContext>>()
 
-  const userOf = async (userId: string) => {
-    const known = users.get(userId)
-
-    if (known !== undefined) {
-      return known
+  const fetchUser = async (userId: string) => {
+    try {
+      return (await adapter.getUser?.(userId)) ?? null
+    } catch {
+      return null
     }
+  }
 
-    const user = (async () => {
-      try {
-        return (await adapter.getUser?.(userId)) ?? null
-      } catch {
-        return null
-      }
-    })()
-    users.set(userId, user)
+  const userOf = async (userId: string) => {
+    const user = users.getOrInsertComputed(userId, fetchUser)
 
     if ((await user) === null) {
       users.delete(userId)
@@ -139,10 +134,7 @@ export function chatThreadContexts(adapter: Adapter) {
   }
 
   const describe = (threadId: string) => {
-    const reading = readings.get(threadId) ?? readOnce(threadId)
-    readings.set(threadId, reading)
-
-    return reading
+    return readings.getOrInsertComputed(threadId, readOnce)
   }
 
   return { bot, describe }

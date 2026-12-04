@@ -1,4 +1,4 @@
-import { afterAll, assert, beforeAll, describe, expect, it } from 'vitest'
+import { assert, beforeAll, describe, expect, it } from 'vitest'
 import type { createSecrets } from '@tanstack/ai-sandbox'
 import { startSkillServer } from '#/skills/__tests__/skill-server.ts'
 import {
@@ -12,11 +12,7 @@ import {
   SkillPrefixConflictError
 } from '#/workcell.ts'
 import { MIGRATE_COMMAND, REPOSITORY } from './worker-fixtures.ts'
-import {
-  closeWorkerTestbed,
-  openWorkers,
-  openWorkerTestbed
-} from './worker-testbed.ts'
+import { openWorkers, openWorkerTestbed } from './worker-testbed.ts'
 
 type SecretsModule = { createSecrets: typeof createSecrets }
 
@@ -44,11 +40,9 @@ async function secretsOfASecondSandboxCopy(values: Record<string, string>) {
 }
 
 describe('the start of a Workcell', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
-
-  afterAll(closeWorkerTestbed)
 
   it('refuses a schema with a pending migration, and names the command that applies it', async () => {
     const url = await createDatabase()

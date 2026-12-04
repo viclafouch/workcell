@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { createHarnessHost } from '@tanstack/ai-harness'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { fakeText } from '@tanstack/ai/testing'
@@ -58,10 +58,10 @@ async function systemPromptOf(metadata: WorkerMetadata) {
 describe('the issue of a task', () => {
   beforeAll(async () => {
     hostFree = await createHostFreeSandbox()
-  })
 
-  afterAll(async () => {
-    await hostFree.destroy()
+    return async () => {
+      await hostFree.destroy()
+    }
   })
 
   it('names the issue of the task, and the line that closes it on merge', async () => {

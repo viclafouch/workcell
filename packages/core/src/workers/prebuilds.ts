@@ -1,3 +1,4 @@
+import { addAbortListener } from 'node:events'
 import type { WorkerLogger } from './lifecycle.ts'
 
 export type Prebuild = {
@@ -7,16 +8,11 @@ export type Prebuild = {
 
 async function untilAborted(work: Promise<void>, signal: AbortSignal) {
   const aborted = Promise.withResolvers<never>()
-  const abort = () => {
+  using _abortListener = addAbortListener(signal, () => {
     aborted.reject(signal.reason)
-  }
-  signal.addEventListener('abort', abort, { once: true })
+  })
 
-  try {
-    await Promise.race([work, aborted.promise])
-  } finally {
-    signal.removeEventListener('abort', abort)
-  }
+  await Promise.race([work, aborted.promise])
 }
 
 export const PREBUILD_LIMIT_MS = 3_000_000

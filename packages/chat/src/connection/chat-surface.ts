@@ -68,21 +68,14 @@ export function createChatSurface({
   const queues = new Map<string, AsyncQueuer<QueuedCall>>()
 
   const queueOf = (channelId: string) => {
-    const known = queues.get(channelId)
-
-    if (known !== undefined) {
-      return known
-    }
-
-    const queue = new AsyncQueuer<QueuedCall>(
-      async (call) => {
-        await call()
-      },
-      { wait: POST_INTERVAL_MS }
-    )
-    queues.set(channelId, queue)
-
-    return queue
+    return queues.getOrInsertComputed(channelId, () => {
+      return new AsyncQueuer<QueuedCall>(
+        async (call) => {
+          await call()
+        },
+        { wait: POST_INTERVAL_MS }
+      )
+    })
   }
 
   const paced = <Result>(channelId: string, call: () => Promise<Result>) => {

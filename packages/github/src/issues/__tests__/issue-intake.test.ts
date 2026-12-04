@@ -1,12 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi
-} from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   failingWorkers,
   fakeGithub,
@@ -22,13 +14,13 @@ const SITE_ISSUE = 12
 describe('the GitHub issue intake', () => {
   beforeAll(() => {
     network.listen({ onUnhandledFrame: 'error' })
+
+    return () => {
+      network.close()
+    }
   })
 
   beforeEach(resetFakeGithub)
-
-  afterAll(() => {
-    network.close()
-  })
 
   it('starts the worker of an issue a starter labelled, on the repository of the issue, with the issue as its task', async () => {
     fakeGithub.issues = [{ repository: 'acme/site', number: SITE_ISSUE }]

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect } from 'vitest'
+import { beforeAll, describe, expect } from 'vitest'
 import { describeEval, type TranscriptEvent } from 'vitest-evals'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
 import { createMigratedDatabase, TEST_STARTER } from '@workcell/core/testing'
@@ -55,11 +55,11 @@ describe('a trial of the eval set', () => {
   beforeAll(async () => {
     testbed = await openTrialTestbed(await createMigratedDatabase())
     origin = await createOrigin()
-  })
 
-  afterAll(async () => {
-    await origin[Symbol.asyncDispose]()
-    await testbed[Symbol.asyncDispose]()
+    return async () => {
+      await origin[Symbol.asyncDispose]()
+      await testbed[Symbol.asyncDispose]()
+    }
   })
 
   describeEval(

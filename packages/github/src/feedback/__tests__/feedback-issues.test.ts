@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { createHarnessHost } from '@tanstack/ai-harness'
 import { memoryPersistence } from '@tanstack/ai-persistence'
@@ -170,6 +170,11 @@ describe('the feedback issues of GitHub', () => {
   beforeAll(async () => {
     network.listen({ onUnhandledFrame: 'error' })
     hostFree = await createHostFreeSandbox({})
+
+    return async () => {
+      network.close()
+      await hostFree.destroy()
+    }
   })
 
   beforeEach(() => {
@@ -177,11 +182,6 @@ describe('the feedback issues of GitHub', () => {
     labelColors.clear()
     labelRequests.length = 0
     issueHold.isOn = false
-  })
-
-  afterAll(async () => {
-    network.close()
-    await hostFree.destroy()
   })
 
   it('opens one issue labelled with the labels of the project, the kind, the impact and the tool', async () => {
