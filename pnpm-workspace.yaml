@@ -78,7 +78,7 @@ catalog:
   class-variance-authority: ^0.7.1
   cn: ^0.5.2
   d3-scale: 4.0.2
-  dockerode: 4.0.12
+  dockerode: 5.0.1
   eslint-plugin-playwright: ^2.12.1
   eslint-plugin-turbo: ^2.11.11
   knip: ^6.45.1
