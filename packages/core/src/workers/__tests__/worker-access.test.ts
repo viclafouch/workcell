@@ -1,11 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  onTestFinished
-} from 'vitest'
+import { beforeAll, describe, expect, it, onTestFinished } from 'vitest'
 import { definePlugin } from '@tanstack/ai-harness'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
 import { SENDER_REFUSAL } from '#/host/allowed-senders.ts'
@@ -29,7 +22,6 @@ import {
   WORK_ON_A_BRANCH
 } from './worker-fixtures.ts'
 import {
-  closeWorkerTestbed,
   liveSandboxKeys,
   logTracesOf,
   openWorkers,
@@ -41,12 +33,8 @@ import {
 } from './worker-testbed.ts'
 
 describe('the identity of a worker', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('tells the model the facts that plugins give its task', async () => {
@@ -165,12 +153,8 @@ describe('the identity of a worker', () => {
 })
 
 describe('who starts a worker', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed({ hasEntrySkill: true })
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed({ hasEntrySkill: true })
   })
 
   it('starts no worker when no plugin lets anyone start work', async () => {
@@ -353,12 +337,8 @@ describe('who starts a worker', () => {
 })
 
 describe('a refused finish', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('refuses the finish on the branch that the same turn created', async () => {

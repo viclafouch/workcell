@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '#/store/database.ts'
 import { createSentFileStore } from '#/store/sent-file-store.ts'
 import {
@@ -11,10 +11,10 @@ let database: Database
 describe('createSentFileStore', () => {
   beforeAll(async () => {
     database = openTestDatabase(await createMigratedDatabase())
-  })
 
-  afterAll(async () => {
-    await database.close()
+    return async () => {
+      await database.close()
+    }
   })
 
   it('gives a file back once, then forgets it', async () => {

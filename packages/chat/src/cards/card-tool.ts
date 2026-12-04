@@ -8,7 +8,7 @@ import {
 import { toolDefinition } from '@tanstack/ai'
 import { definePlugin } from '@tanstack/ai-harness'
 import { CARD_TOOL_TEXT, cardToolDescription } from '#/prompts/cards.ts'
-import { CARD_EVENT, cardEventValue } from './card-event.ts'
+import { cardActivity } from './card-activity.ts'
 
 const CARD_PLUGIN = 'workcell/chat-cards'
 
@@ -60,7 +60,9 @@ export function chatCards({ limits }: ChatCardsParams = {}) {
   }).server(({ spec }, context) => {
     try {
       const card = toCard(spec, { components: cardComponents, limits })
-      context?.emitCustomEvent(CARD_EVENT, cardEventValue(card))
+      context?.emitActivity?.(cardActivity, `card-${context.toolCallId}`, {
+        card
+      })
 
       return CARD_TOOL_TEXT.shown
     } catch (error) {

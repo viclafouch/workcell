@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 export class InfrastructureError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options)
@@ -5,13 +7,12 @@ export class InfrastructureError extends Error {
   }
 }
 
+const infrastructureErrorSchema = z.object({
+  name: z.literal('InfrastructureError')
+})
+
 export function matchIsInfrastructureError(
   error: unknown
 ): error is InfrastructureError {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'name' in error &&
-    error.name === 'InfrastructureError'
-  )
+  return infrastructureErrorSchema.safeParse(error).success
 }

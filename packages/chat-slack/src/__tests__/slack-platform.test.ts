@@ -1,7 +1,7 @@
 import { ConsoleLogger, type CardElement } from 'chat'
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { createSlackAdapter } from '@chat-adapter/slack'
 import { slackPlatform } from '#/slack-platform.ts'
@@ -97,16 +97,16 @@ function requirePostAs() {
 describe('slackPlatform', () => {
   beforeAll(() => {
     network.listen({ onUnhandledFrame: 'error' })
+
+    return () => {
+      network.close()
+    }
   })
 
   beforeEach(() => {
     calls.length = 0
     slackAnswer.givesTimestamp = true
     slackAnswer.postsBeforeFileIsReady = 0
-  })
-
-  afterAll(() => {
-    network.close()
   })
 
   it('posts an image in a message of the identity once Slack has it ready', async () => {

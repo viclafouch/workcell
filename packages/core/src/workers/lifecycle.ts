@@ -536,11 +536,6 @@ export function createWorkerLifecycle({
         onShouldContinue: () => {
           return !isFinished
         },
-        onChunk: async (_ctx, chunk) => {
-          if (pausedInterrupts(chunk) !== undefined) {
-            await endTurn()
-          }
-        },
         onFinish: async () => {
           await endTurn()
         },

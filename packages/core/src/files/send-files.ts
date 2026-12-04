@@ -1,14 +1,17 @@
 import { z } from 'zod'
-import { toolDefinition } from '@tanstack/ai'
+import {
+  defineActivityType,
+  toolDefinition,
+  type StreamChunk
+} from '@tanstack/ai'
 import { definePlugin } from '@tanstack/ai-harness'
 import { SEND_FILE_TEXT } from '#/prompts/send-files.ts'
+import { activityContentOf } from '#/session/activities.ts'
 import type { SentFileStore } from '#/store/sent-file-store.ts'
 
 const SEND_FILES_PLUGIN = 'workcell/send-files'
 
 export const SEND_FILE_TOOL = 'send_file'
-
-export const SENT_FILE_EVENT = 'workcell.sent-file'
 
 export const SENT_FILE_MAX_BYTES = 52_428_800
 
@@ -18,8 +21,15 @@ const sentFileSchema = z.object({ key: z.string(), name: z.string() })
 
 export type SentFile = z.infer<typeof sentFileSchema>
 
-export function sentFileOfEvent(value: unknown) {
-  return sentFileSchema.safeParse(value).data
+export const sentFileActivity = defineActivityType({
+  activityType: 'workcell.sent-file',
+  contentSchema: sentFileSchema
+})
+
+export function sentFileOfChunk(chunk: StreamChunk) {
+  return sentFileSchema.safeParse(
+    activityContentOf(sentFileActivity.activityType, chunk)
+  ).data
 }
 
 const sendFileInputSchema = z
@@ -85,7 +95,10 @@ export function sendFiles({
           name,
           bytes
         })
-        context?.emitCustomEvent(SENT_FILE_EVENT, { key, name })
+        context?.emitActivity?.(sentFileActivity, `sent-file-${key}`, {
+          key,
+          name
+        })
 
         return SEND_FILE_TEXT.sent(name)
       })

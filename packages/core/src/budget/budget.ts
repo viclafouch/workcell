@@ -1,10 +1,12 @@
 import { z } from 'zod'
 import {
   createCapability,
+  defineActivityType,
   defineInterrupt,
   type AgentLoopStrategy,
   type ChatMiddleware,
   type ChatMiddlewareContext,
+  type StreamChunk,
   type TokenUsage
 } from '@tanstack/ai'
 import {
@@ -15,13 +17,25 @@ import {
 import { formatTodos, type usage } from '@tanstack/ai-harness/plugins'
 import { SummaryMiddleware } from '#/host/durable-compaction.ts'
 import { budgetAnswerPrompt } from '#/prompts/worker.ts'
+import { activityContentOf } from '#/session/activities.ts'
 import { agentMetadataSchema, type AgentMetadata } from '#/session/metadata.ts'
 import { todosOf } from '#/session/todo-list.ts'
 import { EntrySkillLimits, type BudgetLimits } from './limits.ts'
 
 const BUDGET_PLUGIN = 'workcell/worker-budget'
 
-export const BUDGET_END_EVENT = 'workcell.budget-end'
+const budgetEndSchema = z.object({ message: z.string() })
+
+export const budgetEndActivity = defineActivityType({
+  activityType: 'workcell.budget-end',
+  contentSchema: budgetEndSchema
+})
+
+export function budgetEndOfChunk(chunk: StreamChunk) {
+  return budgetEndSchema.safeParse(
+    activityContentOf(budgetEndActivity.activityType, chunk)
+  ).data?.message
+}
 
 type UsagePluginOptions = NonNullable<Parameters<typeof usage>[0]>
 
@@ -219,8 +233,7 @@ export function workerBudget({
           return false
         }
 
-        chat.emitCustomEvent(BUDGET_END_EVENT, {
-          reason: 'budget',
+        chat.emitActivity(budgetEndActivity, `budget-end-${chat.runId}`, {
           message: BUDGET_STOP.end(facts)
         })
 
@@ -261,7 +274,7 @@ export function workerBudget({
           turnTokens = 0
 
           if (await endsTurn(chat)) {
-            chat.abort(BUDGET_END_EVENT)
+            chat.abort(budgetEndActivity.activityType)
           }
         },
         onUsage: countTurnCall,

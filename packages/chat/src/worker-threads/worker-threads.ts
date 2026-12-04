@@ -40,7 +40,7 @@ import {
 } from './worker-thread-cards.ts'
 import {
   markAsked,
-  messageOfEvent,
+  messageOfChunk,
   postQuestions,
   type ThreadPosts
 } from './worker-thread-posts.ts'
@@ -609,10 +609,7 @@ export function createWorkerThreads({
           stoppedWaits.splice(0)
         },
         onChunk: async ({ messages }, chunk) => {
-          const eventMessage =
-            chunk.type === 'CUSTOM'
-              ? await messageOfEvent(chunk.name, chunk.value, sentFiles)
-              : undefined
+          const eventMessage = await messageOfChunk(chunk, sentFiles)
 
           if (eventMessage !== undefined) {
             await safely('event post', () => {

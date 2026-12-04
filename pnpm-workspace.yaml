@@ -44,31 +44,31 @@ catalog:
   '@shadcn/react': ^0.3.1
   '@slack/web-api': 7.19.0
   '@tailwindcss/vite': ^4.3.5
-  '@tanstack/ai': 1.8.0
-  '@tanstack/ai-anthropic': 1.2.1
+  '@tanstack/ai': 1.11.0
+  '@tanstack/ai-anthropic': 1.2.4
   '@tanstack/ai-compaction': 1.1.0
-  '@tanstack/ai-harness': 0.4.0
-  '@tanstack/ai-harness-cli': 0.1.3
-  '@tanstack/ai-mcp': 1.3.1
-  '@tanstack/ai-openai': 1.2.0
-  '@tanstack/ai-persistence': 1.1.0
-  '@tanstack/ai-sandbox': 1.5.0
-  '@tanstack/ai-sandbox-docker': 1.1.0
-  '@tanstack/ai-sandbox-local-process': 1.0.0
-  '@tanstack/ai-skills': 1.0.3
+  '@tanstack/ai-harness': 0.6.2
+  '@tanstack/ai-harness-cli': 0.1.5
+  '@tanstack/ai-mcp': 1.3.3
+  '@tanstack/ai-openai': 1.2.1
+  '@tanstack/ai-persistence': 1.2.0
+  '@tanstack/ai-sandbox': 1.7.0
+  '@tanstack/ai-sandbox-docker': 1.1.1
+  '@tanstack/ai-sandbox-local-process': 1.0.1
+  '@tanstack/ai-skills': 1.0.5
   '@tanstack/charts': 1.5.0
   '@tanstack/eslint-plugin-query': 5.108.4
   '@tanstack/eslint-plugin-router': 1.162.0
   '@tanstack/pacer': 0.23.1
   '@tanstack/react-query': 5.108.4
   '@tanstack/react-router': 1.170.46
-  '@tanstack/react-start': 1.169.7
+  '@tanstack/react-start': 1.170.0
   '@tanstack/react-store': 0.11.4
   '@tanstack/react-table': 9.3.1
   '@testcontainers/postgresql': ^12.2.1
   '@types/d3-scale': 4.0.9
   '@types/dockerode': 4.0.2
-  '@types/node': ^26.6.6
+  '@types/node': ^26.6.11
   '@types/pg': ^8.23.1
   '@types/react': ^19.3.0
   '@types/react-dom': ^19.3.0
@@ -76,15 +76,11 @@ catalog:
   '@vitejs/plugin-react': ^6.3.0
   chat: 4.45.0
   class-variance-authority: ^0.7.1
-  cmdk: ^1.1.1
   cn: ^0.5.2
   d3-scale: 4.0.2
-  date-fns: ^4.4.0
   dockerode: 4.0.12
-  embla-carousel-react: ^8.6.0
   eslint-plugin-playwright: ^2.12.1
   eslint-plugin-turbo: ^2.11.11
-  input-otp: ^1.5.0
   knip: ^6.45.1
   lefthook: 2.2.1
   lucide-react: ^1.63.0
@@ -99,9 +95,7 @@ catalog:
   pino-pretty: ^13.2.0
   pino-roll: ^4.0.0
   react: ^19.3.1
-  react-day-picker: ^10.0.2
   react-dom: ^19.3.1
-  react-resizable-panels: ^4.24.1
   read-tls-client-hello: ^2.0.0
   reflect-metadata: ^0.2.2
   shadcn: ^4.23.0
@@ -124,7 +118,7 @@ allowBuilds:
   protobufjs: false
   ssh2: false
 patchedDependencies:
-  '@tanstack/ai-harness@0.4.0': patches/@tanstack__ai-harness@0.4.0.patch
-  '@tanstack/ai-sandbox@1.5.0': patches/@tanstack__ai-sandbox@1.5.0.patch
-  '@tanstack/ai-skills@1.0.3': patches/@tanstack__ai-skills@1.0.3.patch
-  '@tanstack/ai@1.8.0': patches/@tanstack__ai@1.8.0.patch
+  '@tanstack/ai-harness@0.6.2': patches/@tanstack__ai-harness@0.6.2.patch
+  '@tanstack/ai-sandbox@1.7.0': patches/@tanstack__ai-sandbox@1.7.0.patch
+  '@tanstack/ai-skills@1.0.5': patches/@tanstack__ai-skills@1.0.5.patch
+  '@tanstack/ai@1.11.0': patches/@tanstack__ai@1.11.0.patch

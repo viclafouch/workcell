@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { InMemoryTransport, type Transport } from '@modelcontextprotocol/client'
 import type { LogLine } from '#/host/mcp-server-log.ts'
 import {
@@ -72,10 +72,10 @@ async function runWithTeamSkills(
 describe('the skills of an MCP server', () => {
   beforeAll(async () => {
     hostFree = await createHostFreeSandbox()
-  })
 
-  afterAll(async () => {
-    await hostFree.destroy()
+    return async () => {
+      await hostFree.destroy()
+    }
   })
 
   it('reach the worker under the prefix of the distribution, with the body the server serves', async () => {

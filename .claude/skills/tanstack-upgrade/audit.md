@@ -1,154 +1,138 @@
-# TanStack audit, November 2026, second run
+# TanStack audit, December 2026
 
-The audit of the upgrade that moved ten `@tanstack` packages to their latest release, with issue #33. The next run starts from here: each **keep** and each upstream gap faces its release again.
+The audit of the upgrade that moved twelve `@tanstack` packages to their latest release. The next run starts from here: each **keep**, each patch and each upstream gap faces its release again.
 
 ## Pins
 
 | Package | Pin before | Pin now |
 | --- | --- | --- |
-| `@tanstack/ai` | 1.4.0 | 1.8.0 |
-| `@tanstack/ai-anthropic` | 1.1.1 | 1.2.1 |
-| `@tanstack/ai-compaction` | 1.0.1 | 1.1.0 |
-| `@tanstack/ai-harness` | 0.3.0 | 0.4.0 |
-| `@tanstack/ai-harness-cli` | 0.1.2 | 0.1.3 |
-| `@tanstack/ai-mcp` | 1.2.0 | 1.3.1 |
-| `@tanstack/ai-openai` | 1.1.1 | 1.2.0 |
-| `@tanstack/ai-persistence` | 1.0.1 | 1.1.0 |
-| `@tanstack/ai-sandbox` | 1.3.0 | 1.5.0 |
-| `@tanstack/ai-skills` | 1.0.2 | 1.0.3 |
-| `@tanstack/ai-sandbox-docker` | 1.1.0 | 1.1.0 |
-| `@tanstack/ai-sandbox-local-process` | 1.0.0 | 1.0.0 |
-| `@tanstack/ai-typesafe` | 1.0.0 | 1.0.0 |
-| `@tanstack/intent` | 0.5.6 | 0.5.6 |
-| `@tanstack/pacer` | 0.23.1 | 0.23.1 |
+| `@tanstack/ai` | 1.8.0 | 1.11.0 |
+| `@tanstack/ai-anthropic` | 1.2.1 | 1.2.4 |
+| `@tanstack/ai-harness` | 0.4.0 | 0.6.2 |
+| `@tanstack/ai-harness-cli` | 0.1.3 | 0.1.5 |
+| `@tanstack/ai-mcp` | 1.3.1 | 1.3.3 |
+| `@tanstack/ai-openai` | 1.2.0 | 1.2.1 |
+| `@tanstack/ai-persistence` | 1.1.0 | 1.2.0 |
+| `@tanstack/ai-sandbox` | 1.5.0 | 1.7.0 |
+| `@tanstack/ai-sandbox-docker` | 1.1.0 | 1.1.1 |
+| `@tanstack/ai-sandbox-local-process` | 1.0.0 | 1.0.1 |
+| `@tanstack/ai-skills` | 1.0.3 | 1.0.5 |
+| `@tanstack/react-start` | 1.169.7 | 1.170.0 |
 
-`@tanstack/ai` 1.4.1 and 1.6.0 sit in the changelog and never shipped on npm: their changes came with 1.5.0 and 1.7.0. `pnpm peers check`: no new line (the `vitest ^4.1.10` peer was already unmet).
+Unchanged: `ai-compaction` 1.1.0, `ai-typesafe` 1.0.0, `intent` 0.5.6, `pacer` 0.23.1, `charts`, `react-query`, `react-router`, `react-store`, `react-table`, the eslint plugins.
 
-The three patches came back on the new versions: the bare directory imports of the `@tanstack/ai` and `@tanstack/ai-harness` types (TanStack/ai#2173 is still open), and the setup steps and the clone filter of `@tanstack/ai-sandbox`.
+GitHub releases of TanStack/ai stop at 20 November 2026: the window after it comes from npm and the changelogs. `pnpm peers check`: no new line (the `vitest ^4.1.10` peer of `ai-skills`, `ai-persistence` and `ai-sandbox` was already unmet).
+
+## The patches
+
+All four came back on the new versions, none covered upstream. Only one hunk needed a hand port: `view/reduce.js`, where the new `withActivity` branch now opens `applyEvent`.
+
+- `@tanstack/ai` and the `.d.ts` part of `@tanstack/ai-harness`: bare directory imports, TanStack/ai#2173, still open. `question.d.ts` gained one more `import('..')` in 0.6.2.
+- `@tanstack/ai-harness` runtime: `onReleased` takes a log again when offers land during its release (`releaseIfIdle` still never reads offers; #2270 only gives a wake to a failed write); `createdAt` on a user message; the view gives each message `createdAt`, `updatedAt`, `operationId`, and shows the user message of `harness.input.accepted`.
+- `@tanstack/ai-sandbox`: setup steps through `SandboxEnsureContext.onStep`, the signal down to the bootstrap shell and the clone, a clone that fails loudly, and the clone `filter`. Untouched by 1.6 and 1.7.
+- `@tanstack/ai-skills`: the `sources` option of the harness plugin.
+
+A trap seen this run: the module cache of Vitest (`node_modules/.vitest-cache`, one at the workspace root and one in Workcell) keeps transformed modules that point at the old store paths after a bump. Clear both before the test run of an upgrade, or the run mixes two copies of the harness and fails with "Two different capabilities are named …", or passes on the old version.
 
 ## Release digest
 
-- `@tanstack/ai` 1.7.0, #2184: tool result metadata. A server tool calls `context.setResultMetadata(value)`, `resultMetadataSchema` checks it, the model never sees it, and the tool message keeps it. `ai-mcp` 1.3.0 copies the `_meta` of an MCP result into it. Touches `core/files/send-files.ts`, `chat/cards/card-tool.ts` and their readers in `chat/worker-threads` and `chat/orchestrator-threads`.
-- `@tanstack/ai` 1.6.0, #2163: a string tool result stays a string, JSON text included. No tool of ours returns `JSON.stringify(...)` or reads a parsed string.
-- `@tanstack/ai` 1.6.0, #2110: the strict-mode `null`s of tool arguments are undone before the input check.
-- `@tanstack/ai` 1.5.0 with `ai-compaction` 1.1.0 and `ai-anthropic` 1.2.0, #2107: `withCompaction({ native })` passes the tools, the model options, the reasoning and `addUsage` to `compact`. Native compaction stays ruled out.
-- `@tanstack/ai` 1.4.1, #2098: a consumer that stops reading runs `onAbort`, and a stop at a pause runs `onFinish`: one terminal hook for each run.
-- `@tanstack/ai` 1.7.0 and 1.8.0: `generate3DModel()`, `generateMotion()`, `'3mf'`. Nothing of ours.
-- `ai-anthropic` 1.2.1, #2200: `claude-sonnet-5-5` and `claude-haiku-5-5` get their mid-conversation channels, so a tool or prompt added mid-conversation keeps the prompt cache.
-- `ai-openai` 1.2.0, #2156: `chat({ reasoning })` on the OpenAI-compatible adapters.
-- `ai-harness` 0.4.0, #2197: `providerKeys` signs in with a plan through a vendor CLI. Nothing else changed in its source.
-- `ai-sandbox` 1.4.0, #2180, #2109, #2108: `SandboxProvider.deleteSnapshot`, a driver claim held for the whole fresh `withSandbox` run, the replayed prefix kept after a takeover, `SandboxEnsureContext.logger`. 1.5.0: `@tanstack/ai-sandbox/host-login`, which lends a host login into a sandbox (invariant 1 rules it out).
-- `otelMiddleware`: no attribute change. It still sets `gen_ai.system`.
+- `ai` 1.10, `ai-harness` 0.6, `ai-persistence` 1.2, `ai-sandbox` 1.7, #2238: typed activities. `defineActivityType`, `context?.emitActivity?.()` in a tool, `ctx.emitActivity()` in a middleware (now required on `ChatMiddlewareContext`). The harness folds them into the session log, the snapshot (version 7) and the view (`state.activities`), live and after a reload. Compaction keeps them, except older `sandbox.status` rows. The custom events `sandbox.starting`, `sandbox.created`, `sandbox.resumed` and `approval-requested` are deprecated. The docs now say persistence drops custom events.
+- `ai` 1.10, #2238: rows and custom events a middleware sends in `onFinish` or `onAbort` go out before the last `RUN_FINISHED`, so `onFinish` runs before the harness records a pause.
+- `ai` 1.10, #1559: a throw in `onAfterToolCall` is a run error.
+- `ai` 1.10: #2274 late tool arguments ignored, #2262 user and system messages kept apart from reasoning, #2260 thinking block order kept (Anthropic 400 after a provider tool), #1967 server-only approvals in `useChat`, #2263 router usage saved, #2220 `runSandboxed()` and `sandboxedChatTool()`.
+- `ai` 1.10.1, #2079: strict structured output inside `$defs`; an optional field comes back omitted, not `null`. No `outputSchema` of ours relies on it.
+- `ai` 1.11, #2255: `lazyToolsConfig.catalog: 'search'` and `searchLazyTools()`. The harness passes no `lazyToolsConfig`.
+- `ai` 1.9, #2148: a tool `context` policy with projection combinators. Nothing in core reads it; `@tanstack/ai-optimize` holds the behaviour and is a 0.0.0 placeholder on npm.
+- `ai` 1.9, #2217: 3D and motion renames. Nothing of ours.
+- `ai` 1.9, harness 0.5, #2251: durable interrupts: answers committed before the next model call, duplicate resumes guarded, pending `resolve` inputs recovered after a restart, `permissions()` and `question()` answers kept per call and per run.
+- harness 0.5: #2145 and #2253 routing (`history`, `handoffTool`, `harnessAgent` as a root agent), #2175 a released log clears its snapshot timer, #2245 a snapshot read on another host says `running`.
+- harness 0.6: #2247 client `events()` wakes on an input, #2270 a log that failed a write goes back with a 30 s wake. 0.6.1 #1955: a rejected input stored in one append. 0.6.2 #2285: `handoffTool` may return `undefined`.
+- `ai-sandbox` 1.6, #1982: `captureSandboxFiles`, `restoreSandboxFiles`, computer snapshots. 1.7 #2207: `readJournal` poll ends cleanly on abort.
+- `ai-sandbox-docker` 1.1.1: published ports on 127.0.0.1. We publish none.
+- `ai-sandbox-local-process` 1.0.1: UTF-8 decoded across chunks.
+- `ai-skills` 1.0.4, #2215: static catalog keeps frontmatter `metadata`.
+- `ai-mcp` 1.3.2, #2221 and #2150: MCP Events on SEP-3415; `webhook-id` is per delivery.
+- `ai-anthropic` 1.2.2, #2040: `thinking.block_binding: drop_block` and its beta whenever thinking is on (a compacted history no longer 400s); an `anthropic-beta` header adds to the betas. 1.2.3 #1705: sampling keys dropped where a model refuses them. 1.2.4 #2286: `claude-fable-5-2`.
+- `ai-openai` 1.2.1: image models. `react-start` 1.170.0: its Vitest plugin needs vitest 5.1.1.
 
 ## Verdicts
 
 ### Done in this run
 
-- `core/host/agent-host.ts`: deleted. `keepLogRecords` went back to its default, so the wrapper had nothing left to set, and every host calls `createHarnessHost`. The test of the trimmed log went with it.
-- `core/workcell.ts`: the host gets `observability.tracer`, so `harness.operation`, `harness.wait` and `harness.recovery` spans exist.
-- `core/telemetry/worker-telemetry.ts`: each chat span adds `gen_ai.provider.name` and `harness.run_id`, so a viewer joins it to its `harness.operation` span.
-- `chat/plugins/voice.ts`: a session plugin that reads the voice file in `onTurnStart`, in place of `lifetime: 'turn'`.
-- `chat/worker-threads/worker-waits.ts`: the question text is the `interrupt.message` that `question()` writes (`ai-harness/src/first-party/question.ts:40-51`). The test of our own rendering went.
-- `github/plugins/github-tools.ts`: `z.enum(repositories)` in the input schema, in place of `inRepositories` and its refusal text. The input check of TanStack refuses another repository before any call.
-- `naboo-lab/src/sandbox/*`: `packageManager: 'pnpm'` went back to `'auto'`, which finds the same lockfile, and whose result nothing reads (`ai-sandbox/src/bootstrap.ts:39`, `sandbox.ts:321`).
+- `core/workers/lifecycle.ts`: **deleted** the pause branch of `onChunk`. Since ai 1.10, `onFinish` runs inside the held run before the harness records the wait (`ai/src/activities/chat/index.ts:1586-1615`, `ai-harness/src/session/turn.ts:1370-1394`). The budget test that saves the changes at a pause and finds them after a restart holds.
+- `core/workers/deny-guard.ts`: the reason lookup of `onAfterToolCall` no longer throws. Since #1559 a throw there fails the whole run; a call whose resources cannot be read keeps the plain refusal. A test covers it.
+- `core/files/send-files.ts`, `core/budget/budget.ts`, `chat/cards/card-activity.ts`: **re-routed** from custom events to typed activities (`workcell.sent-file`, `workcell.budget-end`, `workcell.card`). They now live in the session log and the snapshot, survive a compaction and a reload, and carry their `operationId`. The readers in `chat/worker-threads` and `chat/orchestrator-threads` read the `ACTIVITY_SNAPSHOT` chunk (`def.is()` refuses a stream chunk, so they compare `activityType`). Core exports `activityContentOf`.
+- `core/sandbox/proxied-docker-sandbox.ts`: the handle reports the provider capabilities (no snapshots, no fork), where it inherited `DOCKER_CAPS`.
+- Labs: `lifecycle: { snapshot: 'none' }` went back to the default, which resolves to `'none'` for a provider with no snapshots (`ai-sandbox/src/sandbox.ts:245-249`).
 
 ### adopt
 
-- `core/workcell.ts`: run the orchestrator harness through `host.resumePending` too, once its answer reaches the chat from a plugin. Carried by a new issue.
+- `chat/orchestrator-threads` with `core/workcell.ts`: post the answer from a plugin that reads the cards, files and budget end of its turn from `session.snapshot().activities` by `operationId`, then run the orchestrator harness through `host.resumePending`. Carried by #50.
+- `core/workers/sandbox-setup.ts` and the console setup steps: keep the steps in plugin state (`ctx.state`), which the log saves and the view sends as `STATE_SNAPSHOT`, so a page opened mid-setup and a host restart see them. Carried by #121. An activity cannot carry them yet: the binder runs in `onTurnStart`, before `chat()`, where nothing can emit one (upstream draft 25).
+- `core/workers/worker-activity.ts`: the turn row (phase, command, cost) as an activity, so every host and a reload see it. Low value while one host runs.
 
 ### re-route
 
-- `core/files/send-files.ts` and `chat/cards/card-tool.ts`: carry the sent file and the card as tool result metadata, in place of `emitCustomEvent`. The tool message then keeps them, so a read of the transcript, such as the console of #48, shows them. The chat posts live today, so nothing breaks before #48. Carried by #48.
-- `chat/orchestrator-threads`: the answer reaches the chat only through the `onEvent` of the caller, so a turn recovered after a restart is never posted. Move the posting into a plugin. Carried by a new issue.
-- `core/sandbox/library-sandbox.ts` and `core/workers/worker-sandbox.ts` liveness: a listed but stopped container counts as live, because the list uses `all: true`. `SandboxDefinition.ensureExisting` decides it.
-- `core/sandbox/proxied-docker-sandbox.ts`: `ProxiedDockerHandle` reports `DOCKER_CAPS` (fork and snapshots `true`) while the provider reports them `false`. Override `capabilities`. Only `withSandbox` reads the handle value, so it is a wrong claim, not a live bug.
+- `core/sandbox/library-sandbox.ts` and `core/workers/worker-sandbox.ts` liveness: a listed but stopped container counts as live. #51.
+- `core/sandbox/proxied-docker-sandbox.ts`: the 6 GiB memory is hard-coded; make it an option.
 
 ### not adopted
 
-- The mid-conversation channels of `ai-anthropic` and `ai-openai` behind a gateway (`midConversationChannels: true`, #52). A custom `baseURL` turns them off. The traces of a real orchestrator turn and of a worker turn with a todo list show each model call reading the whole earlier request from the cache: no Workcell turn adds a tool or a system prompt mid-run, so the channels have nothing to keep. A live probe through one gateway also showed it does not pass them. Adopt the switch the day a plugin adds a tool or a prompt during a turn.
+- `lazyToolsConfig.catalog: 'search'`: the harness cannot pass it (draft 26), and a tool list that changes mid-run costs the prompt cache behind a gateway. Weigh it with Code Mode in #72.
+- The tool `context` projection and `ai-optimize`: a placeholder package. Re-route `boundToolOutput()` and the caps of `github/api/github-reader.ts` once it ships.
+- `captureSandboxFiles` for the worker changes: it copies a whole folder, the default policy drops `.git`, and it zeroes secret bytes where we refuse to save. The git bundle of the unpushed delta stays.
+- Routing, `harnessAgent`, the client approval kinds, the 3D activities, `runSandboxed()`: no Workcell need.
+- The new adapter, model and sandbox packages: invariant 4, a project brings its own.
 
 ### keep
 
-- `core/workers/lifecycle.ts`, the pause branch of `onChunk`: the 1.4.1 rule runs `onFinish` at a pause, but only after the paused stream drains. The changes of a turn that stops at its budget must be saved at the pause chunk, or a host restart before `onFinish` loses them (`worker-budget.test.ts`, "saves the changes of a turn that stops at its budget").
-- `core/workers/lifecycle.ts`, the rest: the turn queue on Pacer `AsyncQueuer`, the idle timers (`lifecycle.keepAlive` is not read by `ai-sandbox`), `finish_task` as a `durableTool`, and `restartToFillTheFreeSlots` (upstream draft 18).
-- `core/workers/changes.ts` and `core/store/worker-changes-store.ts`: the default snapshot policy drops `.git` (`ai-sandbox/src/snapshots.ts:89`), so the branch and the unpushed commits are lost. Our git bundle keeps the unpushed delta.
-- `core/workers/worker-sandbox.ts`: `reattach: bind` recreates a lost sandbox and restores the changes, where the stock `reattach` returns `'gone'` (`coding/workspace.ts:639-692`).
-- `core/workers/deny-guard.ts`: `bypass` allows every call before any rule (`first-party/permissions.ts:332, 786`). Upstream draft 1.
-- `core/workers/workers.ts`: `host.submit` only stores the input, a `cancel` reaches only a running turn, and the start lock works across threads.
-- `core/workers/worker-reset.ts`: one transaction across three stores. Each TanStack store writes alone.
-- `core/workers/worker-activity.ts`, `worker-view.ts`, `live-workers.ts`, `identity.ts`, `worker-names.ts`, `thread-line.ts`, `permission-rules.ts`, `session/*`: compositions of the documented host API, or plain data.
-- `core/sandbox/proxied-docker-sandbox.ts`: `DockerSandboxConfig` takes no network mode, DNS, memory or labels, and has no `list`. Upstream draft 6. Its 6 GiB memory is hard-coded: make it an option.
-- `core/sandbox/sandboxes-under-keys.ts`: `SandboxProvider` has no `list` on purpose (`ai-sandbox/src/reclaim.ts:9-14`), and the listing catches a container made before its record.
-- `core/sandbox/egress/*`: no provider gives a Docker allowlist with credentials added on the host. `sbxSandbox` puts secrets in the sandbox env (`ai-sandbox-docker/src/sbx/provider.ts:298`).
-- `core/sandbox/sandbox-facts.ts`, `sandbox-image.ts`, `follow-current.ts`, `worker-repo.ts`.
-- `core/store/*`: `ai-persistence` ships memory stores and the conformance testkit only. `sent-file-store.ts` stays: `session.putMedia` refuses a file with no media kind (`ai-harness/src/media.ts:306-316`).
-- `core/budget/*`: the harness `budget` covers agent runs only and aborts, with no wait for a person, and its pricer is private (`first-party/session-tools.ts:117-130`). Upstream drafts 3, 4 and 15.
-- `core/host/*`: `durable-compaction.ts` follows `harness/compaction.md`; `read-only-credentials.ts` serves the same values to every scope and refuses writes; `mcp-server-log.ts` waits on draft 5; `agent-durability.ts`, `allowed-senders.ts`, `wait-until-ready.ts`, `tanstack-logger.ts`, `loop.ts`.
-- `core/orchestrator/*`: `permissions()` has no starting-mode option, and a `PermissionRule` has no check on the user, so `starter-only-tools.ts` uses `onGuardToolCall`.
-- `core/inputs/message-files.ts`: the harness stops the run when the model cannot read a file, where Workcell writes a note, and it has no size check before a download.
-- `core/prompts/instruction-files.ts`: `projectInstructions()` reads one fixed `root` at setup. Upstream draft 14.
-- `core/telemetry/*`, `core/testing/*`, `core/http/*`, `host/*`.
-- `chat/*`, `chat-slack/*`: no chat-platform transport in TanStack. Pacer `AsyncQueuer.addItem` returns a boolean, so `worker-thread-status.ts` and `chat-surface.ts` wrap each call in a promise.
-- `github/*`, `linear/*`: no TanStack client for GitHub or Linear; Octokit keeps its own pacing; `mcp()` has no tool allowlist, so `PermissionRules` restrict it.
-- `naboo-lab/*`: TanStack-native.
-
-### Non-default options to return to the default
-
-- None left.
+- `core/workers/lifecycle.ts`, the rest: the Pacer turn queue, the idle timers, `finish_task` as a `durableTool`, `stopOnCancelledAnswers`, `restartToFillTheFreeSlots` (TanStack/pacer#312).
+- `core/workers/changes.ts`, `core/store/worker-changes-store.ts`: see captureSandboxFiles above.
+- `core/workers/worker-sandbox.ts`: `reattach: bind` recreates a lost sandbox; the onStep patch stays until draft 23.
+- `core/workers/deny-guard.ts`: `bypass` allows every call before any rule (`first-party/permissions.ts:333, 787`, draft 1); a `PermissionRule` has no reason (draft 27).
+- `core/workers/{permission-rules, person-inputs, person-turn, interventions, worker-reset, workers, worker-view, live-workers, subagent, prebuilds, finish-steps, identity, stop-sandboxes, worker-names, thread-line}.ts`: #2251 and #2245 replace nothing; one host runs, and our input ids stay deduplicated at offer time.
+- `core/sandbox/*`: no provider gives a Docker allowlist with credentials added on the host.
+- `core/store/*`: `ai-persistence` still ships memory stores and the testkit only.
+- `core/session/todo-list.ts`: the todos plugin exports no selector (draft 2).
+- `core/budget/*`: the harness budget aborts with no wait for a person, and its pricer is private (drafts 3, 4, 15). Prices live in each lab: `requirePrices` refuses a model with no price.
+- `core/host/agent-durability.ts`: `truncatedToolResult` keeps a cut turn going and has no boolean form; `continueCutOff.note` is matched by `joinCutOffAnswer` and the default is not exported (draft 28).
+- `core/host/durable-compaction.ts`: the `drop_block` binding needs nothing of ours.
+- `core/skills/mcp-skill-source.ts` and the `sources` patch: no upstream MCP skill loading (draft 24).
+- `core/orchestrator/starter-only-tools.ts`: a `PermissionRule` has no user check.
+- `core/{inputs, prompts, telemetry, feedback, tracker, pull-requests, http, testing}`: no change touches them.
+- `chat/*`, `chat-slack/*`: no chat transport in TanStack.
+- `chat/worker-threads/worker-waits.ts`: the approval payload is still `{ toolCallId, tool }` (draft 9).
+- `console/lib/{chat-turns, live-turn, session-views, harness}.ts`: the view patch holds (draft 22).
+- `github/*`, `linear/*`: Octokit and the Linear SDK; `mcp()` takes no `toolFilter` per server (draft 26).
+- `host/*`, `evals/*`: no change touches them.
 
 ### Non-default options that hold
 
-- Harness: `agentLoopStrategy: untilABudgetStop`, `interrupts: [budgetStop]`, `usage.model` (a cost limit); `retryTransientErrors()` (a bounded run); `durability`, `continueCutOff`, compaction `durable`, `countTokens: 'usage'` (a host restart); `truncatedToolResult`, compaction `details` (the worker task); `keepRecentTokens` 20k (a cost limit).
-- Permissions: `root`, deny rules, `outside: 'ask'`, mode `acceptEdits` and `plan` (the sandbox boundary). `outside: 'ask'` lets a rule or the `bypass` mode allow a path outside `/workspace` that is still inside the sandbox; `'deny'` refuses it every time (`coding/workspace.ts:491-513`). `WEB_FETCH_RULE` (the worker task: an unattended worker cannot ask at each fetch).
-- Sandbox: internal network, DNS, no host gateway, `snapshots` and `fork` off, and the lab's `lifecycle: { snapshot: 'none' }` (the sandbox boundary: a restored snapshot leaves the egress network); `depth: 'full'` and `filter: 'blob:none'` (the worker task); `sandboxWorkspaceBackend({ owned: true })`.
+- Harness: `agentLoopStrategy: untilABudgetStop`, `interrupts: [budgetStop]`, `usage.model` (a cost limit); `retryTransientErrors()` (a bounded run); `durability`, `continueCutOff`, compaction `durable`, `countTokens: 'usage'` (a host restart); `truncatedToolResult`, compaction `details` (the worker task); `keepRecentTokens` 20k (a cost limit); `subagents.background: false` (a bounded run).
+- Permissions: `root`, deny rules, `outside: 'ask'`, modes `acceptEdits` and `plan` (the sandbox boundary); `WEB_FETCH_RULE` (the worker task).
+- Sandbox: internal network, DNS, no host gateway, `snapshots` and `fork` off in the provider (the sandbox boundary); `depth: 'full'` and `filter: 'blob:none'` (the worker task); `sandboxWorkspaceBackend({ owned: true })`.
 - `replay: 'safe'` on reads and on the idempotent resolve (a host restart).
-- `observability.tracer`: a host option, not a plugin one. Its default writes no spans, and invariant 6 asks that every turn be traced.
+- `observability.tracer`: invariant 6.
 
 ## Upstream threads
 
-Open before this run:
+Open: TanStack/ai#2126, #2127, #2173, #2235, #2236, #2237, TanStack/pacer#312. Draft 21 still waits on a check that `sbx secret` serves any host.
 
-- TanStack/ai#2127 `boundToolOutput(): set the bound per tool`. Add: export `boundText`.
-- TanStack/ai#2126 `mcp(): let a server mark its tools safe to replay after a host restart`.
-- TanStack/ai#2173 `Published .d.ts files import bare directories`. Still unfixed in 0.4.0 and 1.8.0.
+Drafts 1 to 20 from the earlier runs stand, each read again in today's source. New this run, waiting for the go:
 
-Filed by this run: drafts 17, 19 and 20 as TanStack/ai#2235, #2236 and #2237, draft 18 as TanStack/pacer#312. Draft 21 waits: check first that `sbx secret` serves any host.
+22. `view: give each ViewMessage createdAt, updatedAt and operationId, and show the user message of harness.input.accepted` (`view/types.ts:68-86`, `view/reduce.ts:715, 1118-1125`). Retires the view part of the harness patch.
+23. `defineSandbox: report each setup step (create, clone, each setup group) through SandboxEnsureContext, pass the signal to the bootstrap shell, and take a clone filter` (`sandbox.ts:305`, `bootstrap.ts:37, 81, 111, 165`). Folds draft 12. Retires the sandbox patch.
+24. `skills(): accept more skill sources, such as a server` (`ai-skills/src/harness.ts`). Retires the skills patch.
+25. `Let a plugin send an activity outside a chat run: onTurnStart and a workspace binder` (`coding/workspace.ts:1100-1106`, `types.ts:575, 657-692`, `session/base.ts:1106-1114`).
+26. `harness: a lazyToolsConfig option, and mcp() lazy and toolFilter per server` (`session/turn.ts:1213-1290`, `ai-mcp/src/harness-plugin.ts:21-58, 215-223`).
+27. `PermissionRule: a reason that the model gets when a deny rule refuses a call` (`first-party/permissions.ts:24-35, 805`).
+28. `Export CUT_OFF_NOTE and TRUNCATED_TOOL_RESULT, and accept truncatedToolResult: true` (`resume.ts:21-26`).
+29. `A log released while an offer lands is never taken again` (`log.ts` `releaseIfIdle`, `host.ts`). Retires the `onReleased` part of the harness patch.
+30. A comment on TanStack/ai#2127: #2148 is the per-tool seam; ask for an `ai-optimize` release.
+31. `Export the pricing meta of each adapter, or fill TokenUsage.cost from it` (`ai-anthropic/src/model-meta.ts:646-654`). Folds into draft 3.
 
-Drafted, waiting for the go (1 to 16 from the first run, each checked again in today's source):
-
-1. `permissions(): keep deny rules in bypass mode`.
-2. `todos(): export selectTodos(state), like selectGoal`.
-3. `Price calls with no provider cost once, for session.usage(), budget.maxCost and otel`.
-4. `A budget for a turn chain that opens a wait for a person instead of failing`.
-5. `mcp(): write server status changes to the host logger`.
-6. `ai-sandbox-docker: let dockerSandbox() take container create options and list its sandboxes`.
-7. `workspaceTools: let a binder replace the workspace of a bound thread in an open session`.
-8. `SandboxGit.push(): take auth like clone`.
-9. `permissions(): put the call input in the approval interrupt payload`.
-10. `A plugin hook that throws reaches clients as harness.plugin.warning, never the host logger` (retitled: `ctx.logger` covers the warnings a plugin writes itself).
-11. `computeWorkspaceHash ignores a builder-form setup`.
-12. `githubRepo(): a filter option for partial clones`.
-13. `defineSandbox: a warm template shared across threads`.
-14. `projectInstructions(): read instruction files through the ThreadWorkspace backend`.
-15. `withCompaction: count the summary call in session.usage()`. 1.1.0 passes `addUsage` to the native compaction only (`ai-compaction/src/index.ts:855`). When it lands, the budget must stop counting the summary itself.
-16. `mcp(): read an http server's API key from the credential store`.
-17. `Run each harness operation in the context of its harness.operation span, so the otelMiddleware spans of its run are its children`. The harness starts its spans with `tracer.startSpan` and never makes one active (`ai-harness/src/observability.ts:153-154, 288-300`).
-18. Pacer: `AsyncQueuer.addItem leaves a free concurrency slot idle while an item runs` (`pacer/dist/async-queuer.js:200, 226, 277`).
-19. `workspaceTools: with workspace.bind, do not ask for an outside path that the tool then refuses`. `permissions({ root })` asks for it (`first-party/permissions.ts:244-253`), and the check refuses it after a yes (`coding/workspace.ts:491-513`).
-20. `A public way to add known secret values to the session redactor`. `SessionScrub` is internal (`plugins.ts:963-969`).
-21. `sbxSandbox(): put workspace secrets behind sbx secret, so a token stays on the host`.
-
-`createHarnessMcpServer` in `ai-mcp` 1.3.1 still drops the tool `metadata`, the `outputSchema` and the server `instructions` (#38).
+`createHarnessMcpServer` in `ai-mcp` 1.3.3 still drops the tool `metadata`, the `outputSchema` and the server `instructions` (#38).
 
 ## New packages
 
-Each package of TanStack/ai absent from the catalog, with the rule it fails to serve:
-
-- Harness adapters that run another agent (`ai-claude-code`, `ai-codex`, `ai-opencode`, `ai-grok-build`, `ai-acp`): invariant 2, one agent loop with skills.
-- Model and media adapters (`ai-muse`, `ai-meshy` and `ai-uthana` new, `ai-gemini`, `ai-bedrock`, `ai-mistral`, `ai-groq`, `ai-ollama`, `ai-ollaya`, `ai-openrouter`, `ai-perplexity`, `ai-vercel-gateway`, `ai-llmgateway`, `ai-neon`, `ai-cohere`, `ai-grok`, `ai-vertex`, `ai-cloudflare`, `ai-lovable`, `ai-byteplus`, `ai-fal`, `ai-elevenlabs`, `ai-worldlabs`, `ai-reactor`, `ai-octane`, `openai-base`): invariant 4, a project brings its adapter.
-- Sandbox providers (`ai-sandbox-e2b`, `-daytona`, `-vercel`, `-cloudflare`, `-blaxel`, `-boxd`, `-sprites`, `-railway`, `-upstash-box`): invariant 4, a project picks one; none gives the egress network of invariant 1 out of the box.
-- `ai-code-mode`, `ai-code-mode-snippets`, `ai-isolate-*`: code runs in a host isolate, outside the sandbox (invariant 1).
-- `ai-memory`: a worker lives for one task; lessons live in files.
-- `ai-computer-use`, `ai-computer-*`: no browser or desktop work in a coding worker.
-- `ai-durable-stream`: a resumable stream for a client; the harness log already carries the durable session.
-- `ai-vercel-compat`, `ai-utils`, `ai-effect`, `ai-remix`, UI bindings, devtools, `ai-client`, `ai-event-client`: client side or another runtime.
+Since the last run: `ai-optimize` (0.0.0 placeholder), and in the repository but unpublished `ai-mcp-sandbox`, `ai-cartesia`, `ai-tripo`, `ai-zai`. The verdicts of the last run on every other package stand: harness adapters that run another agent (invariant 2), model and media adapters and sandbox providers (invariant 4), Code Mode and isolates (invariant 1, weighed in #72), memory (lessons live in files), computer use, durable streams, client and UI bindings.

@@ -1,15 +1,15 @@
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
-import { text } from 'node:stream/consumers'
+import { execFileAsync } from '#/exec-file.ts'
+
+const DOCKER_TIMEOUT_MS = 30_000
 
 export async function dockerOutput(args: string[]) {
-  const docker = spawn('docker', args, {
-    stdio: ['ignore', 'pipe', 'ignore']
-  })
-  const [output] = await Promise.all([
-    text(docker.stdout),
-    once(docker, 'close').catch(() => {})
-  ])
+  try {
+    const { stdout } = await execFileAsync('docker', args, {
+      timeout: DOCKER_TIMEOUT_MS
+    })
 
-  return docker.exitCode === 0 ? output : null
+    return stdout
+  } catch {
+    return null
+  }
 }

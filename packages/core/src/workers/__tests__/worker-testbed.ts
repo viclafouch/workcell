@@ -106,6 +106,8 @@ export async function openWorkerTestbed({ hasEntrySkill = false } = {}) {
   }
 
   workerTestbed = { hostFree, skillDir }
+
+  return closeWorkerTestbed
 }
 
 function openedWorkerTestbed() {
@@ -120,7 +122,7 @@ export function testbedHostFree() {
   return openedWorkerTestbed().hostFree
 }
 
-export async function closeWorkerTestbed() {
+async function closeWorkerTestbed() {
   const { hostFree, skillDir } = openedWorkerTestbed()
   await hostFree.destroy()
   await rm(skillDir, { recursive: true, force: true })

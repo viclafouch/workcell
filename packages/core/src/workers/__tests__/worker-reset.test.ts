@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Database } from '#/store/database.ts'
 import { createSandboxInstanceStore } from '#/store/sandbox-instance-store.ts'
 import { createPostgresSessionIndexStore } from '#/store/session-index-store.ts'
@@ -43,10 +43,10 @@ async function readEntry(threadId: string) {
 describe('the reset of the workers of an input', () => {
   beforeAll(async () => {
     database = openTestDatabase(await createMigratedDatabase())
-  })
 
-  afterAll(async () => {
-    await database.close()
+    return async () => {
+      await database.close()
+    }
   })
 
   it('plans each live worker of the input under the next reset input id', async () => {

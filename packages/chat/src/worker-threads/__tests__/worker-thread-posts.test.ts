@@ -1,8 +1,9 @@
 import type { CardElement } from 'chat'
 import { describe, expect, it } from 'vitest'
-import { SENT_FILE_EVENT } from '@workcell/core'
-import { CARD_EVENT, cardEventValue } from '#/cards/card-event.ts'
-import { messageOfEvent } from '#/worker-threads/worker-thread-posts.ts'
+import { EventType, type StreamChunk } from '@tanstack/ai'
+import { sentFileActivity } from '@workcell/core'
+import { cardActivity } from '#/cards/card-activity.ts'
+import { messageOfChunk } from '#/worker-threads/worker-thread-posts.ts'
 
 const CARD: CardElement = {
   type: 'card',
@@ -18,16 +19,24 @@ const SENT_FILES = {
   }
 }
 
-describe('messageOfEvent', () => {
-  it('turns a card event into a card, and a sent-file event into its file', async () => {
-    const cardPost = await messageOfEvent(
-      CARD_EVENT,
-      cardEventValue(CARD),
+function rawActivity(activityType: string, content: object): StreamChunk {
+  return {
+    type: EventType.ACTIVITY_SNAPSHOT,
+    messageId: 'row-1',
+    activityType,
+    content,
+    replace: true
+  }
+}
+
+describe('messageOfChunk', () => {
+  it('turns a card row into a card, and a sent-file row into its file', async () => {
+    const cardPost = await messageOfChunk(
+      cardActivity.snapshot('card-1', { card: CARD }),
       SENT_FILES
     )
-    const filePost = await messageOfEvent(
-      SENT_FILE_EVENT,
-      SENT_NOTES,
+    const filePost = await messageOfChunk(
+      sentFileActivity.snapshot('sent-file-1', SENT_NOTES),
       SENT_FILES
     )
 
@@ -38,12 +47,18 @@ describe('messageOfEvent', () => {
     })
   })
 
-  it('posts nothing for another event or a bad value', async () => {
+  it('posts nothing for another row or a bad value', async () => {
     expect(
       await Promise.all([
-        messageOfEvent('workcell.other', {}, SENT_FILES),
-        messageOfEvent(SENT_FILE_EVENT, { name: 'notes.md' }, SENT_FILES),
-        messageOfEvent(CARD_EVENT, { card: 'none' }, SENT_FILES)
+        messageOfChunk(rawActivity('workcell.other', {}), SENT_FILES),
+        messageOfChunk(
+          rawActivity(sentFileActivity.activityType, { name: 'notes.md' }),
+          SENT_FILES
+        ),
+        messageOfChunk(
+          rawActivity(cardActivity.activityType, { card: 'none' }),
+          SENT_FILES
+        )
       ])
     ).toStrictEqual([undefined, undefined, undefined])
   })

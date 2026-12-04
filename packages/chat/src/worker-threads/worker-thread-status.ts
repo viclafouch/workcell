@@ -58,18 +58,11 @@ export function createThreadStatus({
   const changeQueues = new Map<string, AsyncQueuer<StatusChange>>()
 
   const changeQueueOf = (threadId: string) => {
-    const known = changeQueues.get(threadId)
-
-    if (known !== undefined) {
-      return known
-    }
-
-    const queue = new AsyncQueuer<StatusChange>(async (change) => {
-      await change()
+    return changeQueues.getOrInsertComputed(threadId, () => {
+      return new AsyncQueuer<StatusChange>(async (change) => {
+        await change()
+      })
     })
-    changeQueues.set(threadId, queue)
-
-    return queue
   }
 
   const inOrder = (threadId: string, change: StatusChange) => {

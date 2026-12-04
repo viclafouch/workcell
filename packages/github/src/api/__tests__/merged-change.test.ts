@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { testOctokit } from '#/api/__tests__/test-octokit.ts'
 import { createGithubReader } from '#/api/github-reader.ts'
 
@@ -45,10 +45,10 @@ const network = setupServer(
 describe('the merged change of a pull request', () => {
   beforeAll(() => {
     network.listen({ onUnhandledFrame: 'error' })
-  })
 
-  afterAll(() => {
-    network.close()
+    return () => {
+      network.close()
+    }
   })
 
   it('reads the commit the merge landed on, and the diff it brought', async () => {

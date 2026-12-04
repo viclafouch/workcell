@@ -1,6 +1,5 @@
 import { setTimeout } from 'node:timers/promises'
 import {
-  afterAll,
   beforeAll,
   beforeEach,
   describe,
@@ -33,7 +32,6 @@ import {
   WORK_ON_A_BRANCH
 } from './worker-fixtures.ts'
 import {
-  closeWorkerTestbed,
   liveSandboxKeys,
   openWorkers,
   openWorkerTestbed,
@@ -153,12 +151,8 @@ async function expectQueuedThenRunning() {
 }
 
 describe('the worker lifecycle', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed({ hasEntrySkill: true })
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed({ hasEntrySkill: true })
   })
 
   it.each([
@@ -413,12 +407,8 @@ describe('the worker lifecycle', () => {
 })
 
 describe('a worker of a task with an input id', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('starts one worker for one input id, also after a restart', async () => {
@@ -469,8 +459,8 @@ describe('a worker of a task with an input id', () => {
 describe('a sleeping worker', () => {
   let origin: Awaited<ReturnType<typeof createOrigin>>
 
-  beforeAll(async () => {
-    await openWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   beforeEach(async () => {
@@ -479,10 +469,6 @@ describe('a sleeping worker', () => {
     return async () => {
       await origin.destroy()
     }
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
   })
 
   it('works in the clone of the repository of its task', async () => {

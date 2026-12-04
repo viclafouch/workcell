@@ -27,7 +27,7 @@ import {
   type FakeResponse,
   type FakeResponseStep
 } from '@tanstack/ai/testing'
-import { BUDGET_END_EVENT } from '#/budget/budget.ts'
+import { budgetEndOfChunk } from '#/budget/budget.ts'
 import type { BudgetLimits } from '#/budget/limits.ts'
 import { createModelPricing } from '#/budget/pricing.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
@@ -493,9 +493,7 @@ export function toolResultsOf(events: readonly StreamChunk[]) {
 
 export function budgetEndsOf(events: readonly StreamChunk[]) {
   return events.flatMap((event) => {
-    return event.type === EventType.CUSTOM && event.name === BUDGET_END_EVENT
-      ? [JSON.stringify(event.value)]
-      : []
+    return budgetEndOfChunk(event) ?? []
   })
 }
 

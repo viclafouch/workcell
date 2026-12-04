@@ -1,10 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { title } from '@tanstack/ai-harness/plugins'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import {
   alwaysTitled,
   askOrchestrator,
-  closeWorkerTestbed,
   openWorkers,
   openWorkerTestbed,
   ORCHESTRATOR_THREAD,
@@ -22,12 +21,8 @@ async function titleOfThread(agent: OpenedWorkers) {
 }
 
 describe('the title of a bot thread', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('comes from its first message, next to the turn', async () => {

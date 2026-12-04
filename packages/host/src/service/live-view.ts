@@ -4,12 +4,16 @@ import { LOOPBACK } from './http-layer.ts'
 
 const LIVE_VIEW_PATH = '/api/workers/inspect'
 
+const LIVE_VIEW_TIMEOUT_MS = 30_000
+
 export function liveViewUrl(port: number) {
   return `http://${LOOPBACK}:${port}${LIVE_VIEW_PATH}`
 }
 
 export async function readLiveView(url: string) {
-  const response = await fetch(url).catch(() => {
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(LIVE_VIEW_TIMEOUT_MS)
+  }).catch(() => {
     return null
   })
 

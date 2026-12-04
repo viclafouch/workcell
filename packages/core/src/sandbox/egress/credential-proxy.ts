@@ -206,10 +206,11 @@ async function sendUpstream(
       method: request.method ?? 'GET',
       path: request.url ?? '/',
       headers,
-      body
+      body,
+      signal: request.signal
     })
   } catch (error) {
-    if (!response.writableEnded) {
+    if (!response.writableEnded && !request.signal.aborted) {
       state.logger.warn(
         { ...details, error: errorMessage(error) },
         'egress upstream failed'
@@ -332,31 +333,20 @@ async function serve(
   }
 }
 
-async function hostContext(sandbox: RegisteredSandbox, serverName: string) {
-  const cached = sandbox.hostContexts.get(serverName)
-
-  if (cached !== undefined) {
-    return cached
-  }
-
-  const issuing = issueCertificate(sandbox.authority, {
-    commonName: serverName,
-    dnsNames: [serverName],
-    usage: 'server'
-  })
-  const context = (async () => {
+function hostContext(sandbox: RegisteredSandbox, serverName: string) {
+  return sandbox.hostContexts.getOrInsertComputed(serverName, async () => {
     try {
-      const { certificate, privateKey } = await issuing
+      const { certificate, privateKey } = await issueCertificate(
+        sandbox.authority,
+        { commonName: serverName, dnsNames: [serverName], usage: 'server' }
+      )
 
       return createSecureContext({ cert: certificate, key: privateKey })
     } catch (error) {
       sandbox.hostContexts.delete(serverName)
       throw error
     }
-  })()
-  sandbox.hostContexts.set(serverName, context)
-
-  return context
+  })
 }
 
 async function readServerName(socket: TLSSocket) {

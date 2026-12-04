@@ -1,5 +1,6 @@
 import type { StreamChunk } from 'chat'
 import { EventType, type StreamChunk as TurnEvent } from '@tanstack/ai'
+import { clipText } from '#/connection/clip-text.ts'
 
 const TITLE_MAX_LENGTH = 150
 
@@ -11,17 +12,13 @@ const FIRST_SENTENCE = /^(?<sentence>.+?[.!?:])(?:\s|$)/su
 
 type ChunkSink = { push: (chunk: StreamChunk) => void }
 
-function clipped(text: string, length: number) {
-  return text.length > length ? `${text.slice(0, length - 1)}…` : text
-}
-
 export function thoughtStepOf(thought: string) {
   const text = thought.trim()
   const sentence =
     FIRST_SENTENCE.exec(text)?.groups?.sentence ?? text.split('\n')[0] ?? ''
 
   return {
-    title: clipped(sentence, TITLE_MAX_LENGTH),
+    title: clipText(sentence, TITLE_MAX_LENGTH),
     details: text.slice(sentence.length).trim()
   }
 }
@@ -40,7 +37,7 @@ export function createTurnPlan(reply: ChunkSink) {
       return {}
     }
 
-    const fitted = clipped(details, room)
+    const fitted = clipText(details, room)
     sentDetailsLength += fitted.length
 
     return { details: fitted }

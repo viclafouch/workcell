@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { hash } from 'node:crypto'
 import type { WatchedPullRequest } from '#/api/github-api.ts'
 
 export function revisionOf({
@@ -32,5 +32,5 @@ export function revisionOf({
     statuses
   ]
 
-  return createHash('sha256').update(JSON.stringify(facts)).digest('base64url')
+  return hash('sha256', JSON.stringify(facts), { outputEncoding: 'base64url' })
 }

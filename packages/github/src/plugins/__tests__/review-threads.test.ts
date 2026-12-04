@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { createHarnessHost } from '@tanstack/ai-harness'
 import { memoryPersistence } from '@tanstack/ai-persistence'
@@ -325,6 +325,11 @@ describe('the review threads tool of a worker', () => {
       githubRequests.push(`${request.method} ${request.url}`)
     })
     hostFree = await createHostFreeSandbox()
+
+    return async () => {
+      network.close()
+      await hostFree.destroy()
+    }
   })
 
   beforeEach(() => {
@@ -334,11 +339,6 @@ describe('the review threads tool of a worker', () => {
     replies = []
     replyOnGithub = Promise.withResolvers()
     replyAnswer = Promise.resolve(null)
-  })
-
-  afterAll(async () => {
-    network.close()
-    await hostFree.destroy()
   })
 
   it('reads an inline bot finding that woke the worker, with its file, line, author, body and replies, and leaves the resolved threads out', async () => {

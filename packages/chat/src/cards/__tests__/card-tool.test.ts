@@ -6,7 +6,7 @@ import { createHarnessHost, defineHarness } from '@tanstack/ai-harness'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { fakeText, type FakeResponseStep } from '@tanstack/ai/testing'
 import { SILENT_HOST_LOGGER } from '@workcell/core/testing'
-import { CARD_EVENT, cardOfEvent } from '#/cards/card-event.ts'
+import { cardOfChunk } from '#/cards/card-activity.ts'
 import { chatCards, SHOW_CARD_TOOL } from '#/cards/card-tool.ts'
 
 const DEPLOYS_SPEC = {
@@ -70,10 +70,8 @@ async function showCard({ spec, limits }: ShowCardParams) {
     await host.close()
   })
   const session = await host.open(harness, { threadId: 'cards-1' })
-  session.onEvent('CUSTOM', ({ event }) => {
-    if (event.name === CARD_EVENT) {
-      cards.push(cardOfEvent(event.value))
-    }
+  session.onEvent('ACTIVITY_SNAPSHOT', ({ event }) => {
+    cards.push(cardOfChunk(event))
   })
 
   await session.send('Show the deploys of the week.')

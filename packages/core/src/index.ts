@@ -1,5 +1,6 @@
 export { createModelPricing, type ModelPriceTable } from './budget/pricing.ts'
-export { BUDGET_END_EVENT } from './budget/budget.ts'
+export { budgetEndActivity, budgetEndOfChunk } from './budget/budget.ts'
+export { activityContentOf } from './session/activities.ts'
 export { subagentRunsOf, type SubagentRun } from './workers/subagent.ts'
 export { EntrySkillLimits, type BudgetLimits } from './budget/limits.ts'
 export {
@@ -28,8 +29,8 @@ export {
   type FeedbackReport
 } from './feedback/feedback.ts'
 export {
-  SENT_FILE_EVENT,
-  sentFileOfEvent,
+  sentFileActivity,
+  sentFileOfChunk,
   type SentFile
 } from './files/send-files.ts'
 export {

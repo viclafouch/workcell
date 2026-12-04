@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createHarnessHost, defineHarness } from '@tanstack/ai-harness'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { fakeText, type FakeResponseStep } from '@tanstack/ai/testing'
@@ -59,16 +59,16 @@ async function openAgent(repository?: string) {
 describe('the instruction files', () => {
   beforeAll(async () => {
     folder = await mkdtemp(join(tmpdir(), 'instruction-files-'))
+
+    return async () => {
+      await rm(folder, { recursive: true, force: true })
+    }
   })
 
   beforeEach(async () => {
     await writeFile(fileOf('shared'), '# Shared\n')
     await writeFile(fileOf('worker'), '# Worker\n')
     await writeFile(fileOf('app'), '# App\n')
-  })
-
-  afterAll(async () => {
-    await rm(folder, { recursive: true, force: true })
   })
 
   it('give the files in their order, then the file of the repository of the session', async () => {

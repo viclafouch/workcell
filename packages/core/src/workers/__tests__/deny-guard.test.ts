@@ -1,5 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { definePlugin, type PermissionMode } from '@tanstack/ai-harness'
+import { beforeAll, describe, expect, it } from 'vitest'
+import {
+  definePlugin,
+  PermissionResources,
+  type PermissionMode
+} from '@tanstack/ai-harness'
 import { createHostFreeSandbox } from '#/testing/host-free-sandbox.ts'
 import { runWorkerToolCall } from '#/testing/tool-call.ts'
 import { commandDenialItems } from '#/workers/deny-guard.ts'
@@ -21,6 +25,23 @@ const denySlowSuite = definePlugin({
   }
 })
 
+const unreadableCommands = definePlugin({
+  name: 'test/unreadable-commands',
+  setup: () => {
+    return {
+      contribute: [
+        PermissionResources.item({
+          bash: {
+            commands: () => {
+              throw new Error('The command cannot be read.')
+            }
+          }
+        })
+      ]
+    }
+  }
+})
+
 let hostFree: Awaited<ReturnType<typeof createHostFreeSandbox>>
 
 function runBash(command: string, mode: PermissionMode) {
@@ -34,10 +55,10 @@ function runBash(command: string, mode: PermissionMode) {
 describe('the refusals of the deny guard', () => {
   beforeAll(async () => {
     hostFree = await createHostFreeSandbox({})
-  })
 
-  afterAll(async () => {
-    await hostFree.destroy()
+    return async () => {
+      await hostFree.destroy()
+    }
   })
 
   it.each([
@@ -73,4 +94,15 @@ describe('the refusals of the deny guard', () => {
       expect(run.result).toContain(SLOW_SUITE_REASON)
     }
   )
+
+  it('keeps the plain refusal when the reason of a denied call cannot be read', async () => {
+    const run = await runWorkerToolCall({
+      hostFree,
+      toolCall: { name: 'bash', input: { command: 'ls' } },
+      mode: 'bypass',
+      plugins: [unreadableCommands]
+    })
+
+    expect(run.result).toContain(RULE_DENIAL)
+  })
 })

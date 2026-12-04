@@ -1,5 +1,4 @@
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
+import { execFileAsync } from '#/exec-file.ts'
 import type { CheckResult } from './check-result.ts'
 
 type CheckCommandParams = {
@@ -9,16 +8,19 @@ type CheckCommandParams = {
   fix: string
 }
 
-async function succeeds(command: string, args: string[]) {
-  const child = spawn(command, args, { stdio: 'ignore' })
+const CHECK_TIMEOUT_MS = 30_000
 
+async function succeeds(command: string, args: string[]) {
   try {
-    await once(child, 'close')
+    await execFileAsync(command, args, {
+      timeout: CHECK_TIMEOUT_MS,
+      maxBuffer: Number.POSITIVE_INFINITY
+    })
+
+    return true
   } catch {
     return false
   }
-
-  return child.exitCode === 0
 }
 
 export async function checkCommand({

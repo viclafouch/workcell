@@ -1,21 +1,16 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import { REPOSITORY } from './worker-fixtures.ts'
 import {
-  closeWorkerTestbed,
   holdTheReleaseOfALog,
   openWorkers,
   openWorkerTestbed
 } from './worker-testbed.ts'
 
 describe('a reply to a worker', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('reaches the worker when it lands while the worker gives its log up', async () => {

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import {
   defineSandbox,
@@ -154,11 +154,11 @@ describe('the library sandbox', () => {
     hostFree = await createHostFreeProvider()
     originsDir = await mkdtemp(join(tmpdir(), 'library-origins-'))
     await Promise.all(FOLDERS.map(createOrigin))
-  })
 
-  afterAll(async () => {
-    await hostFree.destroy()
-    await rm(originsDir, { recursive: true, force: true })
+    return async () => {
+      await hostFree.destroy()
+      await rm(originsDir, { recursive: true, force: true })
+    }
   })
 
   it('answers a question from the three repositories, with no setup', async () => {

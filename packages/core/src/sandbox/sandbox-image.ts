@@ -2,12 +2,8 @@ import { randomUUIDv7 } from 'node:crypto'
 import Dockerode from 'dockerode'
 import type { SandboxDefinition } from '@tanstack/ai-sandbox'
 import type { Prebuild } from '#/workers/prebuilds.ts'
-import {
-  findImage,
-  hasStatus,
-  inspectImage,
-  isNotFound
-} from './proxied-docker-sandbox.ts'
+import { hasStatus, isNotFound } from './docker-errors.ts'
+import { findImage, inspectImage } from './proxied-docker-sandbox.ts'
 
 const BASE_IMAGE_LABEL = 'workcell.base-image'
 

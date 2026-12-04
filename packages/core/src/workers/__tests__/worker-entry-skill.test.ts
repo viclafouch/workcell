@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
 import {
   skillFiles,
@@ -7,11 +7,7 @@ import {
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import { REPOSITORY } from './worker-fixtures.ts'
-import {
-  closeWorkerTestbed,
-  openWorkers,
-  openWorkerTestbed
-} from './worker-testbed.ts'
+import { openWorkers, openWorkerTestbed } from './worker-testbed.ts'
 
 const OPS_SKILL_FILES = {
   ...skillFiles(),
@@ -20,12 +16,8 @@ const OPS_SKILL_FILES = {
 }
 
 describe('a worker on an entry skill of a skills server', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('starts from that skill', async () => {

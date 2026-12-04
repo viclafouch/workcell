@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { createHarnessHost, logIdOf } from '@tanstack/ai-harness'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { fakeText, type FakeResponseStep } from '@tanstack/ai/testing'
@@ -101,10 +101,10 @@ async function runWorker(
 describe('the feedback of a worker', () => {
   beforeAll(async () => {
     hostFree = await createHostFreeSandbox({})
-  })
 
-  afterAll(async () => {
-    await hostFree.destroy()
+    return async () => {
+      await hostFree.destroy()
+    }
   })
 
   it('lands a report in the session log after a refusal of the deny guard, in bypass mode', async () => {

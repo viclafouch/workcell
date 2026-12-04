@@ -108,18 +108,22 @@ export function denyGuard(denials: readonly CommandDenial[]) {
       const rules = setupContext.collect(PermissionRules)
 
       const reasonOf = async (tool: string, input: unknown) => {
-        const resources = await resourcesOf(declared, tool, input)
-        const denial = [
-          ...denials,
-          ...setupContext.collect(CommandDenials)
-        ].find(({ rules: denialRules }) => {
-          return (
-            decidePermission(denialRules, tool, 'default', { resources }) ===
-            'deny'
-          )
-        })
+        try {
+          const resources = await resourcesOf(declared, tool, input)
+          const denial = [
+            ...denials,
+            ...setupContext.collect(CommandDenials)
+          ].find(({ rules: denialRules }) => {
+            return (
+              decidePermission(denialRules, tool, 'default', { resources }) ===
+              'deny'
+            )
+          })
 
-        return denial?.reason
+          return denial?.reason ?? null
+        } catch {
+          return null
+        }
       }
 
       const isDenied = async (tool: string, input: unknown) => {
@@ -151,7 +155,7 @@ export function denyGuard(denials: readonly CommandDenial[]) {
 
           const reason = await reasonOf(toolName, commandCall)
 
-          return reason === undefined
+          return reason === null
             ? undefined
             : {
                 type: 'replaceResult',

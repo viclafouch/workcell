@@ -1,16 +1,16 @@
 import { readFile } from 'node:fs/promises'
 import { text } from 'node:stream/consumers'
 import type Dockerode from 'dockerode'
+import { isNotFound } from '#/sandbox/docker-errors.ts'
 import type { SandboxRegistration } from './credential-proxy.ts'
 
 export const RELAY_IMAGE =
-  'node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5'
+  'node:26.14.0-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f'
 export const HOST_GATEWAY_NAME = 'host.docker.internal'
 export const EGRESS_LABEL = 'workcell.egress'
 
 const RELAY_NETWORK = 'workcell-relays'
 const RELAY_SOURCE_URL = new URL('relay-sidecar.ts', import.meta.url)
-const NOT_FOUND_STATUS = 404
 
 const WRITE_RELAY_CONFIG = [
   'mkdir -p /run/workcell-relay',
@@ -41,15 +41,6 @@ type ConfigureRelayParams = {
   egressName: string
   registration: SandboxRegistration
   proxy: { host: string; port: number }
-}
-
-function isNotFound(error: unknown) {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'statusCode' in error &&
-    error.statusCode === NOT_FOUND_STATUS
-  )
 }
 
 async function runAsRoot(

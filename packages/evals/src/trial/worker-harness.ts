@@ -92,7 +92,7 @@ export function workerHarness({
     name,
     run: async ({ input, setArtifact }) => {
       setArtifact(CASE_ARTIFACT, input.name)
-      const startedAt = Date.now()
+      const startedAt = performance.now()
       const sandbox = trialSandbox(sandboxAt(input), input)
       await using workcell = await openTrial(openWorkcell, {
         sandboxes: { [input.repository]: { sandbox: sandbox.definition } },
@@ -117,7 +117,7 @@ export function workerHarness({
               input,
               threadId
             })),
-            timings: { totalMs: Date.now() - startedAt }
+            timings: { totalMs: performance.now() - startedAt }
           }
         } finally {
           await workcell.host.sessions.delete({ threadId })

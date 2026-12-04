@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { npmPackageProbe } from '#/machine-check/secret-probes.ts'
 
 const NPM_TOKEN = 'npm_acme'
@@ -20,10 +20,10 @@ const network = setupServer(
 describe('the npm package probe', () => {
   beforeAll(() => {
     network.listen({ onUnhandledFrame: 'error' })
-  })
 
-  afterAll(() => {
-    network.close()
+    return () => {
+      network.close()
+    }
   })
 
   it('reads a private package of the npm scope with the token', async () => {

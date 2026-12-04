@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import type { FeedbackReport } from '#/feedback/feedback.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import {
@@ -10,7 +10,6 @@ import {
 } from '#/workers/__tests__/worker-fixtures.ts'
 import {
   askOrchestrator,
-  closeWorkerTestbed,
   openWorkers,
   openWorkerTestbed
 } from '#/workers/__tests__/worker-testbed.ts'
@@ -18,12 +17,8 @@ import {
 const COLLEAGUE_THREAD = `${COLLEAGUE_THREAD_PREFIX}3.0001`
 
 describe('the feedback of the bot', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('files the report a colleague asks for, under the name of that colleague', async () => {

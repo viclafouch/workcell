@@ -1,12 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi
-} from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
@@ -17,7 +9,6 @@ import {
   REPOSITORY
 } from './worker-fixtures.ts'
 import {
-  closeWorkerTestbed,
   endStateOf,
   openWorkers,
   openWorkerTestbed,
@@ -37,12 +28,8 @@ const REVIEW_SCREENSHOT = {
 }
 
 describe('the outcome of a task that a person stops', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it.each([
@@ -76,12 +63,8 @@ describe('the outcome of a task that a person stops', () => {
 })
 
 describe('the success of a task with no pull request', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('ends as a success when a person accepts the work, with their own words as its cause and not the words of the worker', async () => {
@@ -227,8 +210,8 @@ describe('the success of a task with no pull request', () => {
 describe('the outcome of a task that the host ends', () => {
   let origin: Awaited<ReturnType<typeof createOrigin>>
 
-  beforeAll(async () => {
-    await openWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   beforeEach(async () => {
@@ -237,10 +220,6 @@ describe('the outcome of a task that the host ends', () => {
     return async () => {
       await origin.destroy()
     }
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
   })
 
   it('ends a worker from the host with its outcome and what its task spent', async () => {

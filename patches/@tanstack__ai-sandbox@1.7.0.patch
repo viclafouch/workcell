@@ -1,5 +1,5 @@
 diff --git a/dist/esm/bootstrap.d.ts b/dist/esm/bootstrap.d.ts
-index 018fcdbe4822eb44ea3162d08642b05bca794eb9..87247297eac3db1216e51ae51a0979f685793dba 100644
+index 018fcdb..8724729 100644
 --- a/dist/esm/bootstrap.d.ts
 +++ b/dist/esm/bootstrap.d.ts
 @@ -1,3 +1,4 @@
@@ -14,7 +14,7 @@ index 018fcdbe4822eb44ea3162d08642b05bca794eb9..87247297eac3db1216e51ae51a0979f6
 +    onStep?: (step: SandboxSetupStep) => void | Promise<void>;
  }): Promise<BootstrapResult>;
 diff --git a/dist/esm/bootstrap.js b/dist/esm/bootstrap.js
-index 315fa6529035f23e56fd890ded9c959702e6232d..17725d876238fb071920f921c2f9e5adb01a6512 100644
+index 315fa65..17725d8 100644
 --- a/dist/esm/bootstrap.js
 +++ b/dist/esm/bootstrap.js
 @@ -39,12 +39,17 @@ async function bootstrapWorkspace(handle, workspace, options = {}) {
@@ -103,7 +103,7 @@ index 315fa6529035f23e56fd890ded9c959702e6232d..17725d876238fb071920f921c2f9e5ad
  		} finally {
  			await shell.dispose();
 diff --git a/dist/esm/contracts.d.ts b/dist/esm/contracts.d.ts
-index 2a25396529d19f248271a8406f64f5ee0b0abc18..7017bbe92238dddb1f8cf080023812dc555b6d34 100644
+index 2a25396..7017bbe 100644
 --- a/dist/esm/contracts.d.ts
 +++ b/dist/esm/contracts.d.ts
 @@ -153,6 +153,7 @@ export interface SandboxGit {
@@ -115,7 +115,7 @@ index 2a25396529d19f248271a8406f64f5ee0b0abc18..7017bbe92238dddb1f8cf080023812dc
      }) => Promise<void>;
      status: (dir?: string) => Promise<string>;
 diff --git a/dist/esm/git-exec.js b/dist/esm/git-exec.js
-index 5329b6e499405e281acb396adc23fc96fbd90985..9fa472146ec946c80aac2627811b383c03eefec9 100644
+index 5329b6e..9fa4721 100644
 --- a/dist/esm/git-exec.js
 +++ b/dist/esm/git-exec.js
 @@ -7,6 +7,13 @@ function q(value) {
@@ -168,7 +168,7 @@ index 5329b6e499405e281acb396adc23fc96fbd90985..9fa472146ec946c80aac2627811b383c
  		status: async (dir) => (await process.exec(`git -C ${at(dir)} status --porcelain`)).stdout,
  		add: async (paths, dir) => {
 diff --git a/dist/esm/index.d.ts b/dist/esm/index.d.ts
-index 573bd95774572e51a1ca45d7d63df1881d59920f..585eaa3f5ac44060e0576cf6446f4fdd4e486b71 100644
+index 9cbbd51..98d1434 100644
 --- a/dist/esm/index.d.ts
 +++ b/dist/esm/index.d.ts
 @@ -19,7 +19,7 @@ export { withSandbox } from './middleware.js';
@@ -181,7 +181,7 @@ index 573bd95774572e51a1ca45d7d63df1881d59920f..585eaa3f5ac44060e0576cf6446f4fdd
  export type { WorkspaceDefinition, WorkspaceSource, WorkspaceSkill, PackageManager, McpConfig, } from './workspace.js';
  export { createSecrets, bearer, isSecretRef, resolveSecret, resolveBearer, resolveAllSecrets, } from './secrets.js';
 diff --git a/dist/esm/sandbox.d.ts b/dist/esm/sandbox.d.ts
-index 9df985c1285789f5fd4461a8f1ad802ea2c16400..b5cb04cc259ae44ddded91a24c57cf17f3e02816 100644
+index 9df985c..b5cb04c 100644
 --- a/dist/esm/sandbox.d.ts
 +++ b/dist/esm/sandbox.d.ts
 @@ -50,6 +50,19 @@ export interface SandboxConfig {
@@ -218,7 +218,7 @@ index 9df985c1285789f5fd4461a8f1ad802ea2c16400..b5cb04cc259ae44ddded91a24c57cf17
  export interface SandboxDefinition {
      readonly id: string;
 diff --git a/dist/esm/sandbox.js b/dist/esm/sandbox.js
-index ba7099440905d9f8c7be202dc93743823844e801..76f9ce43389e3af127e813126059c15128a6f929 100644
+index 42c82cc..45ff392 100644
 --- a/dist/esm/sandbox.js
 +++ b/dist/esm/sandbox.js
 @@ -132,6 +132,7 @@ function defineSandbox(config) {
@@ -242,7 +242,7 @@ index ba7099440905d9f8c7be202dc93743823844e801..76f9ce43389e3af127e813126059c151
  				await created.destroy().catch(() => {});
  				throw error;
 diff --git a/dist/esm/shell.d.ts b/dist/esm/shell.d.ts
-index 38f5789e48d7d8fa262a43f5366bad6ac2d19d7a..fa8a69f1e3206ce13acb0ff3e761ef718204955a 100644
+index 38f5789..fa8a69f 100644
 --- a/dist/esm/shell.d.ts
 +++ b/dist/esm/shell.d.ts
 @@ -2,7 +2,10 @@ import { SandboxHandle } from './contracts.js';
@@ -258,7 +258,7 @@ index 38f5789e48d7d8fa262a43f5366bad6ac2d19d7a..fa8a69f1e3206ce13acb0ff3e761ef71
          stdout: string;
      }>;
 diff --git a/dist/esm/shell.js b/dist/esm/shell.js
-index 1efb1e3ca63c9698c2a681db69f2ad1bde0c800d..26ceb04fb5850bb06bf67cb47672c2314c51ea2f 100644
+index 1efb1e3..26ceb04 100644
 --- a/dist/esm/shell.js
 +++ b/dist/esm/shell.js
 @@ -22,6 +22,13 @@ var DEFAULT_COMMAND_TIMEOUT_MS = 18e5;
@@ -341,7 +341,7 @@ index 1efb1e3ca63c9698c2a681db69f2ad1bde0c800d..26ceb04fb5850bb06bf67cb47672c231
  		const cwdLines = [];
  		const envLines = [];
 diff --git a/dist/esm/workspace.d.ts b/dist/esm/workspace.d.ts
-index e1ed4af17e86354bcb763eb47a0503ae328da9f0..1001ef157b6c404ac8520027f04c98168d37085d 100644
+index e1ed4af..1001ef1 100644
 --- a/dist/esm/workspace.d.ts
 +++ b/dist/esm/workspace.d.ts
 @@ -20,6 +20,7 @@ export type WorkspaceSource = {
@@ -369,7 +369,7 @@ index e1ed4af17e86354bcb763eb47a0503ae328da9f0..1001ef157b6c404ac8520027f04c9816
  export declare function localSource(path: string): WorkspaceSource;
  /**
 diff --git a/dist/esm/workspace.js b/dist/esm/workspace.js
-index c77af53b029ea561f487b3284ac1b9292ddf3e4f..794b5c1b651de3bf20db94d96f90b3bb30042a10 100644
+index c77af53..794b5c1 100644
 --- a/dist/esm/workspace.js
 +++ b/dist/esm/workspace.js
 @@ -12,7 +12,8 @@ function githubRepo(input) {

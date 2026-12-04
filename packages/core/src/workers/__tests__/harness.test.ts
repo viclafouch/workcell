@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ModelMessage } from '@tanstack/ai'
 import {
   createHarnessHost,
@@ -101,10 +101,10 @@ function runBash(command: string, mode?: PermissionMode) {
 describe('the worker harness', () => {
   beforeAll(async () => {
     hostFree = await createHostFreeSandbox(SANDBOX_SECRETS)
-  })
 
-  afterAll(async () => {
-    await hostFree.destroy()
+    return async () => {
+      await hostFree.destroy()
+    }
   })
 
   it.each(CORE_DENIED_COMMANDS)('refuses %s', async (command) => {
@@ -379,11 +379,11 @@ describe('the worker harness', () => {
 describe('the messages of the worker harness', () => {
   beforeAll(async () => {
     hostFree = await createHostFreeSandbox(SANDBOX_SECRETS)
-  })
 
-  afterAll(async () => {
-    vi.useRealTimers()
-    await hostFree.destroy()
+    return async () => {
+      vi.useRealTimers()
+      await hostFree.destroy()
+    }
   })
 
   it('keeps the time each message of a person reached the worker', async () => {

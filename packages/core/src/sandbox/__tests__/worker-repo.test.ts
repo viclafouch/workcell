@@ -1,12 +1,9 @@
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import {
-  bootstrapWorkspace,
-  defineWorkspace,
-  type SandboxHandle
-} from '@tanstack/ai-sandbox'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { bootstrapWorkspace, defineWorkspace } from '@tanstack/ai-sandbox'
 import { workerRepo } from '#/sandbox/worker-repo.ts'
 import { createHostFreeProvider } from '#/testing/host-free-sandbox.ts'
+import { execInWorkspace } from '#/testing/sandbox-exec.ts'
 
 const AS_SEED = 'git -c user.name=Seed -c user.email=seed@example.com'
 
@@ -26,20 +23,6 @@ const MISSING_OBJECTS = `git rev-list --objects --missing=print --all | grep -c 
 
 let hostFree: Awaited<ReturnType<typeof createHostFreeProvider>>
 
-async function exec(handle: SandboxHandle, command: string) {
-  const { exitCode, stdout, stderr } = await handle.process.exec(command, {
-    cwd: '/workspace'
-  })
-
-  if (exitCode !== 0) {
-    throw new Error(`The command failed with the exit code ${exitCode}.`, {
-      cause: stderr
-    })
-  }
-
-  return stdout
-}
-
 function bloblessWorkerWorkspaceFrom(url: string) {
   const source = workerRepo({
     repo: 'owner/repository',
@@ -57,15 +40,15 @@ function bloblessWorkerWorkspaceFrom(url: string) {
 describe('the clone of a worker repository', () => {
   beforeAll(async () => {
     hostFree = await createHostFreeProvider()
-  })
 
-  afterAll(async () => {
-    await hostFree.destroy()
+    return async () => {
+      await hostFree.destroy()
+    }
   })
 
   it('keeps the whole history of a blobless clone, with only the file contents of its checkout', async () => {
     const seeded = await hostFree.provider.create({})
-    await exec(seeded, SEED_ORIGIN)
+    await execInWorkspace(seeded, SEED_ORIGIN)
     const sandbox = await hostFree.provider.create({})
 
     await bootstrapWorkspace(
@@ -74,8 +57,13 @@ describe('the clone of a worker repository', () => {
     )
 
     await expect(
-      exec(sandbox, `git rev-list --count HEAD && ${MISSING_OBJECTS}`)
+      execInWorkspace(
+        sandbox,
+        `git rev-list --count HEAD && ${MISSING_OBJECTS}`
+      )
     ).resolves.toBe('3\n2\n')
-    await expect(exec(sandbox, 'cat notes.md')).resolves.toBe('three\n')
+    await expect(execInWorkspace(sandbox, 'cat notes.md')).resolves.toBe(
+      'three\n'
+    )
   })
 })

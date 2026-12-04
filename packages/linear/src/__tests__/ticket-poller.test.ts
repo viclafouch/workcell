@@ -1,5 +1,4 @@
 import {
-  afterAll,
   beforeAll,
   beforeEach,
   describe,
@@ -36,13 +35,13 @@ import {
 describe('the ticket poller', () => {
   beforeAll(() => {
     network.listen({ onUnhandledFrame: 'error' })
+
+    return () => {
+      network.close()
+    }
   })
 
   beforeEach(resetFakeLinear)
-
-  afterAll(() => {
-    network.close()
-  })
 
   it('moves a ready ticket to In Progress, then starts its worker with the ticket id as input id', async () => {
     fakeLinear.tickets = [
@@ -265,13 +264,13 @@ describe('the ticket poller', () => {
 describe('the Linear API of the intake', () => {
   beforeAll(() => {
     network.listen({ onUnhandledFrame: 'error' })
+
+    return () => {
+      network.close()
+    }
   })
 
   beforeEach(resetFakeLinear)
-
-  afterAll(() => {
-    network.close()
-  })
 
   it('leaves no timer behind once its Linear API is disposed', async () => {
     const timersBefore = timersKeepingTheProcessAlive()

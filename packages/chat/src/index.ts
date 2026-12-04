@@ -1,4 +1,4 @@
-export { CARD_EVENT, cardEventValue, cardOfEvent } from './cards/card-event.ts'
+export { cardActivity, cardOfChunk } from './cards/card-activity.ts'
 export { chatCards, SHOW_CARD_TOOL } from './cards/card-tool.ts'
 export {
   APPROVAL_ACTIONS,
@@ -30,6 +30,7 @@ export {
   type SessionStatus
 } from './connection/chat-surface.ts'
 export type { TextLink } from './connection/text-links.ts'
+export { clipText } from './connection/clip-text.ts'
 export { chatInputId } from './connection/chat-input-id.ts'
 export {
   createThreadCleaner,

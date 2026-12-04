@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import type { ReadableSpan } from '@opentelemetry/sdk-trace'
 import type { ModelMessage, TextOptions } from '@tanstack/ai'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
@@ -13,11 +13,7 @@ import {
   recordSpans,
   REPOSITORY
 } from './worker-fixtures.ts'
-import {
-  closeWorkerTestbed,
-  openWorkers,
-  openWorkerTestbed
-} from './worker-testbed.ts'
+import { openWorkers, openWorkerTestbed } from './worker-testbed.ts'
 
 const STANDARDS_TASK = 'Review the diff against the coding standards.'
 
@@ -87,12 +83,8 @@ function reviewInTwoSubagents(
 }
 
 describe('the subagents of a worker', () => {
-  beforeAll(async () => {
-    await openWorkerTestbed()
-  })
-
-  afterAll(async () => {
-    await closeWorkerTestbed()
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('gives each subagent its task only, none of the session of the worker', async () => {

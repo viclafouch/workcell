@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { createHarnessHost } from '@tanstack/ai-harness'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { fakeText } from '@tanstack/ai/testing'
@@ -62,10 +62,10 @@ async function systemPromptOf(metadata: WorkerMetadata) {
 describe('the pull request of a task', () => {
   beforeAll(async () => {
     hostFree = await createHostFreeSandbox()
-  })
 
-  afterAll(async () => {
-    await hostFree.destroy()
+    return async () => {
+      await hostFree.destroy()
+    }
   })
 
   it('shows the worker the pull request that the watcher recorded', async () => {

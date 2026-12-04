@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe } from 'vitest'
+import { beforeAll, describe } from 'vitest'
 import { runSandboxInstanceStoreConformance } from '@tanstack/ai-sandbox/testkit'
 import type { Database } from '#/store/database.ts'
 import { createSandboxInstanceStore } from '#/store/sandbox-instance-store.ts'
@@ -12,10 +12,10 @@ let database: Database
 describe('createSandboxInstanceStore', () => {
   beforeAll(async () => {
     database = openTestDatabase(await createMigratedDatabase())
-  })
 
-  afterAll(async () => {
-    await database.close()
+    return async () => {
+      await database.close()
+    }
   })
 
   runSandboxInstanceStoreConformance('Postgres', async () => {
