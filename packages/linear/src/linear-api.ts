@@ -14,6 +14,7 @@ import {
   type WorkflowState
 } from '@linear/sdk'
 import { AsyncRetryer, RateLimiter } from '@tanstack/pacer'
+import { linearFetch, type LinearAuth } from './linear-auth.ts'
 
 export const LINEAR_GRAPHQL_URL = 'https://api.linear.app/graphql'
 
@@ -33,13 +34,13 @@ const MS_PER_SECOND = 1000
 
 const FIRST_SERVER_ERROR_STATUS = 500
 
-const STARTED_STATE_TYPE = 'started'
+export const STARTED_STATE_TYPE = 'started'
 
 const BACKLOG_STATE_TYPE = 'backlog'
 
 const NO_PRIORITY = 0
 
-const TICKETS_PER_PAGE = 50
+export const TICKETS_PER_PAGE = 50
 
 const LABELS_PER_TICKET = 50
 
@@ -57,18 +58,18 @@ type TicketNode = Pick<
   assignee: Pick<User, 'name' | 'avatarUrl'> | null
 }
 
-type LabelledTicketNode = TicketNode & {
+export type LabelledTicketNode = TicketNode & {
   team: { states: { nodes: Pick<WorkflowState, 'id' | 'position'>[] } }
 }
 
 type TicketDetailsNode = TicketNode & Pick<Issue, 'description'>
 
-type LabelledTicketsPage = {
-  issues: {
-    nodes: LabelledTicketNode[]
-    pageInfo: Pick<PageInfo, 'hasNextPage' | 'endCursor'>
-  }
+export type Page<Node> = {
+  nodes: Node[]
+  pageInfo: Pick<PageInfo, 'hasNextPage' | 'endCursor'>
 }
+
+type LabelledTicketsPage = { issues: Page<LabelledTicketNode> }
 
 type LabelledTicketsVariables = LinearDocument.IssuesQueryVariables & {
   startedState: LinearDocument.WorkflowStateFilter
@@ -78,7 +79,7 @@ const PRIORITY_ORDER: LinearDocument.IssueSortInput[] = [
   { priority: { order: LinearDocument.PaginationSortOrder.Descending } }
 ]
 
-const STARTED_STATE: LinearDocument.WorkflowStateFilter = {
+export const STARTED_STATE: LinearDocument.WorkflowStateFilter = {
   type: { eq: STARTED_STATE_TYPE }
 }
 
@@ -104,7 +105,7 @@ export type ResetTicket = Pick<Issue, 'id' | 'identifier'> & {
   backlogState: Pick<WorkflowState, 'id' | 'name' | 'position'> | undefined
 }
 
-const TICKET_FIELDS = `id
+export const TICKET_FIELDS = `id
       identifier
       title
       url
@@ -171,7 +172,7 @@ function ticketFieldsOf({
   }
 }
 
-function linearTicketOf(node: LabelledTicketNode): LinearTicket {
+export function linearTicketOf(node: LabelledTicketNode): LinearTicket {
   return {
     ...ticketFieldsOf(node),
     startedStateId: firstState(node.team.states.nodes)?.id
@@ -208,6 +209,18 @@ function rateLimitWaitMs({
     : Math.max(...resets) - Temporal.Now.instant().epochMilliseconds
 }
 
+export async function readAllPages<Node>(
+  readPage: (after: string | undefined) => Promise<Page<Node>>,
+  after?: string
+): Promise<Node[]> {
+  const { nodes, pageInfo } = await readPage(after)
+  const { hasNextPage, endCursor } = pageInfo
+
+  return hasNextPage && endCursor !== null && endCursor !== undefined
+    ? [...nodes, ...(await readAllPages(readPage, endCursor))]
+    : nodes
+}
+
 function firstState<State extends Pick<WorkflowState, 'position'>>(
   states: readonly State[]
 ) {
@@ -216,7 +229,7 @@ function firstState<State extends Pick<WorkflowState, 'position'>>(
   })[0]
 }
 
-export function createLinearApi(apiKey: string) {
+export function openLinear(auth: LinearAuth) {
   const requests = new RateLimiter(() => {}, {
     limit: REQUESTS_PER_MINUTE,
     window: WINDOW_MS,
@@ -226,13 +239,7 @@ export function createLinearApi(apiKey: string) {
   let rateLimitedUntil = Temporal.Instant.fromEpochMilliseconds(0)
 
   const graphql = new LinearGraphQLClient(LINEAR_GRAPHQL_URL, {
-    headers: { Authorization: apiKey },
-    fetch: (url, init) => {
-      return fetch(url, {
-        ...init,
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-      })
-    }
+    fetch: linearFetch(auth, REQUEST_TIMEOUT_MS)
   })
 
   const rateLimitError = () => {
@@ -307,10 +314,29 @@ export function createLinearApi(apiKey: string) {
 
   const linear = new LinearSdk(request)
 
+  return {
+    request,
+    linear,
+    [Symbol.dispose]: () => {
+      for (const retryer of retryers) {
+        retryer.abort()
+      }
+
+      retryers.clear()
+      requests.reset()
+    }
+  }
+}
+
+export type LinearConnection = ReturnType<typeof openLinear>
+
+export function ticketApiOf(connection: LinearConnection) {
+  const { request, linear } = connection
+
   const labelledTickets = async (
     filter: LabelledTicketsFilter
   ): Promise<LinearTicket[]> => {
-    const readPage = async (after?: string): Promise<LabelledTicketNode[]> => {
+    const nodes = await readAllPages(async (after) => {
       const variables: LabelledTicketsVariables = {
         filter: labelledTicketsFilter(filter),
         sort: PRIORITY_ORDER,
@@ -322,14 +348,9 @@ export function createLinearApi(apiKey: string) {
         LABELLED_TICKETS_QUERY,
         variables
       )
-      const { hasNextPage, endCursor } = issues.pageInfo
 
-      return hasNextPage && endCursor !== null && endCursor !== undefined
-        ? [...issues.nodes, ...(await readPage(endCursor))]
-        : issues.nodes
-    }
-
-    const nodes = await readPage()
+      return issues
+    })
 
     return nodes.map(linearTicketOf)
   }
@@ -427,15 +448,12 @@ export function createLinearApi(apiKey: string) {
     readResetTicket,
     removeLabel,
     deleteAttachment,
-    [Symbol.dispose]: () => {
-      for (const retryer of retryers) {
-        retryer.abort()
-      }
-
-      retryers.clear()
-      requests.reset()
-    }
+    [Symbol.dispose]: connection[Symbol.dispose]
   }
+}
+
+export function createLinearApi(apiKey: string) {
+  return ticketApiOf(openLinear(apiKey))
 }
 
 export type LinearApi = ReturnType<typeof createLinearApi>

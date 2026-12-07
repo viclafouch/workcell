@@ -39,6 +39,8 @@ describe('createLogger', () => {
     { request: { headers: { 'x-api-key': SECRET } } },
     { config: { request: { headers: { authorization: SECRET } } } },
     { linear: { apiKey: SECRET } },
+    { linear: { clientSecret: SECRET } },
+    { tokenRequest: { client_secret: SECRET } },
     { models: { modelKey: SECRET } },
     {
       store: { DATABASE_URL: `postgres://agent:${SECRET}@db.example.com/agent` }
