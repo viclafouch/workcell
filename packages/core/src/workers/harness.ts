@@ -110,6 +110,7 @@ export function defineWorkerHarness({
     middleware: [requireRedactedSecrets(redactedSecretNames)],
     durability: WORKER_DURABILITY,
     subagents: { agents: [], background: false },
+    lazyToolsConfig: { catalog: 'search' },
     plugins: () => {
       return [
         durableCompaction(compactionAdapter),

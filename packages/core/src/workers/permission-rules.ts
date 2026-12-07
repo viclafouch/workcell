@@ -51,6 +51,23 @@ export function denyCommands(
   }
 }
 
+type AllowOnlyOnParams = {
+  tool: string
+  resource: string
+  kind: NonNullable<PermissionRule['kind']>
+}
+
+export function allowOnlyOn({
+  tool,
+  resource,
+  kind
+}: AllowOnlyOnParams): PermissionRule[] {
+  return [
+    { tool, decision: 'deny', kind },
+    { tool, resource, decision: 'allow', kind }
+  ]
+}
+
 export const SANDBOX_DENIALS: readonly CommandDenial[] = [
   denyCommands(ROOT_DENIAL_REASON, ['sudo', 'sudo *', 'docker', 'docker *']),
   denyCommands(PUSH_DENIAL_REASON, [

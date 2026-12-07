@@ -15,7 +15,7 @@ export {
   type WatchedWorker
 } from './pull-requests/pull-request-watcher.ts'
 export { pullRequestPlugins } from './plugins/pull-request-plugins.ts'
-export { GITHUB_TOOL_NAMES, githubTools } from './plugins/github-tools.ts'
+export { githubServer } from './plugins/github-server.ts'
 export {
   PULL_REQUEST_LINES,
   type EndedPullRequest,

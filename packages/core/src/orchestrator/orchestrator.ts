@@ -4,6 +4,7 @@ import type {
   HarnessSession,
   HarnessUser
 } from '@tanstack/ai-harness'
+import { logMcpServerChanges, type ServerLog } from '#/host/mcp-server-log.ts'
 import type { MessageFile, MessageReader } from '#/inputs/message-files.ts'
 import type { OrchestratorHarness } from './orchestrator-harness.ts'
 
@@ -15,6 +16,7 @@ type CreateOrchestratorParams = {
   host: HarnessHost
   harness: OrchestratorHarness
   readMessage: MessageReader
+  logger: { child: (bindings: Record<string, unknown>) => ServerLog }
 }
 
 export type AskOrchestratorParams = {
@@ -41,7 +43,8 @@ async function keepReadOnly(session: HarnessSession<OrchestratorHarness>) {
 export function createOrchestrator({
   host,
   harness,
-  readMessage
+  readMessage,
+  logger
 }: CreateOrchestratorParams) {
   const ask = async ({
     threadId,
@@ -52,6 +55,13 @@ export function createOrchestrator({
     onEvent
   }: AskOrchestratorParams) => {
     await using session = await host.open(harness, { threadId, user })
+    using serverLog = new DisposableStack()
+    serverLog.defer(
+      logMcpServerChanges(
+        session,
+        logger.child({ module: 'orchestrator', threadId })
+      )
+    )
     await keepReadOnly(session)
     const input = await readMessage({
       session,

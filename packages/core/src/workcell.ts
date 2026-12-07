@@ -25,12 +25,14 @@ import {
   type AcceptAllowedSendersParams
 } from './host/allowed-senders.ts'
 import { readOnlyCredentials } from './host/read-only-credentials.ts'
+import { StartRefusalError } from './host/start-refusal.ts'
 import { toTanStackLogger, type LeveledLog } from './host/tanstack-logger.ts'
 import { waitUntilReady } from './host/wait-until-ready.ts'
 import {
   createMessageReader,
   type MessageFileOptions
 } from './inputs/message-files.ts'
+import { mcpServers, type McpServers } from './mcp/mcp-servers.ts'
 import { defineOrchestratorHarness } from './orchestrator/orchestrator-harness.ts'
 import { createOrchestrator } from './orchestrator/orchestrator.ts'
 import {
@@ -91,6 +93,7 @@ type OrchestratorOptions = {
     dirs: readonly string[]
     servers?: readonly McpSkillServer[]
   }
+  mcpServers?: McpServers
 }
 
 type OpenWorkcellParams = {
@@ -119,6 +122,7 @@ type OpenWorkcellParams = {
   plugins: readonly HarnessPlugin[]
   capacity: number
   maxRunningTurns: number
+  mcpServers?: McpServers
   finishedTaskDays?: number
   permissionMode?: PermissionMode
   idleSandboxMs?: number
@@ -128,15 +132,6 @@ type OpenWorkcellParams = {
   sentFiles?: SentFileStore
   feedback?: FeedbackOptions
   orchestrator?: OrchestratorOptions
-}
-
-export abstract class StartRefusalError extends Error {
-  abstract readonly details: Record<string, unknown>
-
-  constructor(message: string) {
-    super(message)
-    this.name = 'StartRefusalError'
-  }
 }
 
 export class SchemaBehindError extends StartRefusalError {
@@ -257,6 +252,50 @@ async function requireCurrentSchema(
   }
 }
 
+type CheckStartConfigParams = Pick<
+  OpenWorkcellParams,
+  'sandboxes' | 'skills' | 'secrets'
+> & {
+  orchestratorOptions: OrchestratorOptions | undefined
+  workerMcpServers: McpServers
+}
+
+function checkStartConfig({
+  sandboxes,
+  orchestratorOptions,
+  skills,
+  workerMcpServers,
+  secrets
+}: CheckStartConfigParams) {
+  requireOneSandboxPackage([
+    ...Object.values(sandboxes).map(({ sandbox }) => {
+      return sandbox
+    }),
+    ...(orchestratorOptions === undefined
+      ? []
+      : [orchestratorOptions.library.sandbox])
+  ])
+  const skillServers = [
+    ...(skills.servers ?? []),
+    ...(orchestratorOptions?.skills?.servers ?? [])
+  ]
+  requireOneServerPerPrefix(skillServers)
+
+  return {
+    skillServers,
+    workerMcp: mcpServers({
+      servers: workerMcpServers,
+      secrets,
+      unruledWrite: 'deny'
+    }),
+    orchestratorMcp: mcpServers({
+      servers: orchestratorOptions?.mcpServers ?? {},
+      secrets,
+      unruledWrite: 'ask'
+    })
+  }
+}
+
 type OrchestratorHarnessParams = Parameters<typeof defineOrchestratorHarness>[0]
 
 type OpenOrchestratorParams = {
@@ -278,6 +317,8 @@ type OpenOrchestratorParams = {
   titleModel: AnyTextAdapter
   sendFilesFrom: (readFile: ReadAgentFile) => HarnessPlugin[]
   readMessage: ReturnType<typeof createMessageReader>
+  mcpPlugins: readonly HarnessPlugin[]
+  logger: WorkcellLogger
 }
 
 function openOrchestrator({
@@ -298,7 +339,9 @@ function openOrchestrator({
   compactionAdapter,
   titleModel,
   sendFilesFrom,
-  readMessage
+  readMessage,
+  mcpPlugins,
+  logger
 }: OpenOrchestratorParams) {
   const harness = defineOrchestratorHarness({
     ...shared,
@@ -310,6 +353,7 @@ function openOrchestrator({
       sources: skillSources.of(skills?.servers)
     },
     plugins: [
+      ...mcpPlugins,
       ...plugins,
       ...sendFilesFrom(async (_threadId, path) => {
         return library.readFile(path)
@@ -323,7 +367,7 @@ function openOrchestrator({
     library
   })
 
-  return createOrchestrator({ host, harness, readMessage })
+  return createOrchestrator({ host, harness, readMessage, logger })
 }
 
 async function feedbackOfRecentSessions(
@@ -369,6 +413,7 @@ export async function openWorkcell({
   skills,
   defaultLimits,
   plugins,
+  mcpServers: workerMcpServers = {},
   permissionMode = 'acceptEdits',
   capacity,
   maxRunningTurns,
@@ -380,24 +425,18 @@ export async function openWorkcell({
   sentFiles,
   feedback
 }: OpenWorkcellParams) {
-  requireOneSandboxPackage([
-    ...Object.values(sandboxes).map(({ sandbox }) => {
-      return sandbox
-    }),
-    ...(orchestratorOptions === undefined
-      ? []
-      : [orchestratorOptions.library.sandbox])
-  ])
+  const { skillServers, workerMcp, orchestratorMcp } = checkStartConfig({
+    sandboxes,
+    orchestratorOptions,
+    skills,
+    workerMcpServers,
+    secrets
+  })
   const recentFeedback = createRecentFeedback()
   const feedbackOptions = {
     ...feedback,
     deliver: recentFeedback.deliverThrough(feedback?.deliver)
   }
-  const skillServers = [
-    ...(skills.servers ?? []),
-    ...(orchestratorOptions?.skills?.servers ?? [])
-  ]
-  requireOneServerPerPrefix(skillServers)
   const startLog = logger.child({ module: 'host' })
   await requireCurrentSchema(database, migrateCommand, startLog)
   const subagentModel = models.subagent ?? models.worker
@@ -510,6 +549,7 @@ export async function openWorkcell({
       activity.plugin,
       workerSandbox.plugin,
       ...sendFilesFrom(workerSandbox.readFile),
+      ...workerMcp,
       ...plugins
     ],
     feedback: feedbackOptions,
@@ -569,7 +609,9 @@ export async function openWorkcell({
           compactionAdapter: models.compaction,
           titleModel,
           sendFilesFrom,
-          readMessage: messageReaderOf(orchestratorOptions.model)
+          readMessage: messageReaderOf(orchestratorOptions.model),
+          mcpPlugins: orchestratorMcp,
+          logger
         })
   await waitUntilReady('sandbox provider', sandboxProvider.list, startLog)
   prebuilds.start()

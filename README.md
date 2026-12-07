@@ -44,6 +44,29 @@ sandboxes: {
 
 A step that fails or goes past its limit destroys the sandbox, and the setup runs once more on a fresh one. A second failure ends the task as blocked, with the step and its cause.
 
+## The MCP servers of a project
+
+Every service a worker acts on comes through its official MCP server. A project lists its servers in `mcpServers` for the workers, and in `orchestrator.mcpServers` for the bot. One entry adds a service, with no package:
+
+```ts
+mcpServers: {
+  ...linearServer({ secretName: 'LINEAR_API_KEY', access: 'comment' }),
+  ...githubServer({ access: 'pull-request', reader }),
+  docs: {
+    url: 'https://mcp.example.com/mcp',
+    secretName: 'DOCS_TOKEN',
+    tools: ['search_docs']
+  }
+}
+```
+
+- **`secretName`** names a secret of the host. The host sends its value to the server as a bearer token, and no sandbox ever holds it. A host that holds no secret of that name refuses to start.
+- **`tools`** keeps only the tools a project uses. Without it, every tool of the server stays.
+- **`allow`** names the tools that run with no approval. A tool the server marks read-only always does. Any other tool asks the person in the chat when the bot calls it, and is refused with its cause when a worker calls it: a worker has nobody to ask.
+- **`headers`** carries the settings a server reads from a header, such as the toolsets of GitHub's server.
+
+The model gets none of these tools up front: it finds each one by search when it needs it, so a project can mount many servers and pay for the tools it uses only. A read-only tool runs again after a host restart that cut its call. Any other tool never does: the model learns that it may or may not have run. A server that fails to connect leaves the others working, and its status reaches the log.
+
 ## Packages
 
 Each integration is its own package, and a project picks the ones it uses.
@@ -51,8 +74,8 @@ Each integration is its own package, and a project picks the ones it uses.
 | Package | What it brings |
 | --- | --- |
 | `@workcell/core` | The host, the worker engine, the budget, the Postgres stores, and the Docker sandbox behind an egress allowlist and a credential proxy |
-| `@workcell/github` | The pull request watcher, the pull requests the console shows, the read and review tools, the finish refusal while a pull request is open, and the feedback destination that opens a labelled issue in a repository you name |
-| `@workcell/linear` | Linear tickets as triggers, the tracker the console shows, and the Linear tools |
+| `@workcell/github` | The pull request watcher, the pull requests the console shows, the entry of GitHub's MCP server with the rules that keep a worker on its own pull request, the finish refusal while a pull request is open, and the feedback destination that opens a labelled issue in a repository you name |
+| `@workcell/linear` | Linear tickets as triggers, the tracker the console shows, and the entry of Linear's MCP server with its rules |
 | `@workcell/chat` | The chat of the workers and of the orchestrator bot on [Chat SDK](https://chat-sdk.dev), and `show_card`: tables, charts and key figures as native cards |
 | `@workcell/chat-slack` | What Slack adds on top of Chat SDK: the name and the picture of each worker, the session status, the card limits, the token checks and the Slack link of a thread in a feedback report |
 | `@workcell/host` | What the host process needs on a machine: the logger, the secret stores, the traces, the models, the login service, the live view and the machine check |

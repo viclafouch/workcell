@@ -2,8 +2,11 @@ import { z } from 'zod'
 import type { ChatMiddleware } from '@tanstack/ai'
 import { definePlugin } from '@tanstack/ai-harness'
 import { MERGE_GATE_REFUSAL } from '#/prompts/github.ts'
+import { githubTool } from './github-tool-name.ts'
 
 const MERGE_GATE = 'workcell/github-merge-gate'
+
+const SERVER_MERGE_TOOL = githubTool('merge_pull_request')
 
 const SEGMENT_SEPARATORS = /&&|\|\||[;|\n]/u
 
@@ -34,9 +37,10 @@ const guard: ChatMiddleware = {
   onGuardToolCall: (_ctx, { toolName, args }) => {
     const command = commandArgsSchema.safeParse(args).data?.command
     const isAMerge =
-      toolName === 'bash' &&
-      command !== undefined &&
-      command.split(SEGMENT_SEPARATORS).some(isGithubMerge)
+      toolName === SERVER_MERGE_TOOL ||
+      (toolName === 'bash' &&
+        command !== undefined &&
+        command.split(SEGMENT_SEPARATORS).some(isGithubMerge))
 
     return isAMerge
       ? { type: 'skip', result: { error: MERGE_GATE_REFUSAL } }

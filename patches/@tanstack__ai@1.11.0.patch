@@ -1,5 +1,5 @@
 diff --git a/dist/esm/activities/chat/agents/spawn.d.ts b/dist/esm/activities/chat/agents/spawn.d.ts
-index e9d44c9..e429a0d 100644
+index e9d44c9227fd2ccd48625d57818b8c0ef5c29758..e429a0dfbc7d229795ddafecd67c0f3ceabc9793 100644
 --- a/dist/esm/activities/chat/agents/spawn.d.ts
 +++ b/dist/esm/activities/chat/agents/spawn.d.ts
 @@ -166,7 +166,7 @@ export declare function withChildUsage(chunk: ParentTerminal, sink: SubagentSink
@@ -20,8 +20,72 @@ index e9d44c9..e429a0d 100644
      childLoader: () => LoadChild | undefined;
  };
  export declare function createSyntheticSubagentTools(bag: SubagentsBag, parent: {
+diff --git a/dist/esm/activities/chat/index.js b/dist/esm/activities/chat/index.js
+index edb3a2476059036e1fb86bbee187344c02b7d18e..0d7a6cee179a132e6787712c1348a140bb5fd9e3 100644
+--- a/dist/esm/activities/chat/index.js
++++ b/dist/esm/activities/chat/index.js
+@@ -569,6 +569,11 @@ var TextEngine = class {
+ 			const initialConfig = this.buildMiddlewareConfig();
+ 			const transformedConfig = yield* this.runWhileYielding(this.middlewareRunner.runOnConfig(this.middlewareCtx, initialConfig));
+ 			this.applyMiddlewareConfig(transformedConfig);
++			const rediscovered = this.lazyToolManager.rediscover(this.messages).filter((tool) => !this.tools.some((offered) => offered.name === tool.name));
++			if (rediscovered.length > 0) {
++				this.tools = [...this.tools, ...rediscovered];
++				this.toolCallManager = new ToolCallManager(this.tools);
++			}
+ 			const durableResume = transformedConfig[DURABLE_RESUME];
+ 			if (durableResume) this.applyResumeToolState(await durableResume(this.tools));
+ 			await this.applyEphemeralInterruptResume(transformedConfig);
+diff --git a/dist/esm/activities/chat/tools/lazy-tool-manager.d.ts b/dist/esm/activities/chat/tools/lazy-tool-manager.d.ts
+index dee328916c4b6e9a912f3333eb0d4c011cc80eaf..795d30ec14e3c62efa18f419757f5770a9c66c8f 100644
+--- a/dist/esm/activities/chat/tools/lazy-tool-manager.d.ts
++++ b/dist/esm/activities/chat/tools/lazy-tool-manager.d.ts
+@@ -70,6 +70,23 @@ export declare class LazyToolManager {
+      * Returns a helpful error message for when an undiscovered lazy tool is called.
+      */
+     getUndiscoveredToolError(name: string): string;
++    /**
++     * Scans a history that a middleware loaded after the constructor, and
++     * returns the lazy tools it finds discovered there for the first time.
++     */
++    rediscover(messages: ReadonlyArray<{
++        role: string;
++        content?: any;
++        toolCalls?: Array<{
++            id: string;
++            type: string;
++            function: {
++                name: string;
++                arguments: string;
++            };
++        }>;
++        toolCallId?: string;
++    }>): Array<Tool>;
+     /**
+      * Scans message history to find previously discovered lazy tools.
+      * Looks for assistant messages with discovery tool calls and their
+diff --git a/dist/esm/activities/chat/tools/lazy-tool-manager.js b/dist/esm/activities/chat/tools/lazy-tool-manager.js
+index 8bb0af1f8f35b1f33f01207d57e9fb69dcbd0c59..13c615cf05ed4a9b98c4c8438e3cbe7164148d7f 100644
+--- a/dist/esm/activities/chat/tools/lazy-tool-manager.js
++++ b/dist/esm/activities/chat/tools/lazy-tool-manager.js
+@@ -95,6 +95,15 @@ var LazyToolManager = class {
+ 		return `Error: Tool '${name}' must be discovered first. Call ${DISCOVERY_TOOL_NAME} with toolNames: ['${name}'] to discover it.`;
+ 	}
+ 	/**
++	* Scans a history that a middleware loaded after the constructor, and
++	* returns the lazy tools it finds discovered there for the first time.
++	*/
++	rediscover(messages) {
++		const before = new Set(this.discoveredTools);
++		this.scanMessageHistory(messages);
++		return [...this.discoveredTools].filter((name) => !before.has(name)).map((name) => this.lazyToolMap.get(name));
++	}
++	/**
+ 	* Scans message history to find previously discovered lazy tools.
+ 	* Looks for assistant messages with discovery tool calls and their
+ 	* corresponding tool result messages.
 diff --git a/dist/esm/utilities/sanitize-unicode.d.ts b/dist/esm/utilities/sanitize-unicode.d.ts
-index 9f7b97a..a720900 100644
+index 9f7b97ac70edffe5e3ebc59dab14adc5cb59b79d..a720900581d2b53b0dc52dbb8f62ac8b991e3078 100644
 --- a/dist/esm/utilities/sanitize-unicode.d.ts
 +++ b/dist/esm/utilities/sanitize-unicode.d.ts
 @@ -7,7 +7,7 @@ import { ModelMessage, ModelMessageBlock } from '../types.js';

@@ -14,9 +14,7 @@ import type {
 } from '#/api/github-api.ts'
 import {
   PULL_REQUEST_LINES,
-  REPLY_TOOL_NAME,
-  RESOLVE_TOOL_NAME,
-  REVIEW_THREADS_TOOL_NAME,
+  reviewThreadSteer,
   type PullRequestLines
 } from '#/prompts/github.ts'
 import type { HostMerge } from './merge-metadata.ts'
@@ -474,7 +472,7 @@ function commentEvents(
         id,
         action: wake(
           'steer',
-          `${author?.login} commented on a review thread of the pull request ${url}: ${commentUrl}. Read the thread with ${REVIEW_THREADS_TOOL_NAME}. Push a fix, or keep the code with a reason. Reply on the thread with ${REPLY_TOOL_NAME}, then resolve it with ${RESOLVE_TOOL_NAME}. ${END_TURN}`,
+          `${author?.login} commented on a review thread of the pull request ${url}: ${commentUrl}. ${reviewThreadSteer(END_TURN)}`,
           personCommentOf(comment, viewerLogin)
         )
       })

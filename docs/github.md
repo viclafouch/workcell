@@ -17,18 +17,20 @@ The robot never writes on the issue itself. Its review page says it closes the i
 1. **Copies the project** into its own closed box, away from your computer.
 2. **Writes the change** on its own line of work.
 3. **Saves the change** under the name of the person who runs the agent, with a line that says a robot helped.
-4. **Opens a review page** (a pull request), and names itself in the summary of the page.
+4. **Opens a review page** (a pull request) through GitHub's own door for agents, its MCP server, and names itself in the summary of the page.
 5. **Gets the page merged** once every check is green, then closes its box. For each project, your team picks who merges: the agent at once, or a person after a ping.
 
 ## Ask the lead robot about GitHub
 
 Mention the lead robot in Slack, and ask about a review page or a file.
 
-- **"What does review page 42 change?"**: it lists the changed files, then reads the change of each file you ask about.
-- **"Who last changed this file, and why?"**: it lists the latest changes of the file, each with its author and its review page.
-- **A file on another line of work**: it reads the file as it is on that line. It reads a long file one part at a time, so it sees every line.
+- **"What does review page 42 change?"**: it lists the changed files, then reads the change.
+- **"Who last changed this file, and why?"**: it lists the latest changes of the file, each with its author and its message.
+- **A file on another line of work**: it reads the file as it is on that line. A very long file comes back cut, and it says so.
 
 It only reads, and only the projects your team connected. It says no to any other project.
+
+Both robots reach GitHub through GitHub's MCP server, with the token of your team kept by the agent, never in a box. The lead robot uses its read-only side. A robot sees the tools your team keeps, and the agent asks the server in lockdown mode, which hides from public projects what people with no write access wrote. Every tool the robots need comes from that server today: Workcell keeps no GitHub tool of its own.
 
 ## The robot wakes up on its own
 

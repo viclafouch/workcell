@@ -1,5 +1,27 @@
+diff --git a/dist/esm/define.d.ts b/dist/esm/define.d.ts
+index 844b7c44e4ce53bacfeb937724e6f1982910fc15..7f6cc342d4bb688863d2c85fa17f379dfd3adf72 100644
+--- a/dist/esm/define.d.ts
++++ b/dist/esm/define.d.ts
+@@ -1,4 +1,4 @@
+-import { AgentLoopStrategy, AnyChatMiddleware, AnyTextAdapter, AnyTool, InferToolInput, InterruptDefinition, KeyedAdapter, ModelMessage, PromptCacheOptions, ReasoningOption, SchemaInput, SubagentRouterPick, SubagentsBag, SystemPrompt } from '@tanstack/ai';
++import { AgentLoopStrategy, AnyChatMiddleware, AnyTextAdapter, AnyTool, InferToolInput, InterruptDefinition, KeyedAdapter, LazyToolsConfig, ModelMessage, PromptCacheOptions, ReasoningOption, SchemaInput, SubagentRouterPick, SubagentsBag, SystemPrompt } from '@tanstack/ai';
+ import { AnyAgent, HarnessAgentContext } from './agents.js';
+ import { HandoffOptions } from './handoff.js';
+ import { ProjectOptions, ReduceOptions } from './log.js';
+@@ -331,6 +331,11 @@ export interface HarnessConfig<TAdapter extends AnyTextAdapter = AnyTextAdapter,
+      * `'parallel'`.
+      */
+     toolExecution?: 'parallel' | 'sequential';
++    /**
++     * How the model finds the lazy tools of every turn, the same as
++     * `chat({ lazyToolsConfig })`. A tool is lazy when it has `lazy: true`.
++     */
++    lazyToolsConfig?: LazyToolsConfig;
+     modelOptions?: TAdapter['~types']['providerOptions'];
+     /**
+      * Automatic prompt caching for every session, the same as
 diff --git a/dist/esm/first-party/agents.d.ts b/dist/esm/first-party/agents.d.ts
-index b22d525..b7403fe 100644
+index b22d52587f0b564aa92314fbcb139453a672174f..b7403fee1eae18d1486ce91495b4474676f03f5a 100644
 --- a/dist/esm/first-party/agents.d.ts
 +++ b/dist/esm/first-party/agents.d.ts
 @@ -88,9 +88,9 @@ export declare function agents(options: {
@@ -37,7 +59,7 @@ index b22d525..b7403fe 100644
      }>;
  }>, Record<string, unknown>>;
 diff --git a/dist/esm/first-party/bound-output.d.ts b/dist/esm/first-party/bound-output.d.ts
-index 437bfff..bcc52a9 100644
+index 437bfff80ffbfe5e8c08f4a996e8c54cd5f4b308..bcc52a9305e954b5cad6db1b01a7a7ef8f3ad708 100644
 --- a/dist/esm/first-party/bound-output.d.ts
 +++ b/dist/esm/first-party/bound-output.d.ts
 @@ -53,7 +53,7 @@ export declare function boundToolOutput(options?: {
@@ -50,7 +72,7 @@ index 437bfff..bcc52a9 100644
      readonly setup: () => {
          middleware: {
 diff --git a/dist/esm/first-party/coding/events.d.ts b/dist/esm/first-party/coding/events.d.ts
-index 7d69877..8071a15 100644
+index 7d698779b3e0c6b1720dc2bbfd2e5d6db769a9b9..8071a15f426f31e9740bf96f3cfa026db66e0618 100644
 --- a/dist/esm/first-party/coding/events.d.ts
 +++ b/dist/esm/first-party/coding/events.d.ts
 @@ -1,6 +1,6 @@
@@ -107,7 +129,7 @@ index 7d69877..8071a15 100644
      path: string;
      /** The name of the formatter, like `prettier`. */
 diff --git a/dist/esm/first-party/coding/formatter.d.ts b/dist/esm/first-party/coding/formatter.d.ts
-index ab5cc63..d5bf320 100644
+index ab5cc6392e8d5108a5d4124b2fa2a322d364bfc7..d5bf32087c5008e84262077789ca0bf8e9e4baa7 100644
 --- a/dist/esm/first-party/coding/formatter.d.ts
 +++ b/dist/esm/first-party/coding/formatter.d.ts
 @@ -45,7 +45,7 @@ export interface FormatFailure {
@@ -135,7 +157,7 @@ index ab5cc63..d5bf320 100644
      };
  }>, Record<string, unknown>>;
 diff --git a/dist/esm/first-party/coding/snapshots.d.ts b/dist/esm/first-party/coding/snapshots.d.ts
-index 10e8819..ee73710 100644
+index 10e88192aa799bb5a3b019742c7bb75415b914e6..ee737103895ffb5b9bd7b59c26f3604dec4fc53f 100644
 --- a/dist/esm/first-party/coding/snapshots.d.ts
 +++ b/dist/esm/first-party/coding/snapshots.d.ts
 @@ -106,7 +106,7 @@ export declare function purgeSnapshots(options: SnapshotsOptions & {
@@ -170,7 +192,7 @@ index 10e8819..ee73710 100644
      } | undefined>;
  }>, Record<string, unknown>>;
 diff --git a/dist/esm/first-party/coding/workspace.d.ts b/dist/esm/first-party/coding/workspace.d.ts
-index 11f3a7a..32eb3fb 100644
+index 11f3a7a9628cc854250d7b8417e2d643d75c6f26..32eb3fb73ea759289ea70afdc82f90a855f9bd01 100644
 --- a/dist/esm/first-party/coding/workspace.d.ts
 +++ b/dist/esm/first-party/coding/workspace.d.ts
 @@ -492,20 +492,20 @@ export declare function createWorkspaceTools(options: WorkspaceToolsOptions, ses
@@ -201,7 +223,7 @@ index 11f3a7a..32eb3fb 100644
  }>, Record<string, unknown>>;
  export {};
 diff --git a/dist/esm/first-party/files.d.ts b/dist/esm/first-party/files.d.ts
-index 75f75b3..5d046ad 100644
+index 75f75b363de4805f691ad899e30716c5d1256b78..5d046ad50b3f96d83e0410e6824e6c801fb95e4b 100644
 --- a/dist/esm/first-party/files.d.ts
 +++ b/dist/esm/first-party/files.d.ts
 @@ -32,12 +32,12 @@ export declare function projectInstructions(options: {
@@ -229,7 +251,7 @@ index 75f75b3..5d046ad 100644
      readonly setup: () => Promise<{
          commands: Record<string, AnyCommand>;
 diff --git a/dist/esm/first-party/goal.d.ts b/dist/esm/first-party/goal.d.ts
-index 0edf4c6..16b53fb 100644
+index 0edf4c67c982d834fa9fd35f8e3f724242dae30a..16b53fbc824c193e7e8a4c7b5c31513a5b33d87e 100644
 --- a/dist/esm/first-party/goal.d.ts
 +++ b/dist/esm/first-party/goal.d.ts
 @@ -14,7 +14,7 @@ export interface Goal {
@@ -262,7 +284,7 @@ index 0edf4c6..16b53fb 100644
          middleware: {
              name: string;
 diff --git a/dist/esm/first-party/model-picker.d.ts b/dist/esm/first-party/model-picker.d.ts
-index 0a25cca..26d3dfe 100644
+index 0a25cca919f12688c236c35ae6fc9265a3926d73..26d3dfe68bb0d6d12332a76ce8c184efe9c43dc3 100644
 --- a/dist/esm/first-party/model-picker.d.ts
 +++ b/dist/esm/first-party/model-picker.d.ts
 @@ -20,9 +20,9 @@ import { AnyTextAdapter, KeyedAdapter } from '@tanstack/ai';
@@ -287,7 +309,7 @@ index 0a25cca..26d3dfe 100644
      };
  }>, Record<string, unknown>>;
 diff --git a/dist/esm/first-party/permissions.d.ts b/dist/esm/first-party/permissions.d.ts
-index af2140f..df19aef 100644
+index af2140f61a12cd1309ad84a1913fdb003dacc232..df19aefc13b9e39b07c800fa3ce032d473df0ebb 100644
 --- a/dist/esm/first-party/permissions.d.ts
 +++ b/dist/esm/first-party/permissions.d.ts
 @@ -17,7 +17,7 @@ export interface PermissionRule {
@@ -345,7 +367,7 @@ index af2140f..df19aef 100644
              name: string;
              onInterruptBoundary: (ctx: import('@tanstack/ai').ChatMiddlewareContext<any> & {
 diff --git a/dist/esm/first-party/provider-keys.d.ts b/dist/esm/first-party/provider-keys.d.ts
-index d7b25b1..2e1cb00 100644
+index d7b25b1b0b17143b4e57fcd884929dd2638017a6..2e1cb00603c9042f6f8a8d9077d71f7c8ed1227b 100644
 --- a/dist/esm/first-party/provider-keys.d.ts
 +++ b/dist/esm/first-party/provider-keys.d.ts
 @@ -95,9 +95,9 @@ export interface ProviderKeysState {
@@ -361,7 +383,7 @@ index d7b25b1..2e1cb00 100644
      }>;
  }>, Record<string, unknown>>;
 diff --git a/dist/esm/first-party/question.d.ts b/dist/esm/first-party/question.d.ts
-index 3d3e575..b4162a1 100644
+index 3d3e575567068deb4668bbece76220dcadc8f864..b4162a18e427d467e2c8737f26850c90dcd6151b 100644
 --- a/dist/esm/first-party/question.d.ts
 +++ b/dist/esm/first-party/question.d.ts
 @@ -13,9 +13,9 @@
@@ -377,7 +399,7 @@ index 3d3e575..b4162a1 100644
              type: string;
              properties: {
 diff --git a/dist/esm/first-party/session-tools.d.ts b/dist/esm/first-party/session-tools.d.ts
-index 12c9f5a..359cccd 100644
+index 12c9f5a9d90108c104d6a0d064fae78fd4e29a02..359cccddffc88e4302b75f1e4216a3a20509417c 100644
 --- a/dist/esm/first-party/session-tools.d.ts
 +++ b/dist/esm/first-party/session-tools.d.ts
 @@ -11,11 +11,11 @@ export declare function transcriptText(messages: ReadonlyArray<ModelMessage>): s
@@ -417,7 +439,7 @@ index 12c9f5a..359cccd 100644
      };
  }>, Record<string, unknown>>;
 diff --git a/dist/esm/first-party/title.d.ts b/dist/esm/first-party/title.d.ts
-index 32200a3..8b7355a 100644
+index 32200a37897784674fb85edac661a58c35769d49..8b7355a69bff0ac10af7bc0c5003accdff547755 100644
 --- a/dist/esm/first-party/title.d.ts
 +++ b/dist/esm/first-party/title.d.ts
 @@ -1,7 +1,7 @@
@@ -442,7 +464,7 @@ index 32200a3..8b7355a 100644
              name: string;
              onConfig: (run: import('@tanstack/ai').ChatMiddlewareContext<HarnessRunContext>, config: import('@tanstack/ai').ChatMiddlewareConfig) => void;
 diff --git a/dist/esm/first-party/todos.d.ts b/dist/esm/first-party/todos.d.ts
-index dc7906c..676affe 100644
+index dc7906c7d90e05602eb93ebdfc9ad7b8abbd7193..676affe6b3aeaadddca0f0e4dbe8905e9119a59e 100644
 --- a/dist/esm/first-party/todos.d.ts
 +++ b/dist/esm/first-party/todos.d.ts
 @@ -8,9 +8,9 @@ export declare function formatTodos(items: ReadonlyArray<Todo>): string;
@@ -467,7 +489,7 @@ index dc7906c..676affe 100644
      }>;
  }>, Record<string, unknown>>;
 diff --git a/dist/esm/first-party/workspace-hooks.d.ts b/dist/esm/first-party/workspace-hooks.d.ts
-index 1cc96c2..b9a6a80 100644
+index 1cc96c2958abf4a93f54fc4320fa3e646a0b6166..b9a6a80aa5ccd2c6a237d95634676a328b99b38c 100644
 --- a/dist/esm/first-party/workspace-hooks.d.ts
 +++ b/dist/esm/first-party/workspace-hooks.d.ts
 @@ -36,4 +36,4 @@ export interface WorkspaceHooks {
@@ -477,7 +499,7 @@ index 1cc96c2..b9a6a80 100644
 -export declare const WorkspaceHooks: import('..').ExtensionPoint<WorkspaceHooks>;
 +export declare const WorkspaceHooks: import('../index.js').ExtensionPoint<WorkspaceHooks>;
 diff --git a/dist/esm/host.js b/dist/esm/host.js
-index 3369193..529cf01 100644
+index 336919324864310f856107a4b68afe10d591f5fe..529cf01c16bcf78222eee33c1d2fb7cbd614d27b 100644
 --- a/dist/esm/host.js
 +++ b/dist/esm/host.js
 @@ -449,7 +449,8 @@ function createHarnessHost(options = {}) {
@@ -514,7 +536,7 @@ index 3369193..529cf01 100644
  	const takeOver = async (orphan, harness, close) => {
  		const { logId: storeLogId, harness: name } = orphan;
 diff --git a/dist/esm/log.d.ts b/dist/esm/log.d.ts
-index 0a2cbdc..411060f 100644
+index 0a2cbdcd222689e8cb7bdd8e4a24f0f71ca5b09f..411060f32fecec43d9a57b2f7657bf1e5d36b1f2 100644
 --- a/dist/esm/log.d.ts
 +++ b/dist/esm/log.d.ts
 @@ -686,6 +686,7 @@ export declare class SharedLog<TState = unknown> {
@@ -534,7 +556,7 @@ index 0a2cbdc..411060f 100644
          logger?: Logger;
      });
 diff --git a/dist/esm/log.js b/dist/esm/log.js
-index f57547b..a479345 100644
+index f57547b270d31759bf6c2de546592e3fd12bb2c4..a4793453866aea7183c5175e927e591fc9b750af 100644
 --- a/dist/esm/log.js
 +++ b/dist/esm/log.js
 @@ -1038,6 +1038,7 @@ var SharedLog = class {
@@ -554,7 +576,7 @@ index f57547b..a479345 100644
  	/**
  	* A store notification can be a new offer. The owner applies it. A host
 diff --git a/dist/esm/session/agents.d.ts b/dist/esm/session/agents.d.ts
-index 7b9c63f..69e91f3 100644
+index 7b9c63ffc7990cf9d3cdb74a41c321876ae115d2..69e91f35176c67e3554b93faa5cede873033b2c1 100644
 --- a/dist/esm/session/agents.d.ts
 +++ b/dist/esm/session/agents.d.ts
 @@ -462,7 +462,7 @@ export declare abstract class SessionAgents<THarness extends AnyHarness = AnyHar
@@ -567,7 +589,7 @@ index 7b9c63f..69e91f3 100644
          };
      };
 diff --git a/dist/esm/session/base.d.ts b/dist/esm/session/base.d.ts
-index af635fe..4448d7f 100644
+index af635fe3a01962bf4e05e3de56896d47194f9088..4448d7f43603a0941d84dafd6f671d5277a99900 100644
 --- a/dist/esm/session/base.d.ts
 +++ b/dist/esm/session/base.d.ts
 @@ -402,20 +402,20 @@ export declare abstract class SessionBase<THarness extends AnyHarness = AnyHarne
@@ -598,7 +620,7 @@ index af635fe..4448d7f 100644
      events(options?: {
          from?: Cursor;
 diff --git a/dist/esm/session/state.d.ts b/dist/esm/session/state.d.ts
-index e91c199..5ffe038 100644
+index e91c199c8b76ef630d3c0308cef30ea2f8c6c379..5ffe038b7b9202cde1387657e5dbf98104cefd0f 100644
 --- a/dist/esm/session/state.d.ts
 +++ b/dist/esm/session/state.d.ts
 @@ -291,7 +291,7 @@ export declare abstract class SessionState<THarness extends AnyHarness = AnyHarn
@@ -611,7 +633,7 @@ index e91c199..5ffe038 100644
      protected holding(fn: () => Promise<Receipt>): Promise<Receipt>;
      /**
 diff --git a/dist/esm/session/turn-parts.d.ts b/dist/esm/session/turn-parts.d.ts
-index d6012fb..ee1045c 100644
+index d6012fbc06f3070daa67ef449634c04efe14b881..ee1045c4172091c9d42f6adb7e895c94152555aa 100644
 --- a/dist/esm/session/turn-parts.d.ts
 +++ b/dist/esm/session/turn-parts.d.ts
 @@ -33,7 +33,7 @@ export declare abstract class SessionTurnParts<THarness extends AnyHarness = Any
@@ -624,7 +646,7 @@ index d6012fb..ee1045c 100644
          };
          append: (records: ReadonlyArray<LogRecord>) => void;
 diff --git a/dist/esm/session/turn-parts.js b/dist/esm/session/turn-parts.js
-index b184827..b2c13a8 100644
+index b184827a361c30b9a0bbe1b0b1145b8637b6093d..b2c13a8236cf04fe4f0da7e98884f16766aae37e 100644
 --- a/dist/esm/session/turn-parts.js
 +++ b/dist/esm/session/turn-parts.js
 @@ -781,6 +781,7 @@ var SessionTurnParts = class extends SessionRequests {
@@ -635,8 +657,20 @@ index b184827..b2c13a8 100644
  			...media.length > 0 || wake ? { metadata: { harness: {
  				...media.length > 0 ? { media } : {},
  				...wake ? { wake: true } : {}
+diff --git a/dist/esm/session/turn.js b/dist/esm/session/turn.js
+index 9eacbb7ad681ab643b83ad0adc3ed6b3b8e8c8c7..6690b8825327e08d0c1fe804aa83019bb6bd9fdd 100644
+--- a/dist/esm/session/turn.js
++++ b/dist/esm/session/turn.js
+@@ -780,6 +780,7 @@ var SessionTurn = class extends SessionAgents {
+ 						} } : {},
+ 						agentLoopStrategy: this.loopStrategy(),
+ 						...this.harness.toolExecution !== void 0 ? { toolExecution: this.harness.toolExecution } : {},
++						...this.harness.lazyToolsConfig !== void 0 ? { lazyToolsConfig: this.harness.lazyToolsConfig } : {},
+ 						...modelOptions !== void 0 ? { modelOptions } : {},
+ 						interrupts: [...BOUNDARY_INTERRUPTS, ...this.harness.interrupts ?? []],
+ 						context,
 diff --git a/dist/esm/view/reduce.js b/dist/esm/view/reduce.js
-index 3d00a5f..f3c7dd5 100644
+index 3d00a5f3d2e9862bc5693883d827f84ad65992d6..f3c7dd5ac6f26143b9bb1187398ffd4347e59528 100644
 --- a/dist/esm/view/reduce.js
 +++ b/dist/esm/view/reduce.js
 @@ -118,12 +118,37 @@ function withNotice(state, kind, text) {
@@ -768,7 +802,7 @@ index 3d00a5f..f3c7dd5 100644
  			});
  			return;
 diff --git a/dist/esm/view/types.d.ts b/dist/esm/view/types.d.ts
-index aa59e30..24cf92f 100644
+index aa59e30693bc90db6957017c836272812b21db1b..24cf92f47be8a27914b81e2a1d8912e1ad253a3b 100644
 --- a/dist/esm/view/types.d.ts
 +++ b/dist/esm/view/types.d.ts
 @@ -57,12 +57,20 @@ export type ViewMessage = {

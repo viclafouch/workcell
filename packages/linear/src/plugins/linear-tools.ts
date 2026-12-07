@@ -5,8 +5,13 @@ import {
   PermissionRules,
   type PermissionRule
 } from '@tanstack/ai-harness'
-import { mcp } from '@tanstack/ai-mcp/harness'
-import { agentMetadataSchema, StarterOnlyTools } from '@workcell/core'
+import {
+  agentMetadataSchema,
+  allowOnlyOn,
+  mcpToolName,
+  StarterOnlyTools,
+  type McpServerEntry
+} from '@workcell/core'
 import {
   commentLine,
   createLine,
@@ -20,10 +25,10 @@ export const LINEAR_MCP_URL = 'https://mcp.linear.app/mcp'
 const SERVER_NAME = 'linear'
 
 function linearTool(name: string) {
-  return `${SERVER_NAME}_${name}`
+  return mcpToolName(SERVER_NAME, name)
 }
 
-const READ_TOOLS = [
+const READ_SERVER_TOOLS = [
   'get_issue',
   'list_comments',
   'list_issues',
@@ -38,11 +43,17 @@ const READ_TOOLS = [
   'list_users',
   'list_issue_labels',
   'list_issue_statuses'
-].map(linearTool)
+]
 
-const COMMENT_TOOL = linearTool('save_comment')
+const READ_TOOLS = READ_SERVER_TOOLS.map(linearTool)
 
-const ISSUE_TOOL = linearTool('save_issue')
+const COMMENT_SERVER_TOOL = 'save_comment'
+
+const ISSUE_SERVER_TOOL = 'save_issue'
+
+const COMMENT_TOOL = linearTool(COMMENT_SERVER_TOOL)
+
+const ISSUE_TOOL = linearTool(ISSUE_SERVER_TOOL)
 
 const NEW_ISSUE = 'create an issue'
 
@@ -96,15 +107,11 @@ const READ_RULES: PermissionRule[] = [
   })
 ]
 
-const COMMENT_RULES: PermissionRule[] = [
-  { tool: COMMENT_TOOL, decision: 'deny', kind: 'execute' },
-  {
-    tool: COMMENT_TOOL,
-    resource: OWN_TICKET_COMMENT,
-    decision: 'allow',
-    kind: 'execute'
-  }
-]
+const COMMENT_RULES = allowOnlyOn({
+  tool: COMMENT_TOOL,
+  resource: OWN_TICKET_COMMENT,
+  kind: 'execute'
+})
 
 const CREATE_RULES: PermissionRule[] = [
   { tool: ISSUE_TOOL, resource: NEW_ISSUE, decision: 'allow' }
@@ -113,14 +120,21 @@ const CREATE_RULES: PermissionRule[] = [
 type StarterOnlyTool = { tool: string; action: string }
 
 type LinearRights = {
+  writes: string[]
   rules: PermissionRule[]
   starterOnly: StarterOnlyTool[]
   writeLine: (ownTicket: string | undefined) => string
 }
 
 const RIGHTS: Record<LinearAccess, LinearRights> = {
-  read: { rules: READ_RULES, starterOnly: [], writeLine: noWriteLine },
+  read: {
+    writes: [],
+    rules: READ_RULES,
+    starterOnly: [],
+    writeLine: noWriteLine
+  },
   comment: {
+    writes: [COMMENT_SERVER_TOOL],
     rules: [...READ_RULES, ...COMMENT_RULES],
     starterOnly: [],
     writeLine: (ownTicket) => {
@@ -130,6 +144,7 @@ const RIGHTS: Record<LinearAccess, LinearRights> = {
     }
   },
   create: {
+    writes: [ISSUE_SERVER_TOOL],
     rules: [...READ_RULES, ...CREATE_RULES],
     starterOnly: [{ tool: ISSUE_TOOL, action: TICKET_CREATION }],
     writeLine: () => {
@@ -138,65 +153,67 @@ const RIGHTS: Record<LinearAccess, LinearRights> = {
   }
 }
 
-type LinearToolsParams = {
-  apiKey: string
+type LinearServerParams = {
+  secretName: string
   access?: LinearAccess
 }
 
-export function linearTools({ apiKey, access = 'comment' }: LinearToolsParams) {
+export function linearServer({
+  secretName,
+  access = 'comment'
+}: LinearServerParams) {
   const rights = RIGHTS[access]
+  const kept = [...READ_SERVER_TOOLS, ...rights.writes]
 
-  return [
-    mcp({
-      servers: {
-        [SERVER_NAME]: {
-          type: 'http',
-          url: LINEAR_MCP_URL,
-          headers: { authorization: `Bearer ${apiKey}` }
-        }
-      }
-    }),
-    definePlugin({
-      name: 'workcell/linear-permissions',
-      metadataSchema: agentMetadataSchema,
-      setup: (setupContext) => {
-        let metadata: AgentMetadata = {}
+  return {
+    [SERVER_NAME]: {
+      url: LINEAR_MCP_URL,
+      secretName,
+      tools: kept,
+      allow: kept,
+      plugins: [linearRules(rights)]
+    } satisfies McpServerEntry
+  }
+}
 
-        return {
-          onTurnStart: async () => {
-            const entry = await setupContext.session.indexEntry()
-            metadata = entry?.metadata ?? {}
-          },
-          prompts: [
-            () => {
-              return linearPrompt(
-                READ_TOOLS,
-                rights.writeLine(metadata.subject)
-              )
-            }
-          ],
-          contribute: [
-            ...rights.rules.map((rule) => {
-              return PermissionRules.item(rule)
-            }),
-            PermissionResources.item({
-              [COMMENT_TOOL]: {
-                commands: (input) => {
-                  return [commentTarget(input, metadata.subject)]
-                }
-              },
-              [ISSUE_TOOL]: {
-                commands: (input) => {
-                  return [issueTarget(input)]
-                }
+function linearRules(rights: LinearRights) {
+  return definePlugin({
+    name: 'workcell/linear-permissions',
+    metadataSchema: agentMetadataSchema,
+    setup: (setupContext) => {
+      let metadata: AgentMetadata = {}
+
+      return {
+        onTurnStart: async () => {
+          const entry = await setupContext.session.indexEntry()
+          metadata = entry?.metadata ?? {}
+        },
+        prompts: [
+          () => {
+            return linearPrompt(READ_TOOLS, rights.writeLine(metadata.subject))
+          }
+        ],
+        contribute: [
+          ...rights.rules.map((rule) => {
+            return PermissionRules.item(rule)
+          }),
+          PermissionResources.item({
+            [COMMENT_TOOL]: {
+              commands: (input) => {
+                return [commentTarget(input, metadata.subject)]
               }
-            }),
-            ...rights.starterOnly.map((tool) => {
-              return StarterOnlyTools.item(tool)
-            })
-          ]
-        }
+            },
+            [ISSUE_TOOL]: {
+              commands: (input) => {
+                return [issueTarget(input)]
+              }
+            }
+          }),
+          ...rights.starterOnly.map((tool) => {
+            return StarterOnlyTools.item(tool)
+          })
+        ]
       }
-    })
-  ]
+    }
+  })
 }

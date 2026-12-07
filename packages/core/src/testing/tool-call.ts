@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import type { AnyTextAdapter, TextOptions } from '@tanstack/ai'
+import {
+  DISCOVERY_TOOL_NAME,
+  type AnyTextAdapter,
+  type TextOptions
+} from '@tanstack/ai'
 import {
   createHarnessHost,
   defineCommand,
@@ -55,6 +59,7 @@ type ToolCallOptions = {
   plugins?: readonly HarnessPlugin[]
   skillSources?: readonly SkillSource[]
   user?: HarnessUser
+  search?: string
 }
 
 const toolListSchema = z.array(z.object({ name: z.string() }))
@@ -145,19 +150,33 @@ export async function runWorkerToolCall({
   metadata,
   plugins,
   skillSources,
-  user = TEST_STARTER
+  user = TEST_STARTER,
+  search
 }: ToolCallOptions) {
   const modelTools: string[] = []
+  const modelToolTexts: string[] = []
   const systemPrompts: string[] = []
   const modelMessages: string[] = []
   const model = fakeText()
+  const firstCall =
+    search === undefined
+      ? toolCall
+      : { name: DISCOVERY_TOOL_NAME, input: { query: search } }
   model.setResponses([
     ({ request }) => {
       modelTools.push(...toolNames(request))
+      modelToolTexts.push(JSON.stringify(request.tools ?? []))
       systemPrompts.push(JSON.stringify(request.systemPrompts))
 
-      return { toolCalls: [toolCall] }
+      return { toolCalls: [firstCall] }
     },
+    ...(search === undefined
+      ? []
+      : [
+          () => {
+            return { toolCalls: [toolCall] }
+          }
+        ]),
     ({ request }) => {
       modelMessages.push(JSON.stringify(request.messages))
 
@@ -207,6 +226,7 @@ export async function runWorkerToolCall({
     result: results.join('\n'),
     asked: pendingWaits.length > 0,
     modelTools,
+    modelToolText: modelToolTexts.join('\n'),
     systemPrompt: systemPrompts.join('\n'),
     modelContext: modelMessages.join('\n')
   }

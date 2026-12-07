@@ -6,7 +6,7 @@ export type LogLine = (
   message: string
 ) => void
 
-type ServerLogger = { info: LogLine; warn: LogLine }
+export type ServerLog = { info: LogLine; warn: LogLine }
 
 const mcpStateSchema = z.object({
   plugins: z.object({
@@ -22,10 +22,7 @@ const mcpStateSchema = z.object({
   })
 })
 
-export function logMcpServerChanges(
-  session: HarnessSession,
-  log: ServerLogger
-) {
+export function logMcpServerChanges(session: HarnessSession, log: ServerLog) {
   const statuses = new Map<string, string>()
 
   const logChanges = (state: unknown) => {

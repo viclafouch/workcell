@@ -14,14 +14,14 @@ export function refuseFinishWithAnOpenPullRequest(reader: GithubReader) {
               return
             }
 
-            const pullRequest = await reader.openPullRequestUrl({
+            const pullRequest = await reader.openPullRequestOf({
               repository,
               branch
             })
 
             return pullRequest === undefined
               ? undefined
-              : openPullRequestRefusal(pullRequest)
+              : openPullRequestRefusal(pullRequest.url)
           })
         ]
       }

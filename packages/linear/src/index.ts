@@ -1,6 +1,6 @@
 export { createLinearApi, type LinearApi } from './linear-api.ts'
 export { createTicketPoller } from './ticket-poller.ts'
-export { linearTools } from './plugins/linear-tools.ts'
+export { linearServer } from './plugins/linear-tools.ts'
 export { ticketTaskFact } from './plugins/ticket-fact.ts'
 export { LINEAR_PROBE } from './secret-probe.ts'
 export { ticketLinks } from './ticket-links.ts'

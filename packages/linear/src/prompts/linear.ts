@@ -14,8 +14,8 @@ export function createLine(tool: string) {
 
 export function linearPrompt(readTools: readonly string[], writeLine: string) {
   return [
-    `You read Linear with ${readTools.join(', ')}.`,
-    'When one of these tools is missing, the Linear server is down: say so, and never guess what a ticket says.',
+    `You read Linear with ${readTools.join(', ')}: find them by search or by name.`,
+    'When the search finds none of them, the Linear server is down: say so, and never guess what a ticket says.',
     writeLine
   ].join('\n')
 }
