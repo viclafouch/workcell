@@ -45,7 +45,6 @@
   },
   "peerDependencies": {
     "@tanstack/ai-harness": "catalog:",
-    "@tanstack/ai-mcp": "catalog:",
     "@workcell/core": "workspace:*",
     "zod": "catalog:"
   }

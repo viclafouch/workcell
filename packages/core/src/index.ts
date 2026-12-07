@@ -14,9 +14,16 @@ export {
   DuplicateSandboxPackageError,
   openWorkcell,
   SchemaBehindError,
-  SkillPrefixConflictError,
-  StartRefusalError
+  SkillPrefixConflictError
 } from './workcell.ts'
+export { StartRefusalError } from './host/start-refusal.ts'
+export {
+  McpSecretMissingError,
+  mcpServers,
+  mcpToolName,
+  type McpServerEntry,
+  type McpServers
+} from './mcp/mcp-servers.ts'
 export { joinCutOffAnswer, WORKER_DURABILITY } from './host/agent-durability.ts'
 export { startLoop } from './host/loop.ts'
 export {
@@ -87,7 +94,11 @@ export {
 } from './store/migrate-database.ts'
 export { commandDenialItems } from './workers/deny-guard.ts'
 export { readHostGitIdentity } from './workers/identity.ts'
-export { denyCommands, type CommandDenial } from './workers/permission-rules.ts'
+export {
+  allowOnlyOn,
+  denyCommands,
+  type CommandDenial
+} from './workers/permission-rules.ts'
 export {
   FinishRefusals,
   pausedInterrupts,

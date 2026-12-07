@@ -190,7 +190,7 @@ describe('the GitHub issue intake', () => {
       })
     }
 
-    expect(fakeGithub.requests).toStrictEqual([
+    expect(fakeGithub.requests.toSorted()).toStrictEqual([
       'list acme/app',
       'list acme/site'
     ])

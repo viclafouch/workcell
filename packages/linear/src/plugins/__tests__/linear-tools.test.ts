@@ -11,7 +11,7 @@ import {
 import { createMCPServer } from '@tanstack/ai-mcp/server'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { fakeText } from '@tanstack/ai/testing'
-import type { WorkerMetadata } from '@workcell/core'
+import { mcpServers, type WorkerMetadata } from '@workcell/core'
 import {
   createHostFreeLifecycle,
   createHostFreeSandbox,
@@ -27,9 +27,11 @@ import {
   TEST_STARTER,
   type ToolCall
 } from '@workcell/core/testing'
-import { LINEAR_MCP_URL, linearTools } from '#/plugins/linear-tools.ts'
+import { LINEAR_MCP_URL, linearServer } from '#/plugins/linear-tools.ts'
 
 const LINEAR_API_KEY = 'lin_api_test_key_value'
+
+const LINEAR_SECRET = 'LINEAR_API_KEY'
 
 const OWN_TICKET = 'TASK-7'
 
@@ -131,7 +133,25 @@ function linearToolNames(names: readonly string[]) {
   })
 }
 
-type LinearAccess = Parameters<typeof linearTools>[0]['access']
+function foundToolNames(result: string) {
+  return [...result.matchAll(/"name":"(linear_\w+)"/gu)].flatMap(([, name]) => {
+    return name === undefined ? [] : [name]
+  })
+}
+
+type LinearAccess = Parameters<typeof linearServer>[0]['access']
+
+function linearPlugins(
+  access: LinearAccess,
+  apiKey = LINEAR_API_KEY,
+  unruledWrite: 'ask' | 'deny' = 'deny'
+) {
+  return mcpServers({
+    servers: linearServer({ secretName: LINEAR_SECRET, access }),
+    secrets: { [LINEAR_SECRET]: apiKey },
+    unruledWrite
+  })
+}
 
 const COLLEAGUE: HarnessUser = { id: 'colleague' }
 
@@ -150,14 +170,19 @@ async function runToolCall(
     toolCall,
     mode,
     user,
+    search: 'linear',
     metadata: WORKER_METADATA,
     plugins: [
-      ...linearTools({ apiKey: LINEAR_API_KEY, access }),
+      ...linearPlugins(
+        access,
+        LINEAR_API_KEY,
+        mode === 'plan' ? 'ask' : 'deny'
+      ),
       starterOnlyGuard(isStarterIn([TEST_STARTER.id]))
     ]
   })
 
-  return { ...run, modelTools: linearToolNames(run.modelTools) }
+  return { ...run, foundTools: foundToolNames(run.result) }
 }
 
 function createIssue(input: Record<string, unknown>, user?: HarnessUser) {
@@ -195,7 +220,7 @@ describe('the Linear tools', () => {
       { mode: 'bypass' }
     )
 
-    expect(run.modelTools.toSorted()).toStrictEqual([
+    expect(run.foundTools.toSorted()).toStrictEqual([
       'linear_get_document',
       'linear_get_issue',
       'linear_get_milestone',
@@ -216,7 +241,7 @@ describe('the Linear tools', () => {
       { mode: 'plan', access: 'read' }
     )
 
-    expect(run.modelTools.toSorted()).toStrictEqual([
+    expect(run.foundTools.toSorted()).toStrictEqual([
       'linear_get_document',
       'linear_get_issue',
       'linear_get_milestone',
@@ -313,7 +338,7 @@ describe('the Linear tools', () => {
   it('gives a ticket creator the Linear read tools and save_issue, and no comment', async () => {
     const run = await createIssue({})
 
-    expect(run.modelTools.toSorted()).toStrictEqual([
+    expect(run.foundTools.toSorted()).toStrictEqual([
       'linear_get_document',
       'linear_get_issue',
       'linear_get_milestone',
@@ -361,7 +386,7 @@ describe('the Linear tools', () => {
     })
 
     expect(run.systemPrompt).toContain(
-      'When one of these tools is missing, the Linear server is down: say so, and never guess what a ticket says.'
+      'When the search finds none of them, the Linear server is down: say so, and never guess what a ticket says.'
     )
   })
 
@@ -382,7 +407,7 @@ describe('the Linear tools', () => {
     const host = createHarnessHost({
       persistence: memoryPersistence(),
       logger: SILENT_HOST_LOGGER,
-      credentials: readOnlyCredentials({ LINEAR_API_KEY: 'lin_api_revoked' })
+      credentials: readOnlyCredentials({ [LINEAR_SECRET]: 'lin_api_revoked' })
     })
     const lifecycle = createHostFreeLifecycle(host, hostFree)
     const harness = defineTestWorker({
@@ -390,7 +415,7 @@ describe('the Linear tools', () => {
       model,
       hostFree,
       lifecycle,
-      plugins: linearTools({ apiKey: 'lin_api_revoked' })
+      plugins: linearPlugins('comment', 'lin_api_revoked')
     })
     const workers = createWorkers({
       host,

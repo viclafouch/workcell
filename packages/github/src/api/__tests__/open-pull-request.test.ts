@@ -21,7 +21,7 @@ const network = setupServer(
       searchParams.get('head') === 'acme:task-12-fix-the-login'
 
     return HttpResponse.json(
-      isOpenBranch ? [{ html_url: OPEN_PULL_REQUEST }] : []
+      isOpenBranch ? [{ html_url: OPEN_PULL_REQUEST, number: 12 }] : []
     )
   })
 )
@@ -39,18 +39,18 @@ describe('the open pull request of a branch', () => {
     const reader = createGithubReader(testOctokit(GITHUB_TOKEN))
 
     await expect(
-      reader.openPullRequestUrl({
+      reader.openPullRequestOf({
         repository: 'acme/app',
         branch: 'task-12-fix-the-login'
       })
-    ).resolves.toBe(OPEN_PULL_REQUEST)
+    ).resolves.toStrictEqual({ url: OPEN_PULL_REQUEST, number: 12 })
   })
 
   it('finds nothing for a branch with no open pull request', async () => {
     const reader = createGithubReader(testOctokit(GITHUB_TOKEN))
 
     await expect(
-      reader.openPullRequestUrl({
+      reader.openPullRequestOf({
         repository: 'acme/app',
         branch: 'task-13-merged'
       })
@@ -61,7 +61,7 @@ describe('the open pull request of a branch', () => {
     const reader = createGithubReader(testOctokit('github_pat_revoked'))
 
     await expect(
-      reader.openPullRequestUrl({
+      reader.openPullRequestOf({
         repository: 'acme/app',
         branch: 'task-12-fix-the-login'
       })

@@ -27,7 +27,6 @@
     "@octokit/core": "catalog:",
     "@octokit/graphql": "catalog:",
     "@octokit/graphql-schema": "catalog:",
-    "@octokit/plugin-paginate-graphql": "catalog:",
     "@octokit/plugin-paginate-rest": "catalog:",
     "@octokit/plugin-retry": "catalog:",
     "@octokit/plugin-throttling": "catalog:",
@@ -37,6 +36,7 @@
   "devDependencies": {
     "@tanstack/ai": "catalog:",
     "@tanstack/ai-harness": "catalog:",
+    "@tanstack/ai-mcp": "catalog:",
     "@tanstack/ai-persistence": "catalog:",
     "@types/node": "catalog:",
     "@viclafouch/oxc-config": "catalog:",

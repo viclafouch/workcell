@@ -1,6 +1,5 @@
 import { Octokit } from '@octokit/core'
 import { GraphqlResponseError } from '@octokit/graphql'
-import { paginateGraphQL } from '@octokit/plugin-paginate-graphql'
 import { paginateRest } from '@octokit/plugin-paginate-rest'
 import { retry } from '@octokit/plugin-retry'
 import { throttling } from '@octokit/plugin-throttling'
@@ -26,8 +25,7 @@ const rateLimitHandlers = {
 export const GithubOctokit = Octokit.plugin(
   throttling,
   retry,
-  paginateRest,
-  paginateGraphQL
+  paginateRest
 ).defaults({ throttle: rateLimitHandlers })
 
 export type GithubOctokit = InstanceType<typeof GithubOctokit>

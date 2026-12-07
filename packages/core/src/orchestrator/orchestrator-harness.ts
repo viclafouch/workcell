@@ -119,6 +119,7 @@ export function defineOrchestratorHarness({
       })
     ],
     durability: AGENT_DURABILITY,
+    lazyToolsConfig: { catalog: 'search' },
     plugins: () => {
       return [
         durableCompaction(compactionAdapter),
