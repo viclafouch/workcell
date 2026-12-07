@@ -136,15 +136,14 @@ export function linearSessionMilestones({
   linear,
   updateWorker
 }: SessionMilestonesParams): OnWorkerChange {
-  return async (change) => {
-    const { threadId, inputId } = change.worker
-    const session = sessionOfInput(inputId)
+  const postedOf = new Map<string, readonly string[]>()
+  const turns = new Map<string, Promise<unknown>>()
 
-    if (session === undefined) {
-      return
-    }
-
-    const { linearSessionPosts } = postsSchema.parse(change.worker)
+  const post = async (change: WorkerChange, session: string) => {
+    const { threadId } = change.worker
+    const linearSessionPosts =
+      postedOf.get(threadId) ??
+      postsSchema.parse(change.worker).linearSessionPosts
     const posts = keptPosts(change, linearSessionPosts)
     const fresh = milestonesOf(change).filter(({ key }) => {
       return !posts.includes(key)
@@ -167,8 +166,40 @@ export function linearSessionMilestones({
       })
     ]
 
+    postedOf.set(threadId, next)
+
     if (next.join('\n') !== linearSessionPosts.join('\n')) {
       await updateWorker({ threadId, metadata: { linearSessionPosts: next } })
+    }
+  }
+
+  const postAfter = async (
+    previous: Promise<unknown> | undefined,
+    change: WorkerChange,
+    session: string
+  ) => {
+    await Promise.allSettled([previous])
+    await post(change, session)
+  }
+
+  return async (change) => {
+    const { threadId, inputId } = change.worker
+    const session = sessionOfInput(inputId)
+
+    if (session === undefined) {
+      return
+    }
+
+    const turn = postAfter(turns.get(threadId), change, session)
+    turns.set(threadId, turn)
+
+    try {
+      await turn
+    } finally {
+      if (turns.get(threadId) === turn && change.type === 'finished') {
+        turns.delete(threadId)
+        postedOf.delete(threadId)
+      }
     }
   }
 }
