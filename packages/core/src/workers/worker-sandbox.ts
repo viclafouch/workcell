@@ -42,6 +42,7 @@ import {
   type WorkerSandboxStep
 } from './sandbox-setup.ts'
 import { destroySandboxesUnderKeys, sandboxKeyOf } from './stop-sandboxes.ts'
+import { workerBranchPlugin } from './worker-branch.ts'
 
 export type SandboxInSetup = WorkerSandboxStep & {
   state: 'setup'
@@ -480,6 +481,8 @@ export function createWorkerSandbox({
 
   const plugin = setupPlugin(setupSessions)
 
+  const branchPlugin = workerBranchPlugin(opened)
+
   const readFile = async (threadId: string, path: string) => {
     const current = opened.get(threadId)
 
@@ -495,6 +498,7 @@ export function createWorkerSandbox({
   return {
     workspace,
     plugin,
+    branchPlugin,
     rebind,
     save,
     isInSetup,

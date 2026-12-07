@@ -3,9 +3,9 @@ import { setupServer } from 'msw/node'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { toolDefinition } from '@tanstack/ai'
-import type { PermissionMode } from '@tanstack/ai-harness'
+import { definePlugin, type PermissionMode } from '@tanstack/ai-harness'
 import { createMCPServer } from '@tanstack/ai-mcp/server'
-import { mcpServers, type WorkerMetadata } from '@workcell/core'
+import { mcpServers, WorkerBranch, type WorkerMetadata } from '@workcell/core'
 import {
   createHostFreeSandbox,
   runWorkerToolCall,
@@ -191,6 +191,18 @@ const graphqlBodySchema = z.object({
 
 let hostFree: Awaited<ReturnType<typeof createHostFreeSandbox>>
 
+function workerBranchOn(branch: string) {
+  return definePlugin({
+    name: 'test/worker-branch',
+    provides: [WorkerBranch],
+    setup: (setupContext) => {
+      setupContext.provide(WorkerBranch, async () => {
+        return branch
+      })
+    }
+  })
+}
+
 function workerServer() {
   return githubServer({
     secretName: GITHUB_SECRET,
@@ -214,7 +226,7 @@ async function runWorkerCall(toolCall: ToolCall, mode: PermissionMode) {
   })
 }
 
-describe('the GitHub server of a worker', () => {
+describe('the pull request a worker opens through the GitHub server', () => {
   beforeAll(async () => {
     network.listen({ onUnhandledFrame: 'error' })
     hostFree = await createHostFreeSandbox()
@@ -249,6 +261,34 @@ describe('the GitHub server of a worker', () => {
     ])
   })
 
+  it('opens the pull request of the branch its sandbox is on, before the host records that branch', async () => {
+    const { branch: _recordedLater, ...metadataBeforeTheFirstSave } =
+      WORKER_METADATA
+
+    await runWorkerToolCall({
+      hostFree,
+      toolCall: {
+        name: 'github_create_pull_request',
+        input: OWN_PULL_REQUEST_CREATION
+      },
+      mode: 'bypass',
+      search: 'github pull request file',
+      metadata: metadataBeforeTheFirstSave,
+      plugins: [
+        ...mcpServers({
+          servers: workerServer(),
+          secrets: { [GITHUB_SECRET]: GITHUB_TOKEN },
+          unruledWrite: 'deny'
+        }),
+        workerBranchOn(OWN_BRANCH)
+      ]
+    })
+
+    expect(githubCalls).toStrictEqual([
+      { tool: 'create_pull_request', input: OWN_PULL_REQUEST_CREATION }
+    ])
+  })
+
   it.each([
     {
       name: 'a pull request from another branch',
@@ -270,6 +310,45 @@ describe('the GitHub server of a worker', () => {
 
     expect(result).toContain(RULE_DENIAL)
     expect(githubCalls).toStrictEqual([])
+  })
+
+  it('refuses gh pr create in the sandbox, and names the GitHub tool that opens the pull request', async () => {
+    const { result } = await runWorkerToolCall({
+      hostFree,
+      toolCall: {
+        name: 'bash',
+        input: {
+          command: `gh pr create --base main --head ${OWN_BRANCH} --title "fix: the login" --body "It fixes the login."`
+        }
+      },
+      mode: 'bypass',
+      metadata: WORKER_METADATA,
+      plugins: mcpServers({
+        servers: workerServer(),
+        secrets: { [GITHUB_SECRET]: GITHUB_TOKEN },
+        unruledWrite: 'deny'
+      })
+    })
+
+    expect(result).toContain(RULE_DENIAL)
+    expect(result).toContain('github_create_pull_request')
+  })
+})
+
+describe('the GitHub server of a worker', () => {
+  beforeAll(async () => {
+    network.listen({ onUnhandledFrame: 'error' })
+    hostFree = await createHostFreeSandbox()
+
+    return async () => {
+      network.close()
+      await hostFree.destroy()
+    }
+  })
+
+  beforeEach(() => {
+    githubCalls.length = 0
+    mcpHeaders = new Headers()
   })
 
   it('sets the labels and the assignees of its own pull request', async () => {
@@ -433,28 +512,6 @@ describe('the GitHub server of a worker', () => {
 
     expect(result).toContain('the host merges the pull request')
     expect(githubCalls).toStrictEqual([])
-  })
-
-  it('refuses gh pr create in the sandbox, and names the GitHub tool that opens the pull request', async () => {
-    const { result } = await runWorkerToolCall({
-      hostFree,
-      toolCall: {
-        name: 'bash',
-        input: {
-          command: `gh pr create --base main --head ${OWN_BRANCH} --title "fix: the login" --body "It fixes the login."`
-        }
-      },
-      mode: 'bypass',
-      metadata: WORKER_METADATA,
-      plugins: mcpServers({
-        servers: workerServer(),
-        secrets: { [GITHUB_SECRET]: GITHUB_TOKEN },
-        unruledWrite: 'deny'
-      })
-    })
-
-    expect(result).toContain(RULE_DENIAL)
-    expect(result).toContain('github_create_pull_request')
   })
 
   it('asks the GitHub server for the kept tools only, in lockdown mode', async () => {

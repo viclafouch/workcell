@@ -1,10 +1,13 @@
 import { beforeAll, describe, expect, it, onTestFinished } from 'vitest'
+import { z } from 'zod'
+import { toolDefinition } from '@tanstack/ai'
 import { definePlugin } from '@tanstack/ai-harness'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
 import { SENDER_REFUSAL } from '#/host/allowed-senders.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import { FinishRefusals, TaskFacts } from '#/workers/lifecycle.ts'
+import { WorkerBranch } from '#/workers/worker-branch.ts'
 import {
   ASK_CLOSE_OR_RETARGET,
   ASK_DRAFT_OR_READY,
@@ -31,6 +34,24 @@ import {
   tellToStop,
   waitForArchive
 } from './worker-testbed.ts'
+
+const readBranchTool = definePlugin({
+  name: 'test/read-branch',
+  optionalRequires: [WorkerBranch],
+  setup: (setupContext) => {
+    return {
+      tools: [
+        toolDefinition({
+          name: 'read_branch',
+          description: 'Read the branch of the sandbox.',
+          inputSchema: z.object({})
+        }).server(async () => {
+          return (await setupContext.getOptional(WorkerBranch)?.()) ?? 'none'
+        })
+      ]
+    }
+  }
+})
 
 describe('the identity of a worker', () => {
   beforeAll(() => {
@@ -123,6 +144,34 @@ describe('the identity of a worker', () => {
 
     expect(toolResults(await view.transcript())).toContain(
       String.raw`Fix the login\n\nCo-Authored-By: Alpha <noreply@example.com>`
+    )
+  })
+
+  it('tells a plugin the branch its sandbox is on during the turn that creates it', async () => {
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(
+      url,
+      [
+        bash(
+          'git init --quiet && git commit --quiet --allow-empty -m "Start" && git switch --quiet -c task-3-fix-the-login'
+        ),
+        { toolCalls: [{ name: 'read_branch', input: {} }] },
+        { text: 'Done.' }
+      ],
+      { plugins: [readBranchTool] }
+    )
+    const worker = await agent.workers.startWorker({
+      starter: TEST_STARTER,
+      repository: REPOSITORY,
+      task: 'Fix the login.'
+    })
+    await worker.firstTurn
+    const view = await agent.host.observe(agent.harness, {
+      threadId: worker.threadId
+    })
+
+    expect(toolResults(await view.transcript())).toContain(
+      'task-3-fix-the-login'
     )
   })
 
