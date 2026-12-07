@@ -7,24 +7,33 @@ import {
 } from '@tanstack/ai-harness'
 import type { IsStarter } from '#/host/allowed-senders.ts'
 import {
+  freePlacesLine,
+  inLineRefusal,
   NO_LIVE_WORKER,
+  NO_QUEUED_TICKET,
   ORCHESTRATOR_TOOLS_TEXT,
+  queuedLine,
   repositoryChoice,
   senderPrompt,
   STARTER_RULE,
+  waysInPrompt,
   workerLine
 } from '#/prompts/orchestrator.ts'
 import type { ViewWorkers } from '#/workers/worker-view.ts'
 import { NoFreePlaceError, type Workers } from '#/workers/workers.ts'
+import type { WaysIn } from './ways-in.ts'
 
 const TOOLS_PLUGIN = 'workcell/orchestrator-tools'
 
 const LIST_WORKERS = 'list_workers'
 
+const LIST_QUEUE = 'list_queue'
+
 const WORKER_ACTIONS = ['start_worker', 'message_worker', 'stop_worker']
 
 type OrchestratorToolsParams = {
   workers: Workers
+  waysIn: WaysIn
   viewWorkers: ViewWorkers
   isStarter: IsStarter
   repositories: readonly string[]
@@ -48,6 +57,7 @@ function starterOnlyRefusal(action: string) {
 
 export function orchestratorTools({
   workers,
+  waysIn,
   viewWorkers,
   isStarter,
   repositories
@@ -83,6 +93,25 @@ export function orchestratorTools({
           : views.map(workerLine).join('\n')
       })
 
+      const listQueue = toolDefinition({
+        name: LIST_QUEUE,
+        description: ORCHESTRATOR_TOOLS_TEXT.listQueue,
+        replay: 'safe',
+        inputSchema: z.object({})
+      }).server(async () => {
+        const [queued, freePlaces] = await Promise.all([
+          waysIn.queued(),
+          workers.freePlaces()
+        ])
+
+        return [
+          ...(queued.length === 0
+            ? [NO_QUEUED_TICKET]
+            : queued.map(queuedLine)),
+          freePlacesLine(freePlaces)
+        ].join('\n')
+      })
+
       const startWorker = toolDefinition({
         name: 'start_worker',
         description: ORCHESTRATOR_TOOLS_TEXT.startWorker,
@@ -100,6 +129,15 @@ export function orchestratorTools({
             const live = await workers.listWorkers()
 
             return `${starterOnlyRefusal('start work')}${busyLine(live, subject)}`
+          }
+
+          const queued = await waysIn.queued()
+          const inLine = queued.find(({ ticket }) => {
+            return ticket.key === subject
+          })
+
+          if (inLine !== undefined) {
+            return inLineRefusal(subject, inLine.tracker)
           }
 
           try {
@@ -178,8 +216,19 @@ export function orchestratorTools({
       })
 
       return {
-        tools: [listWorkers, startWorker, messageWorker, stopWorker],
+        tools: [listWorkers, listQueue, startWorker, messageWorker, stopWorker],
         prompts: [
+          ...(waysIn.facts().length === 0
+            ? []
+            : [
+                {
+                  id: `${TOOLS_PLUGIN}:ways-in`,
+                  placement: 'context' as const,
+                  text: () => {
+                    return waysInPrompt(waysIn.facts())
+                  }
+                }
+              ]),
           {
             id: `${TOOLS_PLUGIN}:sender`,
             placement: 'context',
@@ -189,10 +238,12 @@ export function orchestratorTools({
           }
         ],
         contribute: [
-          PermissionRules.item({
-            tool: LIST_WORKERS,
-            decision: 'allow',
-            kind: 'read'
+          ...[LIST_WORKERS, LIST_QUEUE].map((tool) => {
+            return PermissionRules.item({
+              tool,
+              decision: 'allow',
+              kind: 'read'
+            })
           }),
           ...WORKER_ACTIONS.map((tool) => {
             return PermissionRules.item({ tool, decision: 'allow' })

@@ -74,7 +74,7 @@ export class McpSecretMissingError extends StartRefusalError {
   }
 }
 
-function bearerTokenOf(
+export function bearerTokenOf(
   server: string,
   secretName: string | undefined,
   secrets: Readonly<Record<string, string>>

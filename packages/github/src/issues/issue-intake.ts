@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { Endpoints } from '@octokit/types'
 import {
   createTicketIntake,
@@ -5,6 +6,7 @@ import {
   type IntakeLogger,
   type IntakeTicket,
   type IntakeWorkers,
+  type TakeEvent,
   type Ticket
 } from '@workcell/core'
 import {
@@ -12,8 +14,14 @@ import {
   undefinedOnStatus,
   type GithubOctokit
 } from '#/api/github-octokit.ts'
-import { issueKeyOf, issueKeyParts, issueTask } from '#/prompts/issues.ts'
+import {
+  issueKeyOf,
+  issueKeyParts,
+  issueTask,
+  issueWayIn
+} from '#/prompts/issues.ts'
 import { GITHUB_MARK } from '#/pull-requests/github-mark.ts'
+import { GITHUB_EVENTS } from '#/webhooks/github-bridge.ts'
 
 const TRACKER_NAME = 'GitHub'
 
@@ -27,10 +35,15 @@ type IssueIntakeParams = {
   readyLabel: string
   starters: readonly string[]
   workers: IntakeWorkers
-  pollIntervalMs: number
   logger: IntakeLogger
+  pollIntervalMs?: number
   entrySkill?: EntrySkill
 }
+
+const labelEventSchema = z.object({
+  repository: z.string(),
+  label: z.string()
+})
 
 type ListedIssue =
   Endpoints['GET /repos/{owner}/{repo}/issues']['response']['data'][number]
@@ -181,9 +194,10 @@ export function createIssueIntake({
     }
   }
 
-  return createTicketIntake({
+  const intake = createTicketIntake({
     source: {
       name: TRACKER_NAME,
+      wayIn: issueWayIn({ repositories, readyLabel, tracker: TRACKER_NAME }),
       mark: GITHUB_MARK,
       readTickets,
       readTicket
@@ -193,4 +207,14 @@ export function createIssueIntake({
     logger,
     entrySkill
   })
+
+  const takeLabel: TakeEvent = async ({ data }) => {
+    const { repository, label } = labelEventSchema.parse(data)
+
+    if (label === readyLabel && repositories.includes(repository)) {
+      await intake.pollOnce()
+    }
+  }
+
+  return { ...intake, triggers: { [GITHUB_EVENTS.issueLabeled]: takeLabel } }
 }

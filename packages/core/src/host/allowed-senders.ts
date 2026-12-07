@@ -1,4 +1,5 @@
 import type { AcceptInput, HarnessUser } from '@tanstack/ai-harness'
+import { EVENT_THREAD, TAKE_COMMAND } from '#/events/event-intake.ts'
 
 export const SENDER_REFUSAL = 'sender_not_allowed'
 
@@ -22,7 +23,11 @@ export function acceptAllowedSenders({
   const isStarter = isStarterIn(starterIds)
 
   return (input, { user, threadId }) => {
-    return isStarter(user) || isColleagueThread?.(threadId) === true
+    return isStarter(user) ||
+      (threadId === EVENT_THREAD &&
+        input.op === 'command' &&
+        input.name === TAKE_COMMAND) ||
+      isColleagueThread?.(threadId) === true
       ? input
       : { refuse: SENDER_REFUSAL }
   }

@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { HarnessUser } from '@tanstack/ai-harness'
 import {
   createTicketIntake,
@@ -5,6 +6,7 @@ import {
   type IntakeLogger,
   type IntakeTicket,
   type IntakeWorkers,
+  type TakeEvent,
   type Ticket
 } from '@workcell/core'
 import type {
@@ -13,7 +15,8 @@ import type {
   LinearTicketDetails
 } from './linear-api.ts'
 import { LINEAR_MARK } from './linear-mark.ts'
-import { ticketTask } from './prompts/linear.ts'
+import { ticketTask, ticketWayIn } from './prompts/linear.ts'
+import { LINEAR_EVENTS } from './webhooks/linear-bridge.ts'
 
 const CLAIMABLE_STATE_TYPES = ['backlog', 'unstarted']
 
@@ -25,14 +28,16 @@ const TRACKER_NAME = 'Linear'
 
 type ReadTicketsParams = { withStarted: boolean }
 
+const labelsChangedSchema = z.object({ labels: z.array(z.string()) })
+
 type TicketPollerParams = {
   linear: LinearApi
   workers: IntakeWorkers
   starter: HarnessUser
   readyLabel: string
   repositoryLabels: Readonly<Record<string, string>>
-  pollIntervalMs: number
   logger: IntakeLogger
+  pollIntervalMs?: number
   entrySkill?: EntrySkill
 }
 
@@ -141,11 +146,32 @@ export function createTicketPoller({
       : { ...ticketOf(ticket), description: ticket.description }
   }
 
-  return createTicketIntake({
-    source: { name: TRACKER_NAME, mark: LINEAR_MARK, readTickets, readTicket },
+  const intake = createTicketIntake({
+    source: {
+      name: TRACKER_NAME,
+      wayIn: ticketWayIn({
+        readyLabel,
+        repositoryLabels,
+        tracker: TRACKER_NAME
+      }),
+      mark: LINEAR_MARK,
+      readTickets,
+      readTicket
+    },
     workers,
     pollIntervalMs,
     logger,
     entrySkill
   })
+
+  const takeLabels: TakeEvent = async ({ data }) => {
+    if (labelsChangedSchema.parse(data).labels.includes(readyLabel)) {
+      await intake.pollOnce()
+    }
+  }
+
+  return {
+    ...intake,
+    triggers: { [LINEAR_EVENTS.ticketLabelsChanged]: takeLabels }
+  }
 }

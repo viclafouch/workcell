@@ -4,3 +4,8 @@ export { linearServer } from './plugins/linear-tools.ts'
 export { ticketTaskFact } from './plugins/ticket-fact.ts'
 export { LINEAR_PROBE } from './secret-probe.ts'
 export { ticketLinks } from './ticket-links.ts'
+export {
+  LINEAR_EVENTS,
+  LINEAR_WEBHOOK_SECRET_NAME,
+  linearWebhookBridge
+} from './webhooks/linear-bridge.ts'

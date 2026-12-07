@@ -29,3 +29,4 @@ export {
 export { createWorkers } from '#/workers/workers.ts'
 export { createMessageReader } from '#/inputs/message-files.ts'
 export { starterOnlyGuard } from '#/orchestrator/starter-only-tools.ts'
+export { openWebhookBridgeBench } from './webhook-bridge-bench.ts'

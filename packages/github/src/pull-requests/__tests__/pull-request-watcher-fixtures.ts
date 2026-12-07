@@ -475,6 +475,7 @@ type OpenWatcherParams = {
   maxRedRounds?: number
   mergeAfterAGo?: readonly string[]
   withChat?: boolean
+  onEvents?: boolean
 }
 
 export function openWatcher({
@@ -485,7 +486,8 @@ export function openWatcher({
   refusedUpdates = 0,
   maxRedRounds,
   mergeAfterAGo,
-  withChat = true
+  withChat = true,
+  onEvents = false
 }: OpenWatcherParams = {}) {
   let updatesToRefuse = refusedUpdates
   const workers = [...liveWorkers]
@@ -552,7 +554,7 @@ export function openWatcher({
     personChecks: ['Validate risk'],
     maxRedRounds,
     mergeAfterAGo,
-    pollIntervalMs: 60_000,
+    ...(!onEvents && { pollIntervalMs: 60_000 }),
     logger: { info: record, error: record }
   })
 
