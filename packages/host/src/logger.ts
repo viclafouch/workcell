@@ -17,6 +17,8 @@ const SECRET_KEYS = [
   'x-api-key',
   'password',
   'secret',
+  'clientSecret',
+  'client_secret',
   'modelKey',
   'ANTHROPIC_API_KEY',
   'GH_TOKEN',

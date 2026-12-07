@@ -9,13 +9,21 @@ import {
 } from '@workcell/core'
 import { TEST_STARTER } from '@workcell/core/testing'
 import { createLinearApi, LINEAR_GRAPHQL_URL } from '#/linear-api.ts'
+import { LINEAR_TOKEN_URL } from '#/linear-auth.ts'
 import { createTicketPoller } from '#/ticket-poller.ts'
 
 export const LINEAR_API_KEY = 'lin_api_intake_test_key'
 
+export const APP_CREDENTIALS = {
+  clientId: 'app-client-id',
+  clientSecret: 'app-client-secret'
+}
+
+const TOKEN_LIFETIME_SECONDS = 2_591_999
+
 export const READY_LABEL = 'agent-ready'
 
-const INTAKE = {
+export const INTAKE = {
   readyLabel: READY_LABEL,
   repositoryLabels: {
     'repo:app': 'acme/app',
@@ -78,8 +86,25 @@ export type StartedWorker = {
   stateAtStart: string | undefined
 }
 
+export const APP_USER_ID = 'app-user'
+
+export type FakeSession = {
+  id: string
+  identifier: string
+  creatorId: string
+  status?: string
+  isDelegated?: boolean
+}
+
+type FakeActivity = { session: string; type: string; body: string }
+
 type FakeLinear = {
   tickets: FakeTicket[]
+  sessions: FakeSession[]
+  activities: FakeActivity[]
+  sessionUrls: string[]
+  appToken: string | undefined
+  tokenRequests: string[]
   moves: string[]
   rateLimitedAnswers: number
   requests: number
@@ -88,6 +113,11 @@ type FakeLinear = {
 
 export const fakeLinear: FakeLinear = {
   tickets: [],
+  sessions: [],
+  activities: [],
+  sessionUrls: [],
+  appToken: undefined,
+  tokenRequests: [],
   moves: [],
   rateLimitedAnswers: 0,
   requests: 0,
@@ -96,6 +126,11 @@ export const fakeLinear: FakeLinear = {
 
 export function resetFakeLinear() {
   fakeLinear.tickets = []
+  fakeLinear.sessions = []
+  fakeLinear.activities = []
+  fakeLinear.sessionUrls = []
+  fakeLinear.appToken = undefined
+  fakeLinear.tokenRequests = []
   fakeLinear.moves = []
   fakeLinear.rateLimitedAnswers = 0
   fakeLinear.requests = 0
@@ -133,6 +168,40 @@ const callSchema = z.discriminatedUnion('operation', [
   z.object({
     operation: z.literal('ticket'),
     variables: z.object({ key: z.string() })
+  }),
+  z.object({
+    operation: z.literal('openAgentSessions'),
+    variables: z.object({
+      startedState: z.object({ type: z.object({ eq: z.string() }) })
+    })
+  }),
+  z.object({
+    operation: z.literal('agentSession'),
+    variables: z.object({
+      id: z.string(),
+      startedState: z.object({ type: z.object({ eq: z.string() }) })
+    })
+  }),
+  z.object({ operation: z.literal('appUser'), variables: z.object({}) }),
+  z.object({
+    operation: z.literal('createAgentActivity'),
+    variables: z.object({
+      input: z.object({
+        agentSessionId: z.string(),
+        content: z.object({ type: z.string(), body: z.string() })
+      })
+    })
+  }),
+  z.object({
+    operation: z.literal('updateAgentSession'),
+    variables: z.object({
+      id: z.string(),
+      input: z.object({
+        addedExternalUrls: z.array(
+          z.object({ label: z.string(), url: z.string() })
+        )
+      })
+    })
   }),
   z.object({
     operation: z.literal('updateIssue'),
@@ -219,7 +288,117 @@ const ENTITY_NOT_FOUND = {
   }
 }
 
+function labelledNodeOf(ticket: FakeTicket, startedType: string) {
+  return {
+    ...ticketNodeOf(ticket),
+    team: {
+      states: {
+        nodes: STATES.filter(({ type }) => {
+          return type === startedType
+        })
+      }
+    }
+  }
+}
+
+function sessionNodeOf(
+  {
+    id,
+    identifier,
+    creatorId,
+    status = 'pending',
+    isDelegated = true
+  }: FakeSession,
+  startedType: string
+) {
+  const ticket = fakeLinear.tickets.find((candidate) => {
+    return candidate.identifier === identifier
+  })
+
+  return {
+    id,
+    status,
+    creator: { id: creatorId },
+    issue:
+      ticket === undefined
+        ? null
+        : {
+            ...labelledNodeOf(ticket, startedType),
+            delegate: isDelegated ? { id: APP_USER_ID } : null
+          }
+  }
+}
+
 function answerCall(call: z.infer<typeof callSchema>) {
+  if (call.operation === 'appUser') {
+    return { data: { viewer: { id: APP_USER_ID } } }
+  }
+
+  if (call.operation === 'agentSession') {
+    const session = fakeLinear.sessions.find(({ id }) => {
+      return id === call.variables.id
+    })
+
+    return session === undefined
+      ? { errors: [ENTITY_NOT_FOUND], data: null }
+      : {
+          data: {
+            agentSession: sessionNodeOf(
+              session,
+              call.variables.startedState.type.eq
+            )
+          }
+        }
+  }
+
+  if (call.operation === 'openAgentSessions') {
+    const startedType = call.variables.startedState.type.eq
+
+    return {
+      data: {
+        agentSessions: {
+          nodes: fakeLinear.sessions.map((session) => {
+            return sessionNodeOf(session, startedType)
+          }),
+          pageInfo: LAST_PAGE
+        }
+      }
+    }
+  }
+
+  if (call.operation === 'createAgentActivity') {
+    const { agentSessionId, content } = call.variables.input
+    fakeLinear.activities.push({ session: agentSessionId, ...content })
+
+    return {
+      data: {
+        agentActivityCreate: {
+          success: true,
+          lastSyncId: 1,
+          agentActivity: { id: `activity-${fakeLinear.activities.length}` }
+        }
+      }
+    }
+  }
+
+  if (call.operation === 'updateAgentSession') {
+    fakeLinear.sessionUrls.push(
+      ...call.variables.input.addedExternalUrls.map(({ url }) => {
+        return url
+      })
+    )
+
+    return {
+      data: {
+        agentSessionUpdate: {
+          success: true,
+          lastSyncId: 1,
+          agentSession: { id: call.variables.id }
+        }
+      }
+    }
+  }
+
   if (call.operation === 'ticket') {
     const ticket = fakeLinear.tickets.find(({ identifier }) => {
       return identifier === call.variables.key
@@ -259,26 +438,55 @@ function answerCall(call: z.infer<typeof callSchema>) {
     return matches(ticket, call.variables.filter)
   })
   const nodes = inLinearOrder(call.variables.sort, matching).map((ticket) => {
-    return {
-      ...ticketNodeOf(ticket),
-      team: {
-        states: {
-          nodes: STATES.filter(({ type }) => {
-            return type === call.variables.startedState.type.eq
-          })
-        }
-      }
-    }
+    return labelledNodeOf(ticket, call.variables.startedState.type.eq)
   })
 
   return { data: { issues: { nodes, pageInfo: LAST_PAGE } } }
 }
 
+const tokenRequestSchema = z.object({
+  grant_type: z.literal('client_credentials'),
+  scope: z.string(),
+  client_id: z.literal(APP_CREDENTIALS.clientId),
+  client_secret: z.literal(APP_CREDENTIALS.clientSecret)
+})
+
+function matchIsAuthorized(authorization: string | null) {
+  return (
+    authorization === LINEAR_API_KEY ||
+    (fakeLinear.appToken !== undefined &&
+      authorization === `Bearer ${fakeLinear.appToken}`)
+  )
+}
+
+export function revokeAppToken() {
+  fakeLinear.appToken = 'revoked'
+}
+
 export const network = setupServer(
+  http.post(LINEAR_TOKEN_URL, async ({ request }) => {
+    const form = tokenRequestSchema.safeParse(
+      Object.fromEntries(new URLSearchParams(await request.text()))
+    )
+
+    if (!form.success) {
+      return HttpResponse.json({ error: 'invalid_client' }, { status: 401 })
+    }
+
+    fakeLinear.tokenRequests.push(form.data.scope)
+    fakeLinear.appToken = `app-token-${fakeLinear.tokenRequests.length}`
+
+    return HttpResponse.json({
+      access_token: fakeLinear.appToken,
+      token_type: 'Bearer',
+      expires_in: TOKEN_LIFETIME_SECONDS,
+      scope: form.data.scope.split(',').join(' ')
+    })
+  }),
   http.post(LINEAR_GRAPHQL_URL, async ({ request }) => {
     fakeLinear.requests += 1
 
-    if (request.headers.get('authorization') !== LINEAR_API_KEY) {
+    if (!matchIsAuthorized(request.headers.get('authorization'))) {
       return HttpResponse.json(
         { errors: [{ message: 'No key.' }] },
         { status: 401 }
@@ -325,7 +533,7 @@ type StartWorker = (
   workerTask: WorkerTask
 ) => Promise<{ name: string; isNew: boolean }>
 
-type PollerWorkers = IntakeWorkers
+export type PollerWorkers = IntakeWorkers
 
 export function roomFor(startWorker: StartWorker): PollerWorkers {
   return {

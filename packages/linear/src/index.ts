@@ -1,4 +1,17 @@
+export {
+  createDelegationIntake,
+  type DelegationWorkers
+} from './delegation/delegation-intake.ts'
+export { linearSessionMilestones } from './delegation/session-milestones.ts'
+export {
+  createLinearAppApi,
+  type LinearAppApi
+} from './delegation/agent-session-api.ts'
 export { createLinearApi, type LinearApi } from './linear-api.ts'
+export {
+  LINEAR_APP_SECRET_NAMES,
+  type LinearAppCredentials
+} from './linear-auth.ts'
 export { createTicketPoller } from './ticket-poller.ts'
 export { linearServer } from './plugins/linear-tools.ts'
 export { ticketTaskFact } from './plugins/ticket-fact.ts'
