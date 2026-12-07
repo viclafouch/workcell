@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   startLoop,
   type RecordInterventionParams,
+  type TakeEvent,
   type ThreadLine,
   type UpdateWorkerParams,
   type WakeWorkerParams,
@@ -16,6 +17,7 @@ import type {
   WatchedPullRequest
 } from '#/api/github-api.ts'
 import type { PullRequestLines } from '#/prompts/github.ts'
+import { GITHUB_EVENTS } from '#/webhooks/github-bridge.ts'
 import { mergeMetadataSchema, type HostMerge } from './merge-metadata.ts'
 import {
   failedCheckRunCount,
@@ -23,6 +25,7 @@ import {
   type PullRequestEvent,
   type ReviewGate
 } from './pull-request-events.ts'
+import { pullRequestReads } from './pull-request-reads.ts'
 import { revisionOf } from './pull-request-revision.ts'
 
 type LogLine = (details: Record<string, unknown>, message: string) => void
@@ -48,8 +51,8 @@ type PullRequestWatcherParams = {
   wakeWorker: (wake: WakeWorkerParams) => Promise<void>
   finishWorker: (finish: WorkerFinish) => Promise<boolean>
   recordIntervention: (params: RecordInterventionParams) => Promise<void>
-  pollIntervalMs: number
   logger: { info: LogLine; error: LogLine }
+  pollIntervalMs?: number
   lines?: PullRequestLines
   reviewGate?: ReviewGate
   personChecks?: readonly string[]
@@ -59,6 +62,8 @@ type PullRequestWatcherParams = {
 }
 
 type WorkerOnABranch = WatchedWorker & { branch: string }
+
+const changedRepositorySchema = z.object({ repository: z.string() })
 
 const redCommitsSchema = z.array(z.string())
 
@@ -72,6 +77,12 @@ function recordedNumberOf(pullRequest: string | undefined) {
   const number = pullRequest?.match(PULL_REQUEST_PATH)?.groups?.number
 
   return number === undefined ? undefined : Number(number)
+}
+
+function isMergePending(worker: WatchedWorker) {
+  return (
+    mergeMetadataSchema.safeParse(worker).data?.hostMerge?.uuid !== undefined
+  )
 }
 
 function matchIsOnABranch(worker: WatchedWorker): worker is WorkerOnABranch {
@@ -407,7 +418,7 @@ export function createPullRequestWatcher({
     }
   }
 
-  const pollOnce = async () => {
+  const readPullRequests = async () => {
     const workers = liveWorkers().filter(matchIsOnABranch)
 
     if (workers.length === 0) {
@@ -503,11 +514,36 @@ export function createPullRequestWatcher({
     failedJobsByRedHead = redHeadsRead
   }
 
+  const reads = pullRequestReads({
+    read: readPullRequests,
+    hasPendingMerge: () => {
+      return liveWorkers().some(isMergePending)
+    },
+    logger
+  })
+
+  const takeChange: TakeEvent = async ({ data }) => {
+    const { repository } = changedRepositorySchema.parse(data)
+    const isWatched = liveWorkers().some((worker) => {
+      return worker.repository === repository && matchIsOnABranch(worker)
+    })
+
+    if (isWatched) {
+      await reads.readOnEvent()
+    }
+  }
+
   const run = async (signal: AbortSignal) => {
+    if (pollIntervalMs === undefined) {
+      await reads.watch(signal)
+
+      return
+    }
+
     while (!signal.aborted) {
       try {
         // oxlint-disable-next-line no-await-in-loop -- the poll reads once per interval
-        await pollOnce()
+        await reads.readInTurn()
       } catch (error) {
         logger.error({ error }, 'pull request poll failed')
       }
@@ -520,7 +556,8 @@ export function createPullRequestWatcher({
   }
 
   return {
-    pollOnce,
+    pollOnce: reads.readInTurn,
+    triggers: { [GITHUB_EVENTS.pullRequestChanged]: takeChange },
     start: () => {
       return startLoop(run)
     }

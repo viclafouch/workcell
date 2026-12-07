@@ -33,3 +33,8 @@ export {
   githubReadEgress,
   githubWorkerEgress
 } from './sandbox/github-egress.ts'
+export {
+  GITHUB_EVENTS,
+  GITHUB_WEBHOOK_SECRET_NAME,
+  githubWebhookBridge
+} from './webhooks/github-bridge.ts'

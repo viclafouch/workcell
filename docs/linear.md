@@ -36,4 +36,8 @@ The ticket goes back to the state it had. The robot tries it again the next time
 
 Anyone in your Linear workspace can add the ready label. Each robot spends real money on the AI model. Add the label only to tickets you mean to hand over.
 
-Next: pick a small ticket, add the two labels, and look at it again after the next check: it should say "in progress".
+## How the agent hears from Linear
+
+When your team connects Linear to the agent, Linear calls the agent the moment a label lands, and a free robot takes the ticket soon after. The agent checks each call with a secret it shares with Linear alone, takes each one once, and reads the whole queue again when it starts. A team that has not connected Linear keeps working: the agent then looks at Linear at the pace your team chose.
+
+Next: pick a small ticket, add the two labels, and look at it again a little later: it should say "in progress".

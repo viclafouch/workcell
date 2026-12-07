@@ -1,5 +1,6 @@
 import { setTimeout } from 'node:timers/promises'
 import { startLoop } from '#/host/loop.ts'
+import { wayInFact } from '#/prompts/orchestrator.ts'
 import { NoFreePlaceError, type WorkerTask } from '#/workers/workers.ts'
 import type {
   IntegrationMark,
@@ -27,6 +28,7 @@ export type IntakeTicket = {
 
 export type TicketSource = {
   name: string
+  wayIn: string
   mark?: IntegrationMark
   readTickets: (read: { withStarted: boolean }) => Promise<IntakeTicket[]>
   readTicket: (key: string) => Promise<TicketDetails | null>
@@ -51,8 +53,8 @@ type PollEnd = 'open' | 'full'
 type TicketIntakeParams = {
   source: TicketSource
   workers: IntakeWorkers
-  pollIntervalMs: number
   logger: IntakeLogger
+  pollIntervalMs?: number
   entrySkill?: EntrySkill
 }
 
@@ -122,7 +124,9 @@ export function createTicketIntake({
     })
   }
 
-  const pollOnce = async ({ withStarted = false } = {}): Promise<PollEnd> => {
+  const readAndStart = async ({
+    withStarted = false
+  } = {}): Promise<PollEnd> => {
     const tickets = await untakenTickets({ withStarted })
     const startable = tickets.flatMap((ticket) => {
       return 'start' in ticket && blockerOf(ticket) === undefined
@@ -167,6 +171,22 @@ export function createTicketIntake({
     return freePlaces === 0 ? 'full' : 'open'
   }
 
+  let polling = Promise.resolve<unknown>(null)
+
+  const pollOnce = async (read: { withStarted?: boolean } = {}) => {
+    const previous = polling
+    const { promise, resolve } = Promise.withResolvers<null>()
+    polling = promise
+
+    try {
+      await previous
+
+      return await readAndStart(read)
+    } finally {
+      resolve(null)
+    }
+  }
+
   const run = async (signal: AbortSignal) => {
     let shouldReadStarted = true
     let placeFreed = Promise.withResolvers<null>()
@@ -191,7 +211,7 @@ export function createTicketIntake({
 
         // oxlint-disable-next-line no-await-in-loop -- the poll waits for the next interval, or for a place that frees
         await Promise.race(
-          end === 'full'
+          end === 'full' || pollIntervalMs === undefined
             ? [placeFreed.promise]
             : [
                 placeFreed.promise,
@@ -212,10 +232,13 @@ export function createTicketIntake({
     queue: readQueue,
     ticket: source.readTicket
   }
-
   return {
     pollOnce,
     tracker,
+    wayIn: {
+      fact: wayInFact(source.wayIn, pollIntervalMs),
+      tracker
+    },
     start: () => {
       return startLoop(run)
     }

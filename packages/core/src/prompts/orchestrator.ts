@@ -1,6 +1,7 @@
 import type { HarnessUser } from '@tanstack/ai-harness'
 import { dollars } from '#/budget/budget.ts'
 import type { IsStarter } from '#/host/allowed-senders.ts'
+import type { QueuedOnAWay } from '#/orchestrator/ways-in.ts'
 import { firstLine, type WorkerView } from '#/workers/worker-view.ts'
 
 type OrchestratorPromptParams = {
@@ -63,6 +64,8 @@ export function libraryMapPrompt(map: string) {
 }
 
 export const ORCHESTRATOR_TOOLS_TEXT = {
+  listQueue:
+    'List the tickets that wait in the queue of each way in, in the order their workers start, with the cause of each one that cannot start, and the free places for a worker now.',
   listWorkers:
     'List the live workers and the tasks that finished in the last days, read from the registry now: one line each, with the name, the topic, the repository, what it does now or how its task ended, its spend against its budget, its branch, its pull request and its open waits.',
   startWorker:
@@ -124,3 +127,43 @@ export function workerLine({
 }
 
 export const NO_LIVE_WORKER = 'No worker runs now.'
+
+const MS_PER_SECOND = 1000
+
+export function wayInFact(wayIn: string, pollIntervalMs: number | undefined) {
+  const pace =
+    pollIntervalMs === undefined
+      ? 'as soon as it joins the queue and a place is free'
+      : `at the next read of the queue, every ${Math.round(pollIntervalMs / MS_PER_SECOND)} seconds, once a place is free`
+
+  return `${wayIn}, and a worker takes it ${pace}.`
+}
+
+export const NO_QUEUED_TICKET = 'No ticket waits in a queue.'
+
+export function waysInPrompt(facts: readonly string[]) {
+  return [
+    'Work reaches the workers on its own this way, and needs no start_worker:',
+    ...facts.map((fact) => {
+      return `- ${fact}`
+    }),
+    'A ticket of these ways starts its worker on its own: asked about one, say so, and call list_queue to name what comes next.'
+  ].join('\n')
+}
+
+export function queuedLine({
+  tracker,
+  ticket: { key, title, blocker }
+}: QueuedOnAWay) {
+  const waits = `${key} "${title}" waits in the queue of ${tracker}.`
+
+  return blocker === undefined ? waits : `${waits} It cannot start: ${blocker}`
+}
+
+export function freePlacesLine(freePlaces: number) {
+  return `Free places for a worker: ${freePlaces}.`
+}
+
+export function inLineRefusal(subject: string, tracker: string) {
+  return `${subject} waits in the queue of ${tracker}, and its worker starts on its own as soon as a place frees. Start no worker for it: tell the user it is in line.`
+}

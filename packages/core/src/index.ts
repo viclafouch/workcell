@@ -167,6 +167,25 @@ export {
   type TicketStart
 } from './tracker/ticket-intake.ts'
 export {
+  createEventIntake,
+  EVENT_THREAD,
+  type EventIntake,
+  type EventTriggers,
+  type McpEvent,
+  type TakeEvent,
+  type TakenEvent
+} from './events/event-intake.ts'
+export {
+  MCP_EVENTS_PATH,
+  openMcpEventSubscriptions,
+  type McpEventServers
+} from './events/mcp-event-subscriptions.ts'
+export {
+  webhookBridgeRoute,
+  type WebhookBridge
+} from './events/webhook-bridge.ts'
+export { type WayIn, type WaysIn } from './orchestrator/ways-in.ts'
+export {
   WorkerSandboxSetup,
   type StepLimitsMs,
   type WorkerSandboxSetupEvent,

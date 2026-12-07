@@ -35,6 +35,7 @@ import {
 import { mcpServers, type McpServers } from './mcp/mcp-servers.ts'
 import { defineOrchestratorHarness } from './orchestrator/orchestrator-harness.ts'
 import { createOrchestrator } from './orchestrator/orchestrator.ts'
+import { createWaysIn } from './orchestrator/ways-in.ts'
 import {
   createLibrarySandbox,
   type LibraryRepositories
@@ -304,6 +305,7 @@ type OpenOrchestratorParams = {
   shared: Pick<
     OrchestratorHarnessParams,
     | 'workers'
+    | 'waysIn'
     | 'viewWorkers'
     | 'isStarter'
     | 'repositories'
@@ -571,6 +573,7 @@ export async function openWorkcell({
     model: String(models.worker.model),
     onWorkerStart
   })
+  const waysIn = createWaysIn()
   const {
     viewWorkers,
     viewWorker,
@@ -598,6 +601,7 @@ export async function openWorkcell({
           library,
           shared: {
             workers,
+            waysIn,
             viewWorkers,
             isStarter,
             repositories,
@@ -622,6 +626,7 @@ export async function openWorkcell({
     host,
     harness,
     workers,
+    waysIn,
     library,
     orchestrator,
     viewWorkers,

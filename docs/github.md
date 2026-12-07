@@ -1,12 +1,12 @@
 # GitHub
 
-Put the label your team chose for ready work on an issue, and a robot carries it to a merged review page. Leave a comment on that review page, and the robot reads it at the next check.
+Put the label your team chose for ready work on an issue, and a robot carries it to a merged review page. Leave a comment on that review page, and the robot reads it soon after.
 
 ## Hand an issue to the robot
 
 1. Open an issue in a project your team connected.
 2. Add the label your team chose for ready work.
-3. Wait for the next check. A free robot takes the issue and works on the project of the issue.
+3. Wait a moment. A free robot takes the issue and works on the project of the issue.
 
 Only the people your team allowed can hand work over: a label someone else adds starts nothing, and the waiting line in the console says who added it. When every robot is busy, the issue waits in line, the oldest first.
 
@@ -34,7 +34,7 @@ Both robots reach GitHub through GitHub's MCP server, with the token of your tea
 
 ## The robot wakes up on its own
 
-The agent looks at the review page of each robot at every check. Each event wakes the robot once, even after a restart:
+GitHub tells the agent each time something happens on the review page of a robot, and the agent looks at the page then. Each event wakes the robot once, even after a restart:
 
 | What happens on the page | What the robot does |
 | --- | --- |
@@ -59,6 +59,15 @@ Three more events need no robot: the agent handles them itself, so they cost not
 - **The page enters the merge queue**: the agent says so in the thread of the robot, with the link.
 - **The page merges**: the agent posts a short report with the link of the page, and closes the box of the robot for good.
 - **The checks go red more times than your team allows**: the agent says so in the thread of the robot, for each new red version of the page, and lets the robot rest. The robot works on it again only when a person tells it to in the thread.
+
+## How the agent hears from GitHub
+
+Your team connects GitHub to the agent once, so GitHub calls the agent the moment something happens. Then the agent waits in silence between two calls, and costs nothing while nobody works.
+
+- **A call that does not come from GitHub** gets refused: the agent checks each one with a secret it shares with GitHub alone.
+- **The same call twice** changes nothing: the agent takes each one once.
+- **A call while the agent is off** is not lost: when it starts again, the agent reads every labelled issue and every review page of its robots.
+- **A team that has not connected GitHub** keeps working: the agent then looks at GitHub at the pace your team chose.
 
 ## What the robot skips
 

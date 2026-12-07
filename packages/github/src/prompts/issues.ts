@@ -26,3 +26,17 @@ export function issueTask({ key, title, url, repository }: IssueTaskParams) {
 export function issueFact(key: string) {
   return `The GitHub issue of this task: ${key}. The description of its pull request carries \`Closes ${key}\`, so the merge closes the issue.`
 }
+
+type IssueWayInParams = {
+  repositories: readonly string[]
+  readyLabel: string
+  tracker: string
+}
+
+export function issueWayIn({
+  repositories,
+  readyLabel,
+  tracker
+}: IssueWayInParams) {
+  return `A GitHub issue of ${repositories.join(', ')} that a starter labels ${readyLabel} joins the queue of ${tracker}`
+}

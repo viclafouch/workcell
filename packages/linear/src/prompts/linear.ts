@@ -39,3 +39,17 @@ export function ticketTask({
 export function ticketFact(ticket: string) {
   return `The ticket of this task: ${ticket}.`
 }
+
+type TicketWayInParams = {
+  readyLabel: string
+  repositoryLabels: Readonly<Record<string, string>>
+  tracker: string
+}
+
+export function ticketWayIn({
+  readyLabel,
+  repositoryLabels,
+  tracker
+}: TicketWayInParams) {
+  return `A Linear ticket that carries the label ${readyLabel} and a repository label (${Object.keys(repositoryLabels).join(', ')}) joins the queue of ${tracker}`
+}

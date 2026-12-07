@@ -38,6 +38,7 @@ import type { ViewWorkers } from '#/workers/worker-view.ts'
 import type { Workers } from '#/workers/workers.ts'
 import { orchestratorTools } from './orchestrator-tools.ts'
 import { starterOnlyGuard } from './starter-only-tools.ts'
+import type { WaysIn } from './ways-in.ts'
 
 const ORCHESTRATOR_HARNESS_NAME = 'workcell/orchestrator'
 
@@ -54,6 +55,7 @@ type DefineOrchestratorHarnessParams = {
   titlePlugin: HarnessPlugin | null
   library: OrchestratorLibrary
   workers: Workers
+  waysIn: WaysIn
   viewWorkers: ViewWorkers
   isStarter: IsStarter
   repositories: readonly string[]
@@ -91,6 +93,7 @@ export function defineOrchestratorHarness({
   titlePlugin,
   library,
   workers,
+  waysIn,
   viewWorkers,
   isStarter,
   repositories,
@@ -130,6 +133,7 @@ export function defineOrchestratorHarness({
         libraryMap(library.map),
         orchestratorTools({
           workers,
+          waysIn,
           viewWorkers,
           isStarter,
           repositories
