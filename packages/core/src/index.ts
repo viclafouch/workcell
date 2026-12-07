@@ -17,6 +17,7 @@ export {
   SkillPrefixConflictError
 } from './workcell.ts'
 export { StartRefusalError } from './host/start-refusal.ts'
+export { WorkerBranch } from './workers/worker-branch.ts'
 export {
   McpSecretMissingError,
   mcpServers,

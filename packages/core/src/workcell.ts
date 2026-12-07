@@ -548,6 +548,7 @@ export async function openWorkcell({
     plugins: [
       activity.plugin,
       workerSandbox.plugin,
+      workerSandbox.branchPlugin,
       ...sendFilesFrom(workerSandbox.readFile),
       ...workerMcp,
       ...plugins

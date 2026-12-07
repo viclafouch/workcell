@@ -8,6 +8,7 @@ import {
 import {
   agentMetadataSchema,
   allowOnlyOn,
+  WorkerBranch,
   commandDenialItems,
   denyCommands,
   type McpServerEntry
@@ -245,11 +246,15 @@ function pullRequestRules(reader: GithubReader) {
   return definePlugin({
     name: 'workcell/github-pull-request-rules',
     metadataSchema: agentMetadataSchema,
+    optionalRequires: [WorkerBranch],
     setup: (setupContext) => {
       const ownBranch = async () => {
         const entry = await setupContext.session.indexEntry()
+        const metadata = entry?.metadata ?? {}
+        const branch =
+          metadata.branch ?? (await setupContext.getOptional(WorkerBranch)?.())
 
-        return ownBranchOf(entry?.metadata ?? {})
+        return ownBranchOf({ repository: metadata.repository, branch })
       }
       const ownPullRequest = async () => {
         return ownPullRequestOf(await ownBranch(), reader)
