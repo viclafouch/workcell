@@ -197,11 +197,13 @@ describe('the Linear bridge', () => {
         return status
       })
     ).toStrictEqual([NO_CONTENT, NO_CONTENT])
-    expect(
-      started.map(({ task }) => {
-        return task.subject
-      })
-    ).toStrictEqual(['TASK-1'])
+    await vi.waitFor(() => {
+      expect(
+        started.map(({ task }) => {
+          return task.subject
+        })
+      ).toStrictEqual(['TASK-1'])
+    })
   })
 
   it('starts the worker of a delegated ticket, once, when Linear sends the same delegation again', async () => {

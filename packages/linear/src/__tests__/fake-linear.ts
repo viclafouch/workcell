@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
 import { z } from 'zod'
@@ -103,7 +104,7 @@ type FakeLinear = {
   sessions: FakeSession[]
   activities: FakeActivity[]
   sessionUrls: string[]
-  appToken: string | undefined
+  appTokens: Set<string>
   tokenRequests: string[]
   moves: string[]
   rateLimitedAnswers: number
@@ -116,7 +117,7 @@ export const fakeLinear: FakeLinear = {
   sessions: [],
   activities: [],
   sessionUrls: [],
-  appToken: undefined,
+  appTokens: new Set(),
   tokenRequests: [],
   moves: [],
   rateLimitedAnswers: 0,
@@ -129,7 +130,7 @@ export function resetFakeLinear() {
   fakeLinear.sessions = []
   fakeLinear.activities = []
   fakeLinear.sessionUrls = []
-  fakeLinear.appToken = undefined
+  fakeLinear.appTokens = new Set()
   fakeLinear.tokenRequests = []
   fakeLinear.moves = []
   fakeLinear.rateLimitedAnswers = 0
@@ -454,13 +455,13 @@ const tokenRequestSchema = z.object({
 function matchIsAuthorized(authorization: string | null) {
   return (
     authorization === LINEAR_API_KEY ||
-    (fakeLinear.appToken !== undefined &&
-      authorization === `Bearer ${fakeLinear.appToken}`)
+    (authorization?.startsWith('Bearer ') === true &&
+      fakeLinear.appTokens.has(authorization.slice('Bearer '.length)))
   )
 }
 
 export function revokeAppToken() {
-  fakeLinear.appToken = 'revoked'
+  fakeLinear.appTokens.clear()
 }
 
 export const network = setupServer(
@@ -474,10 +475,11 @@ export const network = setupServer(
     }
 
     fakeLinear.tokenRequests.push(form.data.scope)
-    fakeLinear.appToken = `app-token-${fakeLinear.tokenRequests.length}`
+    const appToken = `app-token-${randomUUID()}`
+    fakeLinear.appTokens.add(appToken)
 
     return HttpResponse.json({
-      access_token: fakeLinear.appToken,
+      access_token: appToken,
       token_type: 'Bearer',
       expires_in: TOKEN_LIFETIME_SECONDS,
       scope: form.data.scope.split(',').join(' ')

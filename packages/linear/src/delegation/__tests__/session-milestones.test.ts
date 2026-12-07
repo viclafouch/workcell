@@ -111,6 +111,20 @@ describe('the milestones of a delegated worker', () => {
     expect(fakeLinear.sessionUrls).toStrictEqual([PULL_REQUEST])
   })
 
+  it('posts a milestone once when two changes of its worker arrive at once', async () => {
+    const { send } = openMilestones({ linearSessionPosts: ['started'] })
+
+    await Promise.all([
+      send(status({ pullRequest: PULL_REQUEST })),
+      send(status({ pullRequest: PULL_REQUEST }))
+    ])
+
+    expect(activities()).toStrictEqual([
+      `session-7 thought: Alpha opened a pull request: ${PULL_REQUEST}`
+    ])
+    expect(fakeLinear.sessionUrls).toStrictEqual([PULL_REQUEST])
+  })
+
   it('tells the session why a worker stopped without a merge', async () => {
     const { send } = openMilestones()
 
