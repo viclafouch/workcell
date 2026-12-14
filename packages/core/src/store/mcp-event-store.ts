@@ -7,22 +7,24 @@ import type { Database } from './database.ts'
 type SubscriptionRow = { record: MCPEventSubscription }
 
 export function createMcpEventStore(database: Database): MCPEventStore {
-  const readOne = async (column: 'key' | 'id', value: string) => {
-    const [row] = await database.query<SubscriptionRow>(
-      `read an MCP event subscription by its ${column}`,
-      `SELECT record FROM mcp_event_subscriptions WHERE ${column} = $1`,
-      [value]
-    )
-
-    return row?.record
-  }
-
   return {
     get: async (key) => {
-      return readOne('key', key)
+      const [row] = await database.query<SubscriptionRow>(
+        'read an MCP event subscription by its key',
+        'SELECT record FROM mcp_event_subscriptions WHERE key = $1',
+        [key]
+      )
+
+      return row?.record
     },
     getById: async (id) => {
-      return readOne('id', id)
+      const [row] = await database.query<SubscriptionRow>(
+        'read an MCP event subscription by its id',
+        'SELECT record FROM mcp_event_subscriptions WHERE id = $1',
+        [id]
+      )
+
+      return row?.record
     },
     set: async (subscription) => {
       await database.query(

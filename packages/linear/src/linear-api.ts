@@ -254,7 +254,7 @@ export function openLinear(auth: LinearAuth) {
     )
   }
 
-  const request = async <Data>(
+  const callLinear = async <Data>(
     document: string,
     variables?: Record<string, unknown>
   ): Promise<Data> => {
@@ -318,10 +318,10 @@ export function openLinear(auth: LinearAuth) {
     }
   }
 
-  const linear = new LinearSdk(request)
+  const linear = new LinearSdk(callLinear)
 
   return {
-    request,
+    callLinear,
     linear,
     authorizedFetch,
     [Symbol.dispose]: () => {
@@ -338,7 +338,7 @@ export function openLinear(auth: LinearAuth) {
 export type LinearConnection = ReturnType<typeof openLinear>
 
 export function ticketApiOf(connection: LinearConnection) {
-  const { request, linear } = connection
+  const { callLinear, linear } = connection
 
   const labelledTickets = async (
     filter: LabelledTicketsFilter
@@ -351,7 +351,7 @@ export function ticketApiOf(connection: LinearConnection) {
         after,
         startedState: STARTED_STATE
       }
-      const { issues } = await request<LabelledTicketsPage>(
+      const { issues } = await callLinear<LabelledTicketsPage>(
         LABELLED_TICKETS_QUERY,
         variables
       )
@@ -370,7 +370,7 @@ export function ticketApiOf(connection: LinearConnection) {
     }
 
     try {
-      const { issue } = await request<{ issue: TicketDetailsNode }>(
+      const { issue } = await callLinear<{ issue: TicketDetailsNode }>(
         TICKET_QUERY,
         { key }
       )

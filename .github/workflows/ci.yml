@@ -81,8 +81,8 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
         run: |
-          if git ls-tree --name-only "$BASE" | grep -qxF .fallowrc.json; then
-            pnpm exec fallow audit --base "$BASE" --fail-on-weakening all
+          if git ls-tree --name-only "$BASE" | grep -qxE '\.fallowrc\.jsonc?'; then
+            pnpm exec fallow audit --base "$BASE" --fail-on-weakening=all
           fi
 
   boundaries:
