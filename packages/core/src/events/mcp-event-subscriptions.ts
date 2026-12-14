@@ -6,6 +6,7 @@ import {
   type MCPEventStore,
   type MCPEventSubscribeResult
 } from '@tanstack/ai-mcp/events'
+import { toSdkLogger, type LeveledLog } from '#/host/tanstack-logger.ts'
 import { bearerTokenOf } from '#/mcp/mcp-servers.ts'
 import type { Database } from '#/store/database.ts'
 import { createMcpEventStore } from '#/store/mcp-event-store.ts'
@@ -16,8 +17,6 @@ export const MCP_EVENTS_PATH = '/events/mcp'
 const RENEW_AHEAD_MS = 300_000
 
 const RETRY_AFTER_FAILURE_MS = 60_000
-
-type LogLine = (details: Record<string, unknown>, message: string) => void
 
 type McpEventSubscriber = {
   name: string
@@ -39,7 +38,7 @@ type OpenMcpEventSubscriptionsParams = {
   callbackUrl: URL
   database: Database
   intake: EventIntake
-  logger: { info: LogLine; error: LogLine }
+  logger: LeveledLog
 }
 
 type Subscribed = {
@@ -107,6 +106,7 @@ export async function openMcpEventSubscriptions({
             headers:
               token === undefined ? {} : { authorization: `Bearer ${token}` }
           },
+          clientOptions: { logger: toSdkLogger(logger) },
           experimental_events: { store }
         })
         stack.defer(async () => {

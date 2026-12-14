@@ -14,7 +14,7 @@ import {
   type StdioServerParameters
 } from '@modelcontextprotocol/client/stdio'
 import type { SkillSource } from '@tanstack/ai-skills'
-import type { LeveledLog } from '#/host/tanstack-logger.ts'
+import { toSdkLogger, type LeveledLog } from '#/host/tanstack-logger.ts'
 
 const SKILL_FILE = 'SKILL.md'
 
@@ -96,7 +96,7 @@ export function mcpSkillSource({
   const live: LiveConnection = {}
 
   const open = async () => {
-    const client = new Client(CLIENT_INFO)
+    const client = new Client(CLIENT_INFO, { logger: toSdkLogger(log) })
     // oxlint-disable-next-line unicorn/prefer-add-event-listener -- the SDK client exposes its close only as onclose
     client.onclose = () => {
       delete live.connection
