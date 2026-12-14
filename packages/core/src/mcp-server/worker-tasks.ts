@@ -31,7 +31,7 @@ const TASK_NOT_FOUND = 'Failed to retrieve task: Task not found'
 const startedWorkerSchema = z.object({
   isError: z.literal(true).optional(),
   structuredContent: z
-    .object({ worker: z.object({ threadId: z.string() }) })
+    .object({ worker: z.object({ name: z.string() }) })
     .optional()
 })
 
@@ -41,7 +41,10 @@ const elicitedAnswerSchema = z.object({
 })
 
 type WorkerTasksParams = {
-  workers: Pick<Workers, 'readWorkers' | 'answerWait' | 'cancelWorker'>
+  workers: Pick<
+    Workers,
+    'readWorkers' | 'listWorkers' | 'answerWait' | 'cancelWorker'
+  >
   viewWorkers: ViewWorkers
   personOf: (request: Request) => Promise<HarnessUser | null>
 }
@@ -201,12 +204,18 @@ export function workerTasks({
           return result
         }
 
-        const { worker } = await workerOfCaller(
-          started.data.structuredContent.worker.threadId,
-          context
-        )
+        const { name } = started.data.structuredContent.worker
+        const [person, live] = await Promise.all([
+          callerOf(context),
+          workers.listWorkers()
+        ])
+        const worker = live.find((candidate) => {
+          return candidate.name === name && candidate.starterId === person.id
+        })
 
-        return { resultType: 'task', ...(await taskOf(worker)) }
+        return worker === undefined
+          ? result
+          : { resultType: 'task', ...(await taskOf(worker)) }
       })
       extension.setRequestHandler(
         'tasks/get',

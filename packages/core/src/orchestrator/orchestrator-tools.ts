@@ -51,7 +51,6 @@ type WorkerToolsParams = {
 type LiveWorkers = Awaited<ReturnType<Workers['listWorkers']>>
 
 const workerSummarySchema = workerViewSchema.pick({
-  threadId: true,
   name: true,
   repository: true,
   topic: true,
@@ -66,10 +65,7 @@ const workerSummarySchema = workerViewSchema.pick({
   outcome: true
 })
 
-const workerHandleSchema = workerSummarySchema.pick({
-  threadId: true,
-  name: true
-})
+const workerHandleSchema = workerSummarySchema.pick({ name: true })
 
 function busyLine(workers: LiveWorkers, subject: string | undefined) {
   const busy = workers.find((worker) => {
@@ -99,8 +95,14 @@ export function workerTools({
     })
 
     if (worker === undefined) {
+      const names = live.map((candidate) => {
+        return candidate.name
+      })
+
       throw new Error(
-        `No live worker is named ${name}. ${LIST_WORKERS} names the live workers.`
+        names.length === 0
+          ? `No live worker is named ${name}: no worker runs now.`
+          : `No live worker is named ${name}. The live workers: ${names.join(', ')}.`
       )
     }
 
@@ -111,8 +113,11 @@ export function workerTools({
     name: LIST_WORKERS,
     description: ORCHESTRATOR_TOOLS_TEXT.listWorkers,
     replay: 'safe',
-    inputSchema: z.object({}),
-    outputSchema: z.object({ workers: z.array(workerSummarySchema) }),
+    inputSchema: z.strictObject({}),
+    outputSchema: z.object({
+      workers: z.array(workerSummarySchema),
+      you: z.object({ isAllowedStarter: z.boolean() })
+    }),
     metadata: {
       annotations: {
         readOnlyHint: true,
@@ -120,13 +125,14 @@ export function workerTools({
         openWorldHint: false
       }
     }
-  }).server(async () => {
+  }).server<HarnessRunContext>(async (_input, { context }) => {
     const views = await viewWorkers()
 
     return {
       workers: views.map((view) => {
         return workerSummarySchema.parse(view)
-      })
+      }),
+      you: { isAllowedStarter: isStarter(context.run.user) }
     }
   })
 
@@ -134,7 +140,7 @@ export function workerTools({
     name: 'start_worker',
     description: ORCHESTRATOR_TOOLS_TEXT.startWorker,
     replay: 'safe',
-    inputSchema: z.object({
+    inputSchema: z.strictObject({
       repository: z.string().describe(repositoryChoice(repositories)),
       task: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.task),
       subject: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.subject)
@@ -190,7 +196,7 @@ export function workerTools({
       })
 
       return {
-        worker: { threadId, name, repository, subject },
+        worker: { name, repository, subject },
         isNew,
         budgetUsd: view?.budgetUsd
       }
@@ -201,9 +207,9 @@ export function workerTools({
     name: 'message_worker',
     description: ORCHESTRATOR_TOOLS_TEXT.messageWorker,
     replay: 'safe',
-    inputSchema: z.object({
+    inputSchema: z.strictObject({
       name: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.name),
-      message: z.string()
+      message: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.message)
     }),
     outputSchema: z.object({ worker: workerHandleSchema }),
     metadata: {
@@ -230,14 +236,14 @@ export function workerTools({
         message
       })
 
-      return { worker: { threadId: worker.threadId, name: worker.name } }
+      return { worker: { name: worker.name } }
     }
   )
 
   const stopWorker = toolDefinition({
     name: 'stop_worker',
     description: ORCHESTRATOR_TOOLS_TEXT.stopWorker,
-    inputSchema: z.object({
+    inputSchema: z.strictObject({
       name: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.name)
     }),
     outputSchema: z.object({
@@ -265,16 +271,13 @@ export function workerTools({
       user
     })
 
-    return {
-      worker: { threadId: worker.threadId, name: worker.name },
-      stopped
-    }
+    return { worker: { name: worker.name }, stopped }
   })
 
   const answerWorker = toolDefinition({
     name: 'answer_worker',
     description: ORCHESTRATOR_TOOLS_TEXT.answerWorker,
-    inputSchema: z.object({
+    inputSchema: z.strictObject({
       name: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.name),
       waitId: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.waitId),
       answer: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.answer)
@@ -300,6 +303,23 @@ export function workerTools({
       }
 
       const worker = await liveWorkerNamed(name)
+      const views = await viewWorkers()
+      const waitIds = (
+        views.find(({ threadId }) => {
+          return threadId === worker.threadId
+        })?.waits ?? []
+      ).map((wait) => {
+        return wait.waitId
+      })
+
+      if (!waitIds.includes(waitId)) {
+        throw new Error(
+          waitIds.length === 0
+            ? `${worker.name} has no open wait: it waits for nobody now.`
+            : `${worker.name} has no open wait ${waitId}. Its open waits: ${waitIds.join(', ')}.`
+        )
+      }
+
       const answered = await workers.answerWait({
         threadId: worker.threadId,
         waitId,
@@ -307,10 +327,7 @@ export function workerTools({
         answer
       })
 
-      return {
-        worker: { threadId: worker.threadId, name: worker.name },
-        answered
-      }
+      return { worker: { name: worker.name }, answered }
     }
   )
 

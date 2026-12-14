@@ -71,7 +71,10 @@ describe('the MCP server of the host', () => {
 
     expect(result.isError).toBeUndefined()
     expect(result.structuredContent).toMatchObject({
-      workers: [{ name: 'Alpha', repository: REPOSITORY, subject: 'login fix' }]
+      workers: [
+        { name: 'Alpha', repository: REPOSITORY, subject: 'login fix' }
+      ],
+      you: { isAllowedStarter: true }
     })
     expect(agent.model.state.callCount).toBe(modelCalls)
   })
@@ -126,7 +129,7 @@ describe('the MCP server of the host', () => {
     ])
   })
 
-  it('messages and stops a worker for an allowed starter, and names list_workers for a worker it does not know', async () => {
+  it('messages and stops a worker for an allowed starter, and names the live workers for a worker it does not know', async () => {
     const url = await createMigratedDatabase()
     await using agent = await openWorkers(url, [
       { text: 'On it.' },
@@ -160,12 +163,14 @@ describe('the MCP server of the host', () => {
       .toBe(2)
 
     expect(unknown.isError).toBe(true)
-    expect(textOf(unknown)).toContain('list_workers')
+    expect(textOf(unknown)).toContain(
+      'No live worker is named Zulu. The live workers: Alpha.'
+    )
     expect(message.structuredContent).toStrictEqual({
-      worker: { threadId: worker.threadId, name: 'Alpha' }
+      worker: { name: 'Alpha' }
     })
     expect(stop.structuredContent).toStrictEqual({
-      worker: { threadId: worker.threadId, name: 'Alpha' },
+      worker: { name: 'Alpha' },
       stopped: false
     })
   })
@@ -221,9 +226,15 @@ describe('the MCP server of the host', () => {
     expect(waits).toMatchObject([{ kind: 'human' }])
     expect(waits[0]?.message).toContain('Alpha used its budget')
     expect(answer.structuredContent).toStrictEqual({
-      worker: { threadId: worker.threadId, name: 'Alpha' },
+      worker: { name: 'Alpha' },
       answered: true
     })
+  })
+})
+
+describe('what a client learns of the MCP server', () => {
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('tells a client what the server is for and how its tools fit together, within what a client shows of server instructions', async () => {
@@ -287,6 +298,50 @@ describe('the MCP server of the host', () => {
       WORKER_TOOLS.map((name) => {
         return { name, hasOutputSchema: true }
       })
+    )
+  })
+
+  it('refuses an argument it does not know, and starts nothing', async () => {
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(url, [])
+    await using client = await connectMcpClient(agent, STARTER_TOKEN)
+
+    const result = await client.callTool({
+      name: 'tool_start_worker',
+      arguments: {
+        repository: REPOSITORY,
+        task: 'Fix the login.',
+        subject: 'login fix',
+        branch: 'login-fix'
+      }
+    })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain('must NOT have additional properties')
+    await expect(agent.workers.listWorkers()).resolves.toStrictEqual([])
+  })
+
+  it('names the open waits of a worker when it gets a wait it does not know', async () => {
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(url, [bash('git init --quiet')], {
+      limits: SPENT_AFTER_ONE_CALL
+    })
+    const worker = await agent.workers.startWorker({
+      repository: REPOSITORY,
+      starter: TEST_STARTER,
+      task: 'Start a repository.'
+    })
+    await worker.firstTurn
+    await using client = await connectMcpClient(agent, STARTER_TOKEN)
+
+    const result = await client.callTool({
+      name: 'tool_answer_worker',
+      arguments: { name: 'Alpha', waitId: 'wait-gone', answer: 'Go on.' }
+    })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain(
+      'Alpha has no open wait wait-gone. Its open waits: interrupt-'
     )
   })
 })

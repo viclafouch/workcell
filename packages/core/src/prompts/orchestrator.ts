@@ -65,22 +65,24 @@ export const ORCHESTRATOR_TOOLS_TEXT = {
   listQueue:
     'List the tickets that wait in the queue of each way in, in the order their workers start, with the cause of each one that cannot start, and the free places for a worker now.',
   listWorkers:
-    'List the live workers and the tasks that finished in the last days, read from the registry now: for each, its name, its topic, its repository, what it does now or how its task ended, its spend against its budget, its branch, its pull request, and its open waits with the id that answer_worker takes.',
+    'List the live workers and the tasks that finished in the last days, read from the registry now: for each, its name, its topic, its repository, what it does now or how its task ended, its spend against its budget, its branch, its pull request, and its open waits, each with the id its answer takes. It also says whether you may start, steer, answer or stop a worker.',
   startWorker:
     'Start a worker on a task that needs its own sandbox and its own context, such as a ticket to take to a pull request. The worker runs on its own, in its own thread, and outlives this conversation. It spends up to the budget its result gives, then asks a person before it spends more. The same task sent again by the same starter gives back the worker already on it.',
   task: 'The task, in full: the worker reads nothing else.',
   subject:
     'What the task is about, as the people of the chat read it on the thread of the worker: the id of its ticket when it has one, else a name of a few words in the language of the chat. Never a line of the task itself.',
   messageWorker:
-    'Send a message to a live worker: it answers its open question, or steers its work, and wakes it when it sleeps.',
+    'Send a message to a live worker to steer its work: it reads it at its next step, and wakes when it sleeps. To answer one of its open waits, its question, its budget stop or its approval, answer_worker takes the wait by its id.',
   stopWorker:
     'Stop the running turn of a live worker. The worker keeps its task and its sandbox, and a message wakes it again.',
   answerWorker:
-    'Answer an open wait of a worker, as list_workers shows it: its question, its budget stop or its approval. The worker goes on with the answer.',
-  waitId: 'The id of the wait, from the waits of the worker in list_workers.',
+    'Answer an open wait of a worker, as the list of workers shows it: its question, its budget stop or its approval. The worker goes on with the answer.',
+  waitId:
+    'The id of the wait, from the waits of the worker in the list of workers.',
   answer:
-    'For an approval, approve or reject. For a question or a budget stop, the answer in words.',
-  name: 'The worker name of the worker.'
+    'For an approval: approve or reject. For a budget stop: go on, to spend its budget once more, or stop. For a question: the answer in words.',
+  name: 'The name of a live worker, such as Alpha, as the list of workers gives it. Any case.',
+  message: 'What the worker reads, in the words of a person of the team.'
 }
 
 export function repositoryChoice(repositories: readonly string[]) {
