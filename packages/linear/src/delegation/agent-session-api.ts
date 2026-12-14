@@ -72,11 +72,11 @@ const APP_USER_QUERY = `query appUser {
   viewer { id }
 }`
 
-function agentSessionApiOf({ request, linear }: LinearConnection) {
+function agentSessionApiOf({ callLinear, linear }: LinearConnection) {
   let appUserId: Promise<string> | null = null
 
   const askAppUserId = async () => {
-    const { viewer } = await request<{ viewer: Pick<User, 'id'> }>(
+    const { viewer } = await callLinear<{ viewer: Pick<User, 'id'> }>(
       APP_USER_QUERY
     )
 
@@ -116,17 +116,16 @@ function agentSessionApiOf({ request, linear }: LinearConnection) {
   }
 
   const session = async (id: string) => {
-    const { agentSession } = await request<{ agentSession: AgentSessionNode }>(
-      AGENT_SESSION_QUERY,
-      { id, startedState: STARTED_STATE }
-    )
+    const { agentSession } = await callLinear<{
+      agentSession: AgentSessionNode
+    }>(AGENT_SESSION_QUERY, { id, startedState: STARTED_STATE })
 
     return sessionOf(agentSession)
   }
 
   const delegatedSessions = async (stateTypes: readonly string[]) => {
     const nodes = await readAllPages(async (after) => {
-      const { agentSessions } = await request<{
+      const { agentSessions } = await callLinear<{
         agentSessions: Page<AgentSessionNode>
       }>(AGENT_SESSIONS_QUERY, {
         first: TICKETS_PER_PAGE,
