@@ -1,8 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import {
-  EXPORT_FAILURE_LOG_INTERVAL_MS,
-  logExportFailures
-} from '#/telemetry/export-failures.ts'
+import { logExportFailures } from '#/telemetry/export-failures.ts'
+
+const ONE_MINUTE_MS = 60_000
 
 function recordWarnings() {
   const warnings: [{ error: unknown }, string][] = []
@@ -31,7 +30,7 @@ describe('logExportFailures', () => {
 
     reportFailure(refused)
     reportFailure(refusedAgain)
-    vi.advanceTimersByTime(EXPORT_FAILURE_LOG_INTERVAL_MS)
+    vi.advanceTimersByTime(ONE_MINUTE_MS)
     reportFailure(timedOut)
 
     expect(

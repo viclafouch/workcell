@@ -63,17 +63,12 @@ type ServerEntry = {
 }
 
 export class ConsoleNotBuiltError extends StartRefusalError {
-  readonly buildCommand = BUILD_COMMAND
-
   constructor() {
     super(
-      `The console has no build to serve. Run \`${BUILD_COMMAND}\`, then start the host again.`
+      `The console has no build to serve. Run \`${BUILD_COMMAND}\`, then start the host again.`,
+      { buildCommand: BUILD_COMMAND }
     )
     this.name = 'ConsoleNotBuiltError'
-  }
-
-  get details() {
-    return { buildCommand: this.buildCommand }
   }
 }
 

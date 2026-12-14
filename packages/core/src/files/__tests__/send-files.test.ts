@@ -3,8 +3,6 @@ import { createHarnessHost, defineHarness } from '@tanstack/ai-harness'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { fakeText } from '@tanstack/ai/testing'
 import {
-  SEND_FILE_TOOL,
-  SENT_FILE_MAX_BYTES,
   sendFiles,
   sentFileActivity,
   sentFileOfChunk,
@@ -14,6 +12,8 @@ import {
 import { SILENT_HOST_LOGGER } from '#/testing/test-doubles.ts'
 
 const SECRET_VALUE = 'sk-live-secret-value'
+
+const OVER_THE_LIMIT_BYTES = 52_428_801
 
 const CHART_BYTES = new TextEncoder().encode('chart bytes')
 
@@ -28,7 +28,7 @@ async function sendFile({ input, readFile = vi.fn() }: SendFileParams) {
   const results: string[] = []
   const model = fakeText()
   model.setResponses([
-    { toolCalls: [{ name: SEND_FILE_TOOL, input }] },
+    { toolCalls: [{ name: 'send_file', input }] },
     { text: 'The file is in the thread.' }
   ])
   const harness = defineHarness({
@@ -125,7 +125,7 @@ describe('the send_file tool', () => {
     const { stored, result } = await sendFile({
       input: { name: 'video.mp4', path: 'out/video.mp4' },
       readFile: async () => {
-        return new Uint8Array(SENT_FILE_MAX_BYTES + 1)
+        return new Uint8Array(OVER_THE_LIMIT_BYTES)
       }
     })
 

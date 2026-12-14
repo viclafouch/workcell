@@ -10,8 +10,11 @@ pre-commit:
     - name: format
       run: pnpm exec oxfmt --check --no-error-on-unmatched-pattern {staged_files}
 
-    - name: unused code
-      run: pnpm run knip
+    - name: unused code, copies and complexity
+      run: pnpm run fallow
+
+    - name: audit of the staged change
+      run: pnpm exec fallow audit --staged
 
     - name: package boundaries
       run: pnpm run boundaries

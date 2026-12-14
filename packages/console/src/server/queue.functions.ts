@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import type { QueuedTicket } from '@workcell/core'
 
-export type QueueRead =
+type QueueRead =
   | { tracker: string; tickets: QueuedTicket[] }
   | { tracker: string; failure: string }
 

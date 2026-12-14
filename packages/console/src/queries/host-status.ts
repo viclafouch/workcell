@@ -27,9 +27,9 @@ const FIRST_RECONNECT_DELAY_MS = 1000
 
 const LONGEST_RECONNECT_DELAY_MS = 10_000
 
-export type ThreadStatus = Extract<HostEvent, { type: 'status' }>['status']
+type ThreadStatus = Extract<HostEvent, { type: 'status' }>['status']
 
-export type HostStatus = ReadonlyMap<string, ThreadStatus>
+type HostStatus = ReadonlyMap<string, ThreadStatus>
 
 export type HostConnection = 'connecting' | 'open' | 'lost'
 

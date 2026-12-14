@@ -4,7 +4,7 @@ const NEW_PATH = /^\+\+\+ (?:b\/)?(?<path>.+)$/mu
 
 const HEADER_PATHS = /^diff --git a\/(?<from>.+) b\/(?<to>.+)$/mu
 
-export type FilePatch = {
+type FilePatch = {
   path: string
   patch: string
 }

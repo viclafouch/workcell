@@ -39,7 +39,7 @@ import {
   createLinearAppApi,
   type LinearAppApi
 } from '#/delegation/agent-session-api.ts'
-import { LINEAR_MCP_URL, linearServer } from '#/plugins/linear-tools.ts'
+import { linearServer } from '#/plugins/linear-tools.ts'
 
 const LINEAR_API_KEY = 'lin_api_test_key_value'
 
@@ -224,7 +224,7 @@ function useLinearNetwork() {
   const mcpAuthorizations: string[] = []
   const network = setupServer(
     ...linearHandlers,
-    http.all(LINEAR_MCP_URL, ({ request }) => {
+    http.all('https://mcp.linear.app/mcp', ({ request }) => {
       const authorization = request.headers.get('authorization')
       mcpAuthorizations.push(authorization ?? '')
 

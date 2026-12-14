@@ -1,7 +1,7 @@
 import type { AcceptInput, HarnessUser } from '@tanstack/ai-harness'
 import { EVENT_THREAD, TAKE_COMMAND } from '#/events/event-intake.ts'
 
-export const SENDER_REFUSAL = 'sender_not_allowed'
+const SENDER_REFUSAL = 'sender_not_allowed'
 
 export type AcceptAllowedSendersParams = {
   starterIds: readonly string[]

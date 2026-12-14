@@ -1,38 +1,27 @@
 import { defineConfig } from 'oxlint'
 import {
   hooks,
-  imports,
   jsxA11y,
   playwright,
   react,
   tanstackQuery,
-  tanstackStart,
-  turbo,
-  typescript,
-  vitest
+  tanstackStart
 } from '@viclafouch/oxc-config'
+import { workcellLint } from '@workcell/oxlint-config'
 
 const FILES_RUN_BY_NODE = ['*.ts', 'e2e/**', 'scripts/**']
 
 export default defineConfig({
   extends: [
-    typescript,
+    workcellLint,
     react,
     hooks,
     jsxA11y,
     tanstackQuery,
     tanstackStart,
-    turbo,
-    vitest,
-    playwright,
-    imports
+    playwright
   ],
   jsPlugins: ['./scripts/oxlint/plugin.ts'],
-  options: {
-    typeAware: true,
-    reportUnusedDisableDirectives: 'error',
-    maxWarnings: 0
-  },
   ignorePatterns: [
     'node_modules/**',
     'dist/**',
@@ -44,11 +33,6 @@ export default defineConfig({
     '.claude/**'
   ],
   rules: {
-    'import/extensions': [
-      'error',
-      'always',
-      { ignorePackages: true, checkTypeImports: true }
-    ],
     'workcell-console/no-link-as-button': 'error',
     'workcell-console/no-manual-memo': 'error',
     'jsx-a11y/no-noninteractive-tabindex': ['error', { tags: ['hr'] }],

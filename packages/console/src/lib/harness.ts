@@ -15,7 +15,7 @@ const refuse = () => {
   return Promise.reject(new Error(READ_ONLY_REFUSAL))
 }
 
-export const harnessUrl = (harness: HarnessName) => {
+const harnessUrl = (harness: HarnessName) => {
   return `${HARNESS_ROUTE}/${harness}`
 }
 

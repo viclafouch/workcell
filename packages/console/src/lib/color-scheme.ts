@@ -1,20 +1,20 @@
 export type ColorScheme = 'light' | 'dark'
 
-export const COLOR_SCHEME_STORAGE_KEY = 'workcell-color-scheme'
+const COLOR_SCHEME_STORAGE_KEY = 'workcell-color-scheme'
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
 export const COLOR_SCHEME_SCRIPT = `try{const s=localStorage.getItem('${COLOR_SCHEME_STORAGE_KEY}');if(s==='light'||s==='dark')document.documentElement.dataset.colorScheme=s}catch{}`
 
-export const matchIsColorScheme = (value: unknown): value is ColorScheme => {
+const matchIsColorScheme = (value: unknown): value is ColorScheme => {
   return value === 'light' || value === 'dark'
 }
 
-export const readSystemColorScheme = (): ColorScheme => {
+const readSystemColorScheme = (): ColorScheme => {
   return window.matchMedia(DARK_QUERY).matches ? 'dark' : 'light'
 }
 
-export const readStoredColorScheme = () => {
+const readStoredColorScheme = () => {
   try {
     const stored = localStorage.getItem(COLOR_SCHEME_STORAGE_KEY)
 
@@ -42,7 +42,7 @@ const writeStoredColorScheme = (scheme: ColorScheme | null) => {
   }
 }
 
-export const applyColorScheme = (scheme: ColorScheme | null) => {
+const applyColorScheme = (scheme: ColorScheme | null) => {
   if (scheme === null) {
     delete document.documentElement.dataset.colorScheme
   } else {

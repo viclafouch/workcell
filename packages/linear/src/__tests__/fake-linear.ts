@@ -9,8 +9,7 @@ import {
   type WorkerTask
 } from '@workcell/core'
 import { TEST_STARTER } from '@workcell/core/testing'
-import { createLinearApi, LINEAR_GRAPHQL_URL } from '#/linear-api.ts'
-import { LINEAR_TOKEN_URL } from '#/linear-auth.ts'
+import { createLinearApi } from '#/linear-api.ts'
 import { createTicketPoller } from '#/ticket-poller.ts'
 
 export const LINEAR_API_KEY = 'lin_api_intake_test_key'
@@ -468,7 +467,7 @@ export function revokeAppToken() {
 }
 
 export const linearHandlers = [
-  http.post(LINEAR_TOKEN_URL, async ({ request }) => {
+  http.post('https://api.linear.app/oauth/token', async ({ request }) => {
     const form = tokenRequestSchema.safeParse(
       Object.fromEntries(new URLSearchParams(await request.text()))
     )
@@ -488,7 +487,7 @@ export const linearHandlers = [
       scope: form.data.scope.split(',').join(' ')
     })
   }),
-  http.post(LINEAR_GRAPHQL_URL, async ({ request }) => {
+  http.post('https://api.linear.app/graphql', async ({ request }) => {
     fakeLinear.requests += 1
 
     if (!matchIsAuthorized(request.headers.get('authorization'))) {

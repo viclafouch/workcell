@@ -17,7 +17,7 @@ export type ListedWorker = WorkerMetadata &
     starterId?: string
   }
 
-export type LiveStatus = HostStatusEvent['status'] | 'queued'
+type LiveStatus = HostStatusEvent['status'] | 'queued'
 
 export type LiveWorker = ListedWorker & { liveStatus: LiveStatus }
 

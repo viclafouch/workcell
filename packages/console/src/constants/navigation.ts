@@ -13,7 +13,7 @@ export type NavigationItem = {
   icon: LucideIcon
 }
 
-export type UpcomingItem = {
+type UpcomingItem = {
   label: string
   icon: LucideIcon
 }

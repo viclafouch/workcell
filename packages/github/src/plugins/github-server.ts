@@ -19,7 +19,7 @@ import { PULL_REQUEST_CREATION_DENIAL } from '#/prompts/github.ts'
 import { GITHUB_SECRET_NAMES } from '#/sandbox/github-egress.ts'
 import { GITHUB_SERVER, githubTool } from './github-tool-name.ts'
 
-export const GITHUB_MCP_URL = 'https://api.githubcopilot.com/mcp/'
+const GITHUB_MCP_URL = 'https://api.githubcopilot.com/mcp/'
 
 const [GITHUB_TOKEN_NAME] = GITHUB_SECRET_NAMES
 

@@ -79,7 +79,7 @@ const NOTHING_SPENT: BudgetState = {
   summaryCalls: 0
 }
 
-export function budgetStateOf(plugins: Record<string, unknown>) {
+function budgetStateOf(plugins: Record<string, unknown>) {
   return budgetStateSchema.safeParse(plugins[BUDGET_PLUGIN]).data
 }
 

@@ -1,8 +1,9 @@
-export abstract class StartRefusalError extends Error {
-  abstract readonly details: Record<string, unknown>
+export class StartRefusalError extends Error {
+  readonly details: Record<string, unknown>
 
-  constructor(message: string) {
+  constructor(message: string, details: Record<string, unknown>) {
     super(message)
     this.name = 'StartRefusalError'
+    this.details = details
   }
 }

@@ -20,7 +20,7 @@ export type ChatSpeaker = {
   avatarUrl?: string
 }
 
-export type PersonSpeaker = ChatSpeaker & { sentAt?: number }
+type PersonSpeaker = ChatSpeaker & { sentAt?: number }
 
 type UseChatSpeakersParams = {
   harness: HarnessName

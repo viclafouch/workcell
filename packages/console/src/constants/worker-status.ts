@@ -144,30 +144,6 @@ export const matchIsLiveTone = (tone: StatusTone) => {
   return tone === 'running'
 }
 
-export type WorkerGroup = 'needsYou' | 'working' | 'asleep' | 'finished'
-
-export const groupOfWorker = (worker: WorkerView): WorkerGroup => {
-  const { phase, waits } = worker
-
-  if (phase === 'finished') {
-    return 'finished'
-  }
-
-  if (
-    phase === 'waiting' ||
-    waits.length > 0 ||
-    statusOfWorker(worker).tone === 'failed'
-  ) {
-    return 'needsYou'
-  }
-
-  return phase === 'idle' ? 'asleep' : 'working'
-}
-
-export const groupWorkers = (workers: readonly WorkerView[]) => {
-  return Object.groupBy(workers, groupOfWorker)
-}
-
 const ATTENTION_ORDER = {
   failed: 0,
   waiting: 1,

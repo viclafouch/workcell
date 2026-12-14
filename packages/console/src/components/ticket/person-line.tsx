@@ -1,4 +1,5 @@
-import { UserIcon } from 'lucide-react'
+import { UserCheckIcon, UserIcon } from 'lucide-react'
+import { Fact } from '#/components/facts/fact-list.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '#/components/ui/avatar.tsx'
 
 type PersonLineProps = {
@@ -21,5 +22,24 @@ export const PersonLine = ({ name, avatarUrl }: PersonLineProps) => {
         {name}
       </span>
     </span>
+  )
+}
+
+type AssigneesFactProps = {
+  assignees: readonly PersonLineProps[]
+}
+
+export const AssigneesFact = ({ assignees }: AssigneesFactProps) => {
+  return (
+    <Fact
+      title="Assignees"
+      icon={UserCheckIcon}
+      isEmpty={assignees.length === 0}
+      empty="No one"
+    >
+      {assignees.map(({ name, avatarUrl }) => {
+        return <PersonLine key={name} name={name} avatarUrl={avatarUrl} />
+      })}
+    </Fact>
   )
 }

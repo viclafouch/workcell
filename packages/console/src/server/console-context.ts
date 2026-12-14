@@ -28,7 +28,7 @@ export type ChatPerson = {
   avatarUrl?: string
 }
 
-export type ChatThreadMessage = {
+type ChatThreadMessage = {
   inputId: string
   authorId: string
   sentAt: number

@@ -101,7 +101,7 @@ export type ReviewGate = {
 
 type RedCheck = { kind: 'status' | 'job'; name: string; url: string | null }
 
-export type RedCommits = {
+type RedCommits = {
   max: number
   recorded: readonly string[]
 }

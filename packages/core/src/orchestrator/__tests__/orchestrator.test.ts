@@ -6,7 +6,6 @@ import { z } from 'zod'
 import { toolDefinition } from '@tanstack/ai'
 import { definePlugin } from '@tanstack/ai-harness'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
-import { SENDER_REFUSAL } from '#/host/allowed-senders.ts'
 import { StarterOnlyTools } from '#/orchestrator/starter-only-tools.ts'
 import {
   REVIEW_BODY,
@@ -501,7 +500,7 @@ describe('who the orchestrator works for', () => {
 
     await expect(
       askOrchestrator(agent, { ...otherThread, user: COLLEAGUE })
-    ).rejects.toThrow(SENDER_REFUSAL)
+    ).rejects.toThrow('sender_not_allowed')
     expect(agent.model.state.callCount).toBe(0)
 
     await expect(askOrchestrator(agent, otherThread)).resolves.toMatchObject({

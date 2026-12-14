@@ -40,22 +40,13 @@ type ListenerParams = {
   logger: HttpLayerParams['logger']
 }
 
-export class PortInUseError extends StartRefusalError {
-  readonly listener: ListenerName
-
-  readonly port: number
-
+class PortInUseError extends StartRefusalError {
   constructor(listener: ListenerName, port: number) {
     super(
-      `The ${listener} listener cannot bind port ${port}: something else holds it. Stop it, or set another port, then start again.`
+      `The ${listener} listener cannot bind port ${port}: something else holds it. Stop it, or set another port, then start again.`,
+      { listener, port }
     )
     this.name = 'PortInUseError'
-    this.listener = listener
-    this.port = port
-  }
-
-  get details() {
-    return { listener: this.listener, port: this.port }
   }
 }
 

@@ -57,19 +57,10 @@ type ReadContext = {
   accept: (file: MessageFileInfo) => boolean
   maxBytes: number
   putMedia: PutMedia
-  onDownloadError: (file: MessageFileInfo, error: unknown) => void
+  logger: { warn: LogLine }
 }
 
 type FileReading = { part: ContentPart } | { notRead: string }
-
-type MessageInputParams = {
-  text: string
-  files: readonly MessageFile[]
-  modalities: readonly Modality[] | undefined
-  putMedia: PutMedia
-  onDownloadError: (file: MessageFileInfo, error: unknown) => void
-  options?: MessageFileOptions
-}
 
 function acceptEveryFile() {
   return true
@@ -153,7 +144,10 @@ async function downloaded(
   try {
     return await file.read()
   } catch (error) {
-    context.onDownloadError(info, error)
+    context.logger.warn(
+      { name: info.name, mimeType: info.mimeType, error },
+      'A file of a message failed to download.'
+    )
 
     return null
   }
@@ -206,65 +200,6 @@ async function readMessageFile(
   }
 }
 
-export async function messageInput({
-  text,
-  files,
-  modalities,
-  options = {},
-  putMedia,
-  onDownloadError
-}: MessageInputParams): Promise<UserInput> {
-  if (files.length === 0) {
-    return text
-  }
-
-  const context: ReadContext = {
-    modalities,
-    accept: options.accept ?? acceptEveryFile,
-    maxBytes: options.maxBytes ?? DEFAULT_MAX_BYTES,
-    putMedia,
-    onDownloadError
-  }
-  const readings = await Promise.all(
-    files.map(async (file) => {
-      const info = {
-        name: file.name,
-        mimeType: resolvedMimeType(file),
-        size: file.size
-      }
-
-      return { info, reading: await readMessageFile(file, info, context) }
-    })
-  )
-  const parts = readings.flatMap(({ reading }) => {
-    return 'part' in reading ? [reading.part] : []
-  })
-  const notRead = readings.flatMap(({ info, reading }) => {
-    return 'notRead' in reading
-      ? [
-          MESSAGE_FILES_TEXT.notReadLine(
-            info.name,
-            info.mimeType,
-            reading.notRead
-          )
-        ]
-      : []
-  })
-
-  return [
-    ...(text === '' ? [] : [{ type: 'text' as const, content: text }]),
-    ...parts,
-    ...(notRead.length === 0
-      ? []
-      : [
-          {
-            type: 'text' as const,
-            content: MESSAGE_FILES_TEXT.notRead(notRead)
-          }
-        ])
-  ]
-}
-
 type ReadMessageParams = {
   session: { putMedia: PutMedia }
   text: string
@@ -279,25 +214,65 @@ type CreateMessageReaderParams = {
 
 export function createMessageReader({
   modalities,
-  options,
+  options = {},
   logger
 }: CreateMessageReaderParams) {
-  return ({ session, text, files }: ReadMessageParams) => {
-    return messageInput({
-      text,
-      files,
+  return async ({
+    session,
+    text,
+    files
+  }: ReadMessageParams): Promise<UserInput> => {
+    if (files.length === 0) {
+      return text
+    }
+
+    const context: ReadContext = {
       modalities,
-      options,
+      accept: options.accept ?? acceptEveryFile,
+      maxBytes: options.maxBytes ?? DEFAULT_MAX_BYTES,
       putMedia: (upload) => {
         return session.putMedia(upload)
       },
-      onDownloadError: ({ name, mimeType }, error) => {
-        logger.warn(
-          { name, mimeType, error },
-          'A file of a message failed to download.'
-        )
-      }
+      logger
+    }
+    const readings = await Promise.all(
+      files.map(async (file) => {
+        const info = {
+          name: file.name,
+          mimeType: resolvedMimeType(file),
+          size: file.size
+        }
+
+        return { info, reading: await readMessageFile(file, info, context) }
+      })
+    )
+    const parts = readings.flatMap(({ reading }) => {
+      return 'part' in reading ? [reading.part] : []
     })
+    const notRead = readings.flatMap(({ info, reading }) => {
+      return 'notRead' in reading
+        ? [
+            MESSAGE_FILES_TEXT.notReadLine(
+              info.name,
+              info.mimeType,
+              reading.notRead
+            )
+          ]
+        : []
+    })
+
+    return [
+      ...(text === '' ? [] : [{ type: 'text' as const, content: text }]),
+      ...parts,
+      ...(notRead.length === 0
+        ? []
+        : [
+            {
+              type: 'text' as const,
+              content: MESSAGE_FILES_TEXT.notRead(notRead)
+            }
+          ])
+    ]
   }
 }
 

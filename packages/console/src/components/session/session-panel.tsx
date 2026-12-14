@@ -1,7 +1,7 @@
 import type React from 'react'
 import { cn } from 'cn'
 import type { SessionView } from '@tanstack/ai-harness/view'
-import { useSelector } from '@tanstack/react-store'
+import { shallow, useSelector } from '@tanstack/react-store'
 import type { FeedbackPluginState, Intervention } from '@workcell/core'
 import { ChatPlaceHeader } from '#/components/chat/chat-place-header.tsx'
 import { FeedbackList } from '#/components/feedback/feedback-list.tsx'
@@ -70,6 +70,69 @@ const Pane = ({ value, className, children }: PaneProps) => {
   )
 }
 
+type PaneEntry = {
+  value: string
+  label: string
+  count?: number
+  className?: string
+  content: React.ReactNode
+}
+
+type ThreadTabsProps = {
+  chat: React.ReactNode
+  panes: readonly PaneEntry[]
+  liveStatus: React.ReactNode
+}
+
+const ThreadTabs = ({ chat, panes, liveStatus }: ThreadTabsProps) => {
+  const isWide = useIsWideScreen()
+  const tabs = (
+    <Tabs
+      defaultValue={isWide ? panes[0]?.value : 'chat'}
+      className={cn('flex min-h-0 min-w-0 flex-col', !isWide && 'flex-1')}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <PanelTabsList
+          label="Views of this thread"
+          variant="segmented"
+          className="min-w-0 flex-1"
+        >
+          {isWide ? null : <PanelTab value="chat">Chat</PanelTab>}
+          {panes.map(({ value, label, count }) => {
+            return (
+              <PanelTab key={value} value={value} count={count}>
+                {label}
+              </PanelTab>
+            )
+          })}
+        </PanelTabsList>
+        <span className="ml-auto shrink-0">{liveStatus}</span>
+      </div>
+      {isWide ? null : (
+        <TabsContent value="chat" className="min-h-0 flex-1 pt-4">
+          {chat}
+        </TabsContent>
+      )}
+      {panes.map(({ value, className, content }) => {
+        return (
+          <Pane key={value} value={value} className={className}>
+            {content}
+          </Pane>
+        )
+      })}
+    </Tabs>
+  )
+
+  return isWide ? (
+    <div className="grid min-h-0 flex-1 gap-gutter grid-cols-panel">
+      {chat}
+      {tabs}
+    </div>
+  ) : (
+    tabs
+  )
+}
+
 const SessionBody = ({
   view,
   harness,
@@ -80,28 +143,29 @@ const SessionBody = ({
   pullRequest,
   interventions
 }: SessionBodyProps) => {
-  const isWide = useIsWideScreen()
-  const messages = useSelector(view.store, (state) => {
-    return state.messages
-  })
-  const todos = useSelector(view.store, (state) => {
-    return state.plugins[TODOS_PLUGIN]
-  })
-  const connection = useSelector(view.store, (state) => {
-    return state.connection
-  })
-  const status = useSelector(view.store, (state) => {
-    return state.status
-  })
-  const approvals = useSelector(view.store, (state) => {
-    return state.approvals
-  })
-  const questions = useSelector(view.store, (state) => {
-    return state.questions
-  })
-  const feedbackState = useSelector(view.store, (state) => {
-    return state.plugins[FEEDBACK_PLUGIN]
-  })
+  const {
+    messages,
+    todos,
+    connection,
+    status,
+    approvals,
+    questions,
+    feedbackState
+  } = useSelector(
+    view.store,
+    (state) => {
+      return {
+        messages: state.messages,
+        todos: state.plugins[TODOS_PLUGIN],
+        connection: state.connection,
+        status: state.status,
+        approvals: state.approvals,
+        questions: state.questions,
+        feedbackState: state.plugins[FEEDBACK_PLUGIN]
+      }
+    },
+    { compare: shallow }
+  )
   const isBotThread = harness === 'bot'
   const chatThreadId = isBotThread ? threadId : chatThreadOfMessages(messages)
   const speakers = useChatSpeakers({ harness, chatThreadId, agentName })
@@ -136,111 +200,70 @@ const SessionBody = ({
       }
     />
   )
-  const liveBadge = (
-    <span className="ml-auto shrink-0">
-      <ConnectionStatus connection={connection} status={status} />
-    </span>
-  )
-  const paneTabs = (
-    <>
-      {isWorker ? (
-        <>
-          <PanelTab value="work">Work</PanelTab>
-          <PanelTab value="files" count={fileChanges.length}>
-            Files
-          </PanelTab>
-          <PanelTab value="ticket">Ticket</PanelTab>
-          <PanelTab value="pull-request">Pull request</PanelTab>
-        </>
-      ) : (
-        <PanelTab value="workers">Workers</PanelTab>
-      )}
-      <PanelTab value="feedback">Feedback</PanelTab>
-    </>
-  )
-  const panes = (
-    <>
-      {isWorker ? (
-        <>
-          <Pane value="work" className="flex flex-col gap-8">
-            <PlanStep state={todos} />
-            {interventions === undefined ? null : (
-              <PanelSection title="Interventions">
-                <InterventionList
-                  interventions={interventions}
-                  personNamed={speakers.personNamed}
-                />
+  const threadPanes: PaneEntry[] = isWorker
+    ? [
+        {
+          value: 'work',
+          label: 'Work',
+          className: 'flex flex-col gap-8',
+          content: (
+            <>
+              <PlanStep state={todos} />
+              {interventions === undefined ? null : (
+                <PanelSection title="Interventions">
+                  <InterventionList
+                    interventions={interventions}
+                    personNamed={speakers.personNamed}
+                  />
+                </PanelSection>
+              )}
+              <PanelSection title="Sandbox setup">
+                <SetupSteps events={setupEvents} />
               </PanelSection>
-            )}
-            <PanelSection title="Sandbox setup">
-              <SetupSteps events={setupEvents} />
-            </PanelSection>
-            <PanelSection title="Background jobs">
-              <BackgroundJobs jobs={jobs} />
-            </PanelSection>
-          </Pane>
-          <Pane value="files" className="flex flex-col gap-8">
-            <PanelSection title="Whole diff">
-              <WholeDiff threadId={threadId} />
-            </PanelSection>
-            <PanelSection title="Changed in this visit">
-              <ChangedFiles changes={fileChanges} />
-            </PanelSection>
-          </Pane>
-          <Pane value="ticket">{ticket}</Pane>
-          <Pane value="pull-request">{pullRequest}</Pane>
-        </>
-      ) : (
-        <Pane value="workers">{startedWorkers}</Pane>
-      )}
-      <Pane value="feedback">
-        <FeedbackList reports={feedback} showsThread={false} />
-      </Pane>
-    </>
-  )
-
+              <PanelSection title="Background jobs">
+                <BackgroundJobs jobs={jobs} />
+              </PanelSection>
+            </>
+          )
+        },
+        {
+          value: 'files',
+          label: 'Files',
+          count: fileChanges.length,
+          className: 'flex flex-col gap-8',
+          content: (
+            <>
+              <PanelSection title="Whole diff">
+                <WholeDiff threadId={threadId} />
+              </PanelSection>
+              <PanelSection title="Changed in this visit">
+                <ChangedFiles changes={fileChanges} />
+              </PanelSection>
+            </>
+          )
+        },
+        { value: 'ticket', label: 'Ticket', content: ticket },
+        { value: 'pull-request', label: 'Pull request', content: pullRequest }
+      ]
+    : [{ value: 'workers', label: 'Workers', content: startedWorkers }]
+  const panes: PaneEntry[] = [
+    ...threadPanes,
+    {
+      value: 'feedback',
+      label: 'Feedback',
+      content: <FeedbackList reports={feedback} showsThread={false} />
+    }
+  ]
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-gutter">
       <WaitsForPeople approvals={approvals} questions={questions} />
-      {isWide ? (
-        <div className="grid min-h-0 flex-1 gap-gutter grid-cols-panel">
-          {chat}
-          <Tabs
-            defaultValue={isWorker ? 'work' : 'workers'}
-            className="flex min-h-0 min-w-0 flex-col"
-          >
-            <div className="flex items-center gap-3">
-              <PanelTabsList
-                label="Views of this thread"
-                variant="segmented"
-                className="min-w-0 flex-1"
-              >
-                {paneTabs}
-              </PanelTabsList>
-              {liveBadge}
-            </div>
-            {panes}
-          </Tabs>
-        </div>
-      ) : (
-        <Tabs defaultValue="chat" className="flex min-h-0 flex-1 flex-col">
-          <div className="flex min-w-0 items-center gap-3">
-            <PanelTabsList
-              label="Views of this thread"
-              variant="segmented"
-              className="min-w-0 flex-1"
-            >
-              <PanelTab value="chat">Chat</PanelTab>
-              {paneTabs}
-            </PanelTabsList>
-            {liveBadge}
-          </div>
-          <TabsContent value="chat" className="min-h-0 flex-1 pt-4">
-            {chat}
-          </TabsContent>
-          {panes}
-        </Tabs>
-      )}
+      <ThreadTabs
+        chat={chat}
+        panes={panes}
+        liveStatus={
+          <ConnectionStatus connection={connection} status={status} />
+        }
+      />
     </div>
   )
 }

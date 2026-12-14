@@ -22,7 +22,7 @@ export type CertificateAuthority = {
   signingKey: CryptoKey
 }
 
-export type IssuedCertificate = {
+type IssuedCertificate = {
   certificate: string
   privateKey: string
 }

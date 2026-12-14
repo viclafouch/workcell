@@ -11,8 +11,8 @@
   "scripts": {
     "lint": "turbo run lint lint:root",
     "lint:fix": "turbo run lint:fix lint:fix:root && oxfmt",
-    "lint:root": "oxlint *.ts scripts",
-    "lint:fix:root": "oxlint --fix *.ts scripts",
+    "lint:root": "oxlint *.ts scripts packages/oxlint-config",
+    "lint:fix:root": "oxlint --fix *.ts scripts packages/oxlint-config",
     "typecheck": "turbo run typecheck typecheck:root",
     "typecheck:root": "tsc --noEmit",
     "format": "oxfmt",
@@ -20,17 +20,18 @@
     "test": "turbo run test",
     "test:changed": "turbo run test:changed",
     "test:integration": "turbo run test:integration",
-    "knip": "knip",
     "docs:tanstack": "node scripts/fetch-tanstack-docs.ts",
     "boundaries": "turbo boundaries",
-    "check": "pnpm run --no-bail \"/^(lint|typecheck|format:check|knip|boundaries|test)$/\""
+    "check": "pnpm run --no-bail \"/^(lint|typecheck|format:check|fallow|boundaries|test)$/\"",
+    "fallow": "fallow --only dead-code,dupes --fail-on-issues && fallow health && fallow security --fail-on-issues"
   },
   "devDependencies": {
     "@tanstack/pacer": "catalog:",
     "@types/node": "catalog:",
     "@viclafouch/oxc-config": "catalog:",
+    "@workcell/oxlint-config": "workspace:*",
     "eslint-plugin-turbo": "catalog:",
-    "knip": "catalog:",
+    "fallow": "catalog:",
     "lefthook": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",

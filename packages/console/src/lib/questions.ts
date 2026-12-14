@@ -11,7 +11,7 @@ const questionArgsSchema = z.object({
 
 const ANSWER_BLOCK_SEPARATOR = '\n\n'
 
-export type AskedQuestion = {
+type AskedQuestion = {
   question: string
   options: string[]
   answer: string | undefined

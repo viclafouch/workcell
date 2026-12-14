@@ -9,7 +9,7 @@ export type Trial = {
   totalMs?: number
 }
 
-export type CaseSummary = {
+type CaseSummary = {
   caseName: string
   model: string
   graded: number

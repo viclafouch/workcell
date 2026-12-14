@@ -12,16 +12,16 @@ export type SandboxEgress = {
   credentials: readonly CredentialRule[]
 }
 
-export type EgressConnection = 'terminate' | 'pass' | 'refuse'
+type EgressConnection = 'terminate' | 'pass' | 'refuse'
 
-export type EgressRequest = {
+type EgressRequest = {
   method: string
   serverName: string
   url: string
   headers: Readonly<Record<string, string | readonly string[] | undefined>>
 }
 
-export type EgressDecision =
+type EgressDecision =
   | { action: 'fill'; rule: CredentialRule }
   | { action: 'forward' }
   | { action: 'refuse'; reason: string }

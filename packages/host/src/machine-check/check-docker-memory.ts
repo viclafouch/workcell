@@ -17,7 +17,7 @@ function formatGb(bytes: number) {
   return (bytes / BYTES_PER_GB).toFixed(1)
 }
 
-export function toDockerMemoryResult(
+function toDockerMemoryResult(
   memoryBytes: number,
   { requiredGb, commands }: DockerMemoryOptions
 ): CheckResult {

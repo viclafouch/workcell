@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sandboxContainerDefinition } from '#/sandbox/proxied-docker-sandbox.ts'
+import { sandboxContainerDefinition } from '#/sandbox/sandbox-container.ts'
 
 const SANDBOX = {
   key: 'worker-sandbox',

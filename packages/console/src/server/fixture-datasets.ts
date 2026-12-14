@@ -11,7 +11,7 @@ export type FixtureDataset = (typeof FIXTURE_DATASETS)[number]
 
 export const FIXTURE_DATASET_COOKIE = 'workcell-fixture-dataset'
 
-export type FixtureData = {
+type FixtureData = {
   workers: WorkerView[]
   tickets: Map<string, TicketDetails>
   pullRequests: Map<string, PullRequestDetails>

@@ -16,7 +16,7 @@ import {
 import { AsyncRetryer, RateLimiter } from '@tanstack/pacer'
 import { linearFetch, type LinearAuth } from './linear-auth.ts'
 
-export const LINEAR_GRAPHQL_URL = 'https://api.linear.app/graphql'
+const LINEAR_GRAPHQL_URL = 'https://api.linear.app/graphql'
 
 const REQUESTS_PER_MINUTE = 40
 
@@ -98,7 +98,7 @@ export type LinearTicketDetails = LinearTicketFields & {
   description: string
 }
 
-export type ResetTicket = Pick<Issue, 'id' | 'identifier'> & {
+type ResetTicket = Pick<Issue, 'id' | 'identifier'> & {
   state: Pick<WorkflowState, 'id' | 'type' | 'name'>
   labels: Pick<IssueLabel, 'id' | 'name'>[]
   attachments: Pick<Attachment, 'id' | 'url'>[]

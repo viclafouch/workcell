@@ -1,8 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
-import { SENDER_REFUSAL } from '#/host/allowed-senders.ts'
 import { FILES_ANSWER } from '#/prompts/worker.ts'
-import { destroySandboxesUnder } from '#/sandbox/sandboxes-under-keys.ts'
+import { destroySandboxesUnder } from '#/testing/sandboxes-under-keys.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
@@ -489,7 +488,7 @@ describe('the thread of a worker', () => {
         inputId: 'slack:colleague',
         message: 'Push it to main.'
       })
-    ).rejects.toThrow(SENDER_REFUSAL)
+    ).rejects.toThrow('sender_not_allowed')
     await using session = await agent.host.open(agent.harness, {
       user: TEST_STARTER,
       threadId: worker.threadId

@@ -5,9 +5,8 @@ import { mediaIdOf } from '@tanstack/ai-harness/media'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { fakeText } from '@tanstack/ai/testing'
 import {
-  messageInput,
+  createMessageReader,
   type MessageFile,
-  type MessageFileInfo,
   type MessageFileOptions
 } from '#/inputs/message-files.ts'
 
@@ -64,17 +63,16 @@ async function readMessage(
     adapter: fakeText()
   })
   await using session = await host.open(harness, { threadId: 'files' })
-  const onDownloadError =
-    vi.fn<(file: MessageFileInfo, error: unknown) => void>()
-  const input = await messageInput({
-    text: 'Look at this.',
-    files,
+  const logger = { warn: vi.fn() }
+  const readMessageFiles = createMessageReader({
     modalities: IMAGE_AND_DOCUMENT_MODALITIES,
     options,
-    putMedia: async (upload) => {
-      return session.putMedia(upload)
-    },
-    onDownloadError
+    logger
+  })
+  const input = await readMessageFiles({
+    session,
+    text: 'Look at this.',
+    files
   })
   const loadMedia = async (part: unknown) => {
     await using reopened = await host.open(harness, { threadId: 'files' })
@@ -82,10 +80,10 @@ async function readMessage(
     return await reopened.loadMedia({ id: mediaIdOf(part) ?? '' })
   }
 
-  return { input, loadMedia, onDownloadError }
+  return { input, loadMedia, logger }
 }
 
-describe('messageInput', () => {
+describe('the message reader', () => {
   it('keeps the plain text when the message has no file', async () => {
     const { input } = await readMessage([])
 
@@ -202,12 +200,15 @@ describe('messageInput', () => {
         throw new Error('missing scope')
       }
     }
-    const { input, onDownloadError } = await readMessage([failing])
+    const { input, logger } = await readMessage([failing])
 
     expect(serialized(input)).toContain(
       'mockup.png (image/png): the download failed'
     )
-    expect(onDownloadError).toHaveBeenCalledTimes(1)
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ name: 'mockup.png', mimeType: 'image/png' }),
+      'A file of a message failed to download.'
+    )
   })
 
   it('refuses a text file that is not valid UTF-8', async () => {

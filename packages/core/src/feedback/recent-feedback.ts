@@ -2,7 +2,7 @@ import type { DeliverFeedback, FeedbackReport } from './feedback.ts'
 
 const KEPT_REPORTS = 100
 
-export type ReadSavedFeedback = () => Promise<readonly FeedbackReport[]>
+type ReadSavedFeedback = () => Promise<readonly FeedbackReport[]>
 
 export function createRecentFeedback() {
   const reports: FeedbackReport[] = []

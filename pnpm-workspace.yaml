@@ -11,6 +11,15 @@ trustPolicyExclude:
 minimumReleaseAgeExclude:
   - '@tanstack/*'
   - '@json-render/*'
+  - '@fallow-cli/darwin-arm64@3.58.0'
+  - '@fallow-cli/darwin-x64@3.58.0'
+  - '@fallow-cli/linux-arm64-gnu@3.58.0'
+  - '@fallow-cli/linux-arm64-musl@3.58.0'
+  - '@fallow-cli/linux-x64-gnu@3.58.0'
+  - '@fallow-cli/linux-x64-musl@3.58.0'
+  - '@fallow-cli/win32-arm64-msvc@3.58.0'
+  - '@fallow-cli/win32-x64-msvc@3.58.0'
+  - fallow@3.58.0
 
 catalog:
   '@base-ui/react': ^1.9.0
@@ -80,7 +89,7 @@ catalog:
   dockerode: 5.0.1
   eslint-plugin-playwright: ^2.12.1
   eslint-plugin-turbo: ^2.11.11
-  knip: ^6.45.1
+  fallow: 3.58.0
   lefthook: 2.2.1
   lucide-react: ^1.63.0
   msw: ^3.0.4
@@ -121,3 +130,7 @@ patchedDependencies:
   '@tanstack/ai-sandbox@1.7.0': patches/@tanstack__ai-sandbox@1.7.0.patch
   '@tanstack/ai-skills@1.0.5': patches/@tanstack__ai-skills@1.0.5.patch
   '@tanstack/ai@1.11.0': patches/@tanstack__ai@1.11.0.patch
+
+permissions:
+  fallow:
+    skills: false

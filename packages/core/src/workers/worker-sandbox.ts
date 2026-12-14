@@ -9,13 +9,13 @@ import {
 } from '@tanstack/ai-sandbox'
 import { sandboxWorkspaceBackend } from '@tanstack/ai-sandbox/harness'
 import { followCurrent, type SandboxBackend } from '#/sandbox/follow-current.ts'
+import type { ListSandboxes } from '#/sandbox/library-sandbox.ts'
 import {
   readSandboxDiff,
   readSandboxFacts,
   WORKSPACE_ROOT,
   type SandboxFacts
 } from '#/sandbox/sandbox-facts.ts'
-import type { ListSandboxes } from '#/sandbox/sandboxes-under-keys.ts'
 import {
   captureChanges,
   restoreChanges,

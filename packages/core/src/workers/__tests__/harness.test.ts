@@ -8,7 +8,7 @@ import {
 } from '@tanstack/ai-harness'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { fakeText } from '@tanstack/ai/testing'
-import { CUT_OFF_NOTE, TRUNCATED_TOOL_RESULT } from '#/host/agent-durability.ts'
+import { WORKER_DURABILITY } from '#/host/agent-durability.ts'
 import { createHostFreeSandbox } from '#/testing/host-free-sandbox.ts'
 import {
   LONG_HOST_TOOL,
@@ -298,7 +298,7 @@ describe('the worker harness', () => {
 
       expect(model.state.callCount).toBe(2)
       expect(transcript.slice(-LAST_TWO_MESSAGES)).toMatchObject([
-        { role: 'tool', content: TRUNCATED_TOOL_RESULT },
+        { role: 'tool', content: WORKER_DURABILITY.truncatedToolResult },
         { role: 'assistant', content: 'Done after the cut.' }
       ])
     } finally {
@@ -364,7 +364,7 @@ describe('the worker harness', () => {
       expect(cutAnswers).toContain(partial?.content)
       expect(continuedFrom).toMatchObject([
         { role: 'assistant' },
-        { role: 'user', content: CUT_OFF_NOTE }
+        { role: 'user', content: WORKER_DURABILITY.continueCutOff.note }
       ])
       expect([
         cutModel.state.callCount,

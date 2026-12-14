@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import type { TakenEvent, WebhookBridge } from '@workcell/core'
 
-export const GITHUB_WEBHOOK_PATH = '/webhooks/github'
+const GITHUB_WEBHOOK_PATH = '/webhooks/github'
 
 export const GITHUB_EVENTS = {
   issueLabeled: 'github.issue.labeled',

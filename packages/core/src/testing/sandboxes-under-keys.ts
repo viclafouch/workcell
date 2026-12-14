@@ -1,6 +1,5 @@
 import type { SandboxProvider } from '@tanstack/ai-sandbox'
-
-export type ListSandboxes = () => Promise<{ id: string; key: string }[]>
+import type { ListSandboxes } from '#/sandbox/library-sandbox.ts'
 
 type ListingProvider = Pick<SandboxProvider, 'destroy'> & {
   list: ListSandboxes

@@ -1,0 +1,16 @@
+{
+  "name": "@workcell/oxlint-config",
+  "private": true,
+  "description": "The lint baseline that every package of Workcell extends.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@viclafouch/oxc-config": "catalog:"
+  },
+  "peerDependencies": {
+    "oxlint": "catalog:"
+  }
+}

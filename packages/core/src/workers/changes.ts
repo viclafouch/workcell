@@ -74,7 +74,7 @@ git reset --quiet HEAD~1
 git update-ref -d ${CHANGES_REF}
 rm -f ${BUNDLE}`
 
-export type SavedChanges = {
+type SavedChanges = {
   branch: string | undefined
   bundle: Uint8Array
 }

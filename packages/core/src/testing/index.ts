@@ -7,7 +7,7 @@ export { createLibrarySandbox } from '#/sandbox/library-sandbox.ts'
 export {
   destroySandboxesUnder,
   listSandboxesUnder
-} from '#/sandbox/sandboxes-under-keys.ts'
+} from './sandboxes-under-keys.ts'
 export {
   createHostFreeLifecycle,
   createHostFreeSandbox,

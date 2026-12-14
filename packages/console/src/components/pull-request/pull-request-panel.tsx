@@ -76,12 +76,7 @@ const PullRequestRead = ({
   url,
   revision
 }: PullRequestReadProps) => {
-  const pullRequestQuery = useQuery({
-    ...getPullRequestQueryOpts(url, revision),
-    placeholderData: (previous) => {
-      return previous
-    }
-  })
+  const pullRequestQuery = useQuery(getPullRequestQueryOpts(url, revision))
 
   if (pullRequestQuery.isError) {
     return (

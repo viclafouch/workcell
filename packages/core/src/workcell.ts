@@ -65,7 +65,7 @@ import { createPrebuilds } from './workers/prebuilds.ts'
 import { destroyWorkerSandboxes } from './workers/stop-sandboxes.ts'
 import { createWorkerActivity } from './workers/worker-activity.ts'
 import { createWorkerSandbox } from './workers/worker-sandbox.ts'
-import { createWorkerView } from './workers/worker-view.ts'
+import { createWorkerView } from './workers/worker-view-reader.ts'
 import { createWorkers, type OnWorkerStart } from './workers/workers.ts'
 
 const FINISHED_TASK_DAYS = 7
@@ -136,52 +136,35 @@ type OpenWorkcellParams = {
 }
 
 export class SchemaBehindError extends StartRefusalError {
-  readonly pendingMigrations: readonly string[]
-
   constructor(pendingMigrations: readonly string[], migrateCommand: string) {
     super(
-      `The database schema is behind the code: ${pendingMigrations.join(', ')} never ran. Run ${migrateCommand}, then start again.`
+      `The database schema is behind the code: ${pendingMigrations.join(', ')} never ran. Run ${migrateCommand}, then start again.`,
+      { pendingMigrations }
     )
     this.name = 'SchemaBehindError'
-    this.pendingMigrations = pendingMigrations
-  }
-
-  get details() {
-    return { pendingMigrations: this.pendingMigrations }
   }
 }
 
 export class DuplicateSandboxPackageError extends StartRefusalError {
-  readonly sandboxIds: readonly string[]
-
-  readonly coreCopy = fileURLToPath(import.meta.resolve('@tanstack/ai-sandbox'))
-
   constructor(sandboxIds: readonly string[]) {
     super(
-      `The core cannot read the workspace secrets of ${sandboxIds.join(', ')}: they come from another copy of @tanstack/ai-sandbox than the one the core loads. Two copies install when the project resolves a peer of TanStack to another version than Workcell does, such as an optional peer of Vite. List each copy and the peers that split it with the \`why\` command of your package manager, such as \`pnpm why --recursive @tanstack/ai-sandbox\`, pin those peers to one version, then install again.`
+      `The core cannot read the workspace secrets of ${sandboxIds.join(', ')}: they come from another copy of @tanstack/ai-sandbox than the one the core loads. Two copies install when the project resolves a peer of TanStack to another version than Workcell does, such as an optional peer of Vite. List each copy and the peers that split it with the \`why\` command of your package manager, such as \`pnpm why --recursive @tanstack/ai-sandbox\`, pin those peers to one version, then install again.`,
+      {
+        sandboxIds,
+        coreCopy: fileURLToPath(import.meta.resolve('@tanstack/ai-sandbox'))
+      }
     )
     this.name = 'DuplicateSandboxPackageError'
-    this.sandboxIds = sandboxIds
-  }
-
-  get details() {
-    return { sandboxIds: this.sandboxIds, coreCopy: this.coreCopy }
   }
 }
 
 export class SkillPrefixConflictError extends StartRefusalError {
-  readonly prefix: string
-
   constructor(prefix: string) {
     super(
-      `Two different skill servers share the prefix ${prefix}: give each prefix one server, or each server its own prefix.`
+      `Two different skill servers share the prefix ${prefix}: give each prefix one server, or each server its own prefix.`,
+      { prefix }
     )
     this.name = 'SkillPrefixConflictError'
-    this.prefix = prefix
-  }
-
-  get details() {
-    return { prefix: this.prefix }
   }
 }
 

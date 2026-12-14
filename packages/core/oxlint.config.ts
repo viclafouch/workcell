@@ -1,5 +1,5 @@
-import { defineConfig, type OxlintConfig, type OxlintOverride } from 'oxlint'
-import { imports, turbo, typescript, vitest } from '@viclafouch/oxc-config'
+import { defineConfig, type OxlintOverride } from 'oxlint'
+import { workcellLint } from '@workcell/oxlint-config'
 
 const ROOT_LOGGER_PATH = {
   name: 'pino',
@@ -101,12 +101,6 @@ function restrictImportsExcept(
   ]
 }
 
-const FULL_FILE_NAME_FOR_NODE_TYPE_STRIPPING = [
-  'error',
-  'always',
-  { ignorePackages: true, checkTypeImports: true }
-] satisfies NonNullable<OxlintConfig['rules']>['import/extensions']
-
 const FOUR_ARGUMENT_SET_IF_OF_TANSTACK_METADATA_STORE = {
   files: ['src/store/metadata-store.ts'],
   rules: {
@@ -128,34 +122,10 @@ const VITEST_PROVIDED_CONTEXT_MERGES_ONLY_AS_AN_INTERFACE = {
   }
 } satisfies OxlintOverride
 
-const SHARED_MODULE_GRAPH_MESSAGE =
-  'The tests share one module graph (isolate: false). A module mock leaks across files. Pass the dependency in, or put a local server in front of the network.'
-
-const [UNUSED_VARS_LEVEL, UNUSED_VARS_OPTIONS] =
-  typescript.rules['no-unused-vars']
-
 export default defineConfig({
-  extends: [typescript, turbo, vitest, imports],
-  options: {
-    typeAware: true,
-    reportUnusedDisableDirectives: 'error',
-    maxWarnings: 0
-  },
-  ignorePatterns: ['node_modules/**'],
+  extends: [workcellLint],
   rules: {
-    'no-unused-vars': [
-      UNUSED_VARS_LEVEL,
-      { ...UNUSED_VARS_OPTIONS, ignoreUsingDeclarations: true }
-    ],
-    'import/extensions': FULL_FILE_NAME_FOR_NODE_TYPE_STRIPPING,
-    'no-restricted-imports': restrictImportsExcept(),
-    'vitest/no-restricted-vi-methods': [
-      'error',
-      {
-        mock: SHARED_MODULE_GRAPH_MESSAGE,
-        doMock: SHARED_MODULE_GRAPH_MESSAGE
-      }
-    ]
+    'no-restricted-imports': restrictImportsExcept()
   },
   overrides: [
     FOUR_ARGUMENT_SET_IF_OF_TANSTACK_METADATA_STORE,

@@ -1,0 +1,94 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "minimumVersion": "3.58.0",
+  "entry": [
+    "packages/console/src/server/development-context.dev.ts",
+    "packages/core/src/sandbox/egress/relay-sidecar.ts"
+  ],
+  "ignoreDependencies": [
+    "pino-pretty",
+    "pino-roll",
+    "eslint-plugin-turbo",
+    "eslint-plugin-playwright",
+    "@tanstack/eslint-plugin-query",
+    "@tanstack/eslint-plugin-router"
+  ],
+  "production": {
+    "ignore": ["packages/core/src/testing/**"]
+  },
+  "overrides": [
+    {
+      "files": ["packages/console/src/components/ui/**"],
+      "rules": {
+        "unused-files": "off",
+        "unused-exports": "off",
+        "unused-types": "off"
+      }
+    }
+  ],
+  "failOnParseError": true,
+  "rules": {
+    "unused-dev-dependencies": "error",
+    "unused-optional-dependencies": "error",
+    "unused-namespace-members": "error",
+    "duplicate-export-aliases": "error",
+    "unlisted-binaries": "error",
+    "unused-catalog-entries": "error",
+    "stale-suppressions": "error",
+    "re-export-cycle": "error",
+    "package-cycle": "error",
+    "test-only-dependencies": "error",
+    "type-only-dependencies": "error",
+    "dev-dependencies-in-production": "error",
+    "require-suppression-reason": "error",
+    "weakened-tests": "error",
+    "added-suppression": "error",
+    "test-only-branch": "error",
+    "diverged-clone-sibling": "error",
+    "added-dependency": "warn",
+    "deprecated-exports-in-use": "error",
+    "namespace-escapes": "error",
+    "unused-protected-class-members": "error",
+    "unused-component-props": "error",
+    "absent-component-props": "error",
+    "constant-parameters": "error",
+    "prop-drilling": "error",
+    "thin-wrapper": "error",
+    "duplicate-prop-shape": "error",
+    "introduced-clone-group": "error",
+    "unused-dependency-overrides": "error",
+    "empty-catalog-groups": "error",
+    "css-broken-reference": "error",
+    "css-duplicate-block": "error",
+    "test-only-exports": "error",
+    "low-signal-tests": "error",
+    "complexity-crap": "warn"
+  },
+  "duplicates": {
+    "minTokens": 65,
+    "near": true,
+    "ignore": [
+      "packages/console/src/routeTree.gen.ts",
+      "packages/console/src/components/ui/**"
+    ]
+  },
+  "keepExportTags": [],
+  "sealed": true,
+  "health": {
+    "ignore": [
+      "packages/console/src/routeTree.gen.ts",
+      "packages/console/src/components/ui/**"
+    ],
+    "suggestInlineSuppression": false,
+    "inlineThresholdOverrides": false
+  },
+  "audit": {
+    "worsened": "error",
+    "gateTestFiles": true
+  },
+  "security": {
+    "categories": {
+      "include": ["hardcoded-secret", "secret-to-network"]
+    }
+  }
+}

@@ -2,7 +2,7 @@ import type { ViewMessage, ViewPart } from '@tanstack/ai-harness/view'
 
 export type PersonMessage = Extract<ViewMessage, { role: 'user' }>
 
-export type AgentMessage = Extract<ViewMessage, { role: 'assistant' }>
+type AgentMessage = Extract<ViewMessage, { role: 'assistant' }>
 
 type NoticeMessage = Extract<ViewMessage, { role: 'notice' }>
 

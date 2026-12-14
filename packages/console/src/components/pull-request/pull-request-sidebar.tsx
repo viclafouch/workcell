@@ -1,7 +1,7 @@
-import { TagIcon, UserCheckIcon, UsersIcon } from 'lucide-react'
+import { TagIcon, UsersIcon } from 'lucide-react'
 import type { PullRequestDetails } from '@workcell/core'
 import { Fact, FactList } from '#/components/facts/fact-list.tsx'
-import { PersonLine } from '#/components/ticket/person-line.tsx'
+import { AssigneesFact, PersonLine } from '#/components/ticket/person-line.tsx'
 import { TicketLabelChip } from '#/components/ticket/ticket-label.tsx'
 import { REVIEW_STATES } from '#/constants/pull-request-status.ts'
 import { formatCount } from '#/lib/count-words.ts'
@@ -42,16 +42,7 @@ export const PullRequestSidebar = ({
           )
         })}
       </Fact>
-      <Fact
-        title="Assignees"
-        icon={UserCheckIcon}
-        isEmpty={assignees.length === 0}
-        empty="No one"
-      >
-        {assignees.map(({ name, avatarUrl }) => {
-          return <PersonLine key={name} name={name} avatarUrl={avatarUrl} />
-        })}
-      </Fact>
+      <AssigneesFact assignees={assignees} />
       <Fact
         title="Labels"
         icon={TagIcon}

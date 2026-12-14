@@ -34,7 +34,7 @@ import {
   type WorkerObservability
 } from '#/telemetry/worker-telemetry.ts'
 import { WEB_FETCH_RULE } from '#/workers/permission-rules.ts'
-import type { ViewWorkers } from '#/workers/worker-view.ts'
+import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
 import type { Workers } from '#/workers/workers.ts'
 import { orchestratorTools } from './orchestrator-tools.ts'
 import { starterOnlyGuard } from './starter-only-tools.ts'

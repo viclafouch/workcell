@@ -2,7 +2,7 @@ import type { Exception } from '@opentelemetry/api'
 import type { ErrorHandler } from '@opentelemetry/core'
 import { throttle } from '@tanstack/pacer'
 
-export const EXPORT_FAILURE_LOG_INTERVAL_MS = 60_000
+const EXPORT_FAILURE_LOG_INTERVAL_MS = 60_000
 
 type WarnLogger = {
   warn: (bindings: { error: Exception }, message: string) => void

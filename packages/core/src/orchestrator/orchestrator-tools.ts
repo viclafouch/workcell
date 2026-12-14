@@ -19,7 +19,7 @@ import {
   waysInPrompt,
   workerLine
 } from '#/prompts/orchestrator.ts'
-import type { ViewWorkers } from '#/workers/worker-view.ts'
+import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
 import { NoFreePlaceError, type Workers } from '#/workers/workers.ts'
 import type { WaysIn } from './ways-in.ts'
 

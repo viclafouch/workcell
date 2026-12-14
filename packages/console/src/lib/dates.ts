@@ -75,7 +75,7 @@ export const formatMessageTime = (value: number, now: number) => {
 
 const SECONDS_PER_MINUTE = 60
 
-export const formatDuration = (milliseconds: number) => {
+export const formatTurnDuration = (milliseconds: number) => {
   const seconds = Math.max(
     0,
     Math.round(milliseconds / MILLISECONDS_PER_SECOND)
