@@ -452,19 +452,22 @@ const tokenRequestSchema = z.object({
   client_secret: z.literal(APP_CREDENTIALS.clientSecret)
 })
 
-function matchIsAuthorized(authorization: string | null) {
+export function isAppAuthorization(authorization: string | null) {
   return (
-    authorization === LINEAR_API_KEY ||
-    (authorization?.startsWith('Bearer ') === true &&
-      fakeLinear.appTokens.has(authorization.slice('Bearer '.length)))
+    authorization?.startsWith('Bearer ') === true &&
+    fakeLinear.appTokens.has(authorization.slice('Bearer '.length))
   )
+}
+
+function matchIsAuthorized(authorization: string | null) {
+  return authorization === LINEAR_API_KEY || isAppAuthorization(authorization)
 }
 
 export function revokeAppToken() {
   fakeLinear.appTokens.clear()
 }
 
-export const network = setupServer(
+export const linearHandlers = [
   http.post(LINEAR_TOKEN_URL, async ({ request }) => {
     const form = tokenRequestSchema.safeParse(
       Object.fromEntries(new URLSearchParams(await request.text()))
@@ -525,7 +528,9 @@ export const network = setupServer(
       )
     )
   })
-)
+]
+
+export const network = setupServer(...linearHandlers)
 
 export function stateOf(identifier: string | undefined) {
   return findTicket(uuidOf(identifier))?.state.id

@@ -35,9 +35,11 @@ The robot then reads the ticket, writes the change, and opens a review page on G
 
 ## What the robot does in Linear
 
+Once your team installed the agent, every comment, step and ticket of a robot or of the bot shows under the agent's name, never under a person of your team. A team without the agent gives the robot the Linear key of one person, and the robot writes under that person's name.
+
 - **Reads** the ticket, its comments, its project, its milestone and its linked documents.
 - **Comments on its own ticket** whenever it needs to, with no question asked.
-- **Shows its steps** in the work panel of a delegated ticket, as the agent itself, never as a person of your team.
+- **Shows its steps** in the work panel of a delegated ticket.
 - **Leaves the rest alone.** It never writes on another ticket, a status or a label.
 - **Takes one ticket once.** A ticket never gets two robots, even after a restart, and even when it is both labelled and delegated.
 
@@ -65,6 +67,8 @@ Delegation needs the agent installed in your Linear workspace once:
 2. The admin turns on the agent's own login, so it acts as itself with no person signed in.
 3. The admin turns on the calls to the agent for its work panels, so Linear tells the agent the moment a ticket is delegated or a person writes in a panel.
 4. Your team gives the agent the two keys Linear shows for it, and the Linear names of the people who can start a robot.
+
+With those two keys, nobody's personal Linear key is needed: the agent asks Linear for its own pass, renews it before it runs out or as soon as Linear refuses it, and keeps it on its own machine, never inside a robot's box.
 
 ## How the agent hears from Linear
 

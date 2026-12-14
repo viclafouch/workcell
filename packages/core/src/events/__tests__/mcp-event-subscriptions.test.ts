@@ -1,5 +1,13 @@
 import { setupServer } from 'msw/node'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi
+} from 'vitest'
 import { createHarnessHost } from '@tanstack/ai-harness'
 import { createEventIntake, type TakenEvent } from '#/events/event-intake.ts'
 import { openMcpEventSubscriptions } from '#/events/mcp-event-subscriptions.ts'
@@ -120,6 +128,10 @@ describe('the MCP events of a server that ships them', () => {
     eventsServer.reset()
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(SENT_AT)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('subscribes with a callback on the host, and takes each event once by its id, with its data', async () => {

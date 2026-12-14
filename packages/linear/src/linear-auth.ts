@@ -15,6 +15,8 @@ const MS_PER_SECOND = 1000
 
 const UNAUTHORIZED = 401
 
+const TOKEN_TIMEOUT_MS = 30_000
+
 export const LINEAR_APP_SECRET_NAMES = [
   'LINEAR_CLIENT_ID',
   'LINEAR_CLIENT_SECRET'
@@ -34,10 +36,7 @@ const tokenSchema = z.object({
 
 type AppToken = { authorization: string; renewAt: number }
 
-function appAuthorization(
-  { clientId, clientSecret }: LinearAppCredentials,
-  timeoutMs: number
-) {
+function appAuthorization({ clientId, clientSecret }: LinearAppCredentials) {
   let token: Promise<AppToken> | null = null
 
   const requestToken = async (): Promise<AppToken> => {
@@ -49,7 +48,7 @@ function appAuthorization(
         client_id: clientId,
         client_secret: clientSecret
       }),
-      signal: AbortSignal.timeout(timeoutMs)
+      signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS)
     })
 
     if (!answer.ok) {
@@ -110,40 +109,34 @@ function appAuthorization(
   return { authorization, renew }
 }
 
-export function linearFetch(auth: LinearAuth, timeoutMs: number) {
-  const send = async (
-    url: string,
-    init: RequestInit,
-    authorization: string
-  ) => {
-    const headers = new Headers(init.headers)
-    headers.set('Authorization', authorization)
+async function send(request: Request, authorization: string) {
+  const attempt = request.clone()
+  attempt.headers.set('Authorization', authorization)
 
-    return fetch(url, {
-      ...init,
-      headers,
-      signal: AbortSignal.timeout(timeoutMs)
-    })
-  }
+  return fetch(attempt)
+}
 
+export function linearFetch(auth: LinearAuth): typeof fetch {
   if (typeof auth === 'string') {
-    return async (url: string, init: RequestInit) => {
-      return send(url, init, auth)
+    return async (input, init) => {
+      return send(new Request(input, init), auth)
     }
   }
 
-  const app = appAuthorization(auth, timeoutMs)
+  const app = appAuthorization(auth)
 
-  return async (url: string, init: RequestInit) => {
+  return async (input, init) => {
+    const request = new Request(input, init)
     const authorization = await app.authorization()
-    const answer = await send(url, init, authorization)
+    const answer = await send(request, authorization)
 
     if (answer.status !== UNAUTHORIZED) {
       return answer
     }
 
+    await answer.body?.cancel()
     await app.renew(authorization)
 
-    return send(url, init, await app.authorization())
+    return send(request, await app.authorization())
   }
 }

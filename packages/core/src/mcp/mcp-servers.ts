@@ -12,6 +12,7 @@ export type McpServerEntry = {
   url: string
   secretName?: string
   headers?: HttpTransportConfig['headers']
+  fetch?: HttpTransportConfig['fetch']
   tools?: readonly string[]
   allow?: readonly string[]
   plugins?: readonly HarnessPlugin[]
@@ -117,30 +118,33 @@ export function mcpServers({
   return [
     mcp({
       servers: Object.fromEntries(
-        Object.entries(servers).map(([name, { url, secretName, headers }]) => {
-          const token = bearerTokenOf(name, secretName, secrets)
+        Object.entries(servers).map(
+          ([name, { url, secretName, headers, fetch }]) => {
+            const token = bearerTokenOf(name, secretName, secrets)
 
-          return [
-            name,
-            {
-              type: 'http' as const,
-              url,
-              headers:
-                token === undefined
-                  ? { ...headers }
-                  : { ...headers, authorization: `Bearer ${token}` },
-              needsApproval:
-                unruledWrite === 'ask' &&
-                ((tool: Pick<McpTool, 'name' | 'annotations'>) => {
-                  return isUnruledWrite({
-                    server: name,
-                    tool: tool.name,
-                    isReadOnly: tool.annotations?.readOnlyHint === true
+            return [
+              name,
+              {
+                type: 'http' as const,
+                url,
+                fetch,
+                headers:
+                  token === undefined
+                    ? { ...headers }
+                    : { ...headers, authorization: `Bearer ${token}` },
+                needsApproval:
+                  unruledWrite === 'ask' &&
+                  ((tool: Pick<McpTool, 'name' | 'annotations'>) => {
+                    return isUnruledWrite({
+                      server: name,
+                      tool: tool.name,
+                      isReadOnly: tool.annotations?.readOnlyHint === true
+                    })
                   })
-                })
-            }
-          ]
-        })
+              }
+            ]
+          }
+        )
       )
     }),
     definePlugin({
