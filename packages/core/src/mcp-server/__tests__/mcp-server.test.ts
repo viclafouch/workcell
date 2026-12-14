@@ -79,6 +79,35 @@ describe('the MCP server of the host', () => {
     expect(agent.model.state.callCount).toBe(modelCalls)
   })
 
+  it('gives the last reply of a worker that sleeps on a question, so the caller can answer it with a message', async () => {
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(url, [
+      { text: 'I read it. May I close the task?' }
+    ])
+    const worker = await agent.workers.startWorker({
+      repository: REPOSITORY,
+      starter: TEST_STARTER,
+      task: 'Read the README.'
+    })
+    await worker.firstTurn
+    await using client = await connectMcpClient(agent, STARTER_TOKEN)
+
+    const result = await client.callTool({
+      name: 'tool_list_workers',
+      arguments: {}
+    })
+
+    expect(result.structuredContent).toMatchObject({
+      workers: [
+        {
+          name: 'Alpha',
+          phase: 'idle',
+          lastReply: 'I read it. May I close the task?'
+        }
+      ]
+    })
+  })
+
   it('refuses to start a worker for a caller who is not an allowed starter, as a tool error that names the rule', async () => {
     const url = await createMigratedDatabase()
     await using agent = await openWorkers(url, [])

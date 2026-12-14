@@ -36,6 +36,7 @@ import {
   type WorkerApproval
 } from './person-inputs.ts'
 import { pickFreeName } from './worker-names.ts'
+import { readLastReply } from './worker-reply.ts'
 
 const WORKERS_LOCK = 'workcell/workers'
 
@@ -560,6 +561,9 @@ export function createWorkers({
       return answerWorkerWait({ host, harness, readMessage }, answer)
     },
     stopWorker,
+    lastReply: async (threadId: string) => {
+      return readLastReply({ host, harness }, threadId)
+    },
     cancelWorker: async (cancel: CancelWorkerParams) => {
       return cancelWorkerTask({ host, harness, lifecycle }, cancel)
     },

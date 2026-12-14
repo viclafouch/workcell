@@ -131,4 +131,25 @@ describe('a worker as an MCP task', () => {
     await expect(taskStatusOf(starter, taskId)).resolves.toBe('cancelled')
     await expect(agent.workers.listWorkers()).resolves.toStrictEqual([])
   })
+
+  it('asks for the reply of a worker that sleeps on a question, and wakes it with tasks/update', async () => {
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(url, [
+      { text: 'I read it. May I close the task?' },
+      finishTask({ report: 'Closed.' })
+    ])
+    const starter = wireClient(agent, STARTER_TOKEN)
+
+    const { taskId } = await startTask(starter)
+    const asking = await readTask(starter, taskId)
+    await answerTask(starter, taskId)
+    await expect
+      .poll(() => {
+        return taskStatusOf(starter, taskId)
+      })
+      .toBe('completed')
+
+    expect(JSON.stringify(asking)).toContain('May I close the task?')
+    expect(agent.model.state.callCount).toBe(2)
+  })
 })

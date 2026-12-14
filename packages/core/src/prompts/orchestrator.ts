@@ -65,7 +65,7 @@ export const ORCHESTRATOR_TOOLS_TEXT = {
   listQueue:
     'List the tickets that wait in the queue of each way in, in the order their workers start, with the cause of each one that cannot start, and the free places for a worker now.',
   listWorkers:
-    'List the live workers and the tasks that finished in the last days, read from the registry now: for each, its name, its topic, its repository, what it does now or how its task ended, its spend against its budget, its branch, its pull request, and its open waits, each with the id its answer takes. It also says whether you may start, steer, answer or stop a worker.',
+    'List the live workers and the tasks that finished in the last days, read from the registry now: for each, its name, its topic, its repository, what it does now or how its task ended, its spend against its budget, its branch, its pull request, and its open waits, each with the id its answer takes, and the last reply of a worker that sleeps on a question. It also says whether you may start, steer, answer or stop a worker.',
   startWorker:
     'Start a worker on a task that needs its own sandbox and its own context, such as a ticket to take to a pull request. The worker runs on its own, in its own thread, and outlives this conversation. It spends up to the budget its result gives, then asks a person before it spends more. The same task sent again by the same starter gives back the worker already on it.',
   task: 'The task, in full: the worker reads nothing else.',

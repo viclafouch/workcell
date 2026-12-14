@@ -17,6 +17,7 @@ import {
   STARTER_RULE,
   waysInPrompt
 } from '#/prompts/orchestrator.ts'
+import { sleepsOnAReply } from '#/workers/worker-reply.ts'
 import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
 import { workerViewSchema } from '#/workers/worker-view.ts'
 import type { Workers } from '#/workers/workers.ts'
@@ -115,7 +116,9 @@ export function workerTools({
     replay: 'safe',
     inputSchema: z.strictObject({}),
     outputSchema: z.object({
-      workers: z.array(workerSummarySchema),
+      workers: z.array(
+        workerSummarySchema.extend({ lastReply: z.string().optional() })
+      ),
       you: z.object({ isAllowedStarter: z.boolean() })
     }),
     metadata: {
@@ -129,9 +132,16 @@ export function workerTools({
     const views = await viewWorkers()
 
     return {
-      workers: views.map((view) => {
-        return workerSummarySchema.parse(view)
-      }),
+      workers: await Promise.all(
+        views.map(async (view) => {
+          return {
+            ...workerSummarySchema.parse(view),
+            lastReply: sleepsOnAReply(view)
+              ? await workers.lastReply(view.threadId)
+              : undefined
+          }
+        })
+      ),
       you: { isAllowedStarter: isStarter(context.run.user) }
     }
   })

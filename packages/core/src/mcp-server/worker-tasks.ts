@@ -18,6 +18,7 @@ import {
 } from '@modelcontextprotocol/server'
 import type { HarnessUser } from '@tanstack/ai-harness'
 import type { ListedWorker } from '#/workers/live-workers.ts'
+import { sleepsOnAReply } from '#/workers/worker-reply.ts'
 import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
 import type { WorkerView } from '#/workers/worker-view.ts'
 import { cancelIdOf, type Workers } from '#/workers/workers.ts'
@@ -25,6 +26,8 @@ import { cancelIdOf, type Workers } from '#/workers/workers.ts'
 const START_WORKER_TOOL = 'tool_start_worker'
 
 const POLL_INTERVAL_MS = 5000
+
+const REPLY_PREFIX = 'reply-'
 
 const TASK_NOT_FOUND = 'Failed to retrieve task: Task not found'
 
@@ -43,7 +46,12 @@ const elicitedAnswerSchema = z.object({
 type WorkerTasksParams = {
   workers: Pick<
     Workers,
-    'readWorkers' | 'listWorkers' | 'answerWait' | 'cancelWorker'
+    | 'readWorkers'
+    | 'listWorkers'
+    | 'answerWait'
+    | 'messageWorker'
+    | 'lastReply'
+    | 'cancelWorker'
   >
   viewWorkers: ViewWorkers
   personOf: (request: Request) => Promise<HarnessUser | null>
@@ -113,7 +121,7 @@ function resultOf({ threadId, name, outcome, report }: ListedWorker) {
 
 function detailedTaskOf(
   worker: ListedWorker,
-  view: WorkerView | undefined
+  waits: WorkerView['waits']
 ): DetailedTaskV2 {
   const task = {
     taskId: worker.threadId,
@@ -131,8 +139,6 @@ function detailedTaskOf(
       ? { ...task, status: 'cancelled' }
       : { ...task, status: 'completed', result: resultOf(worker) }
   }
-
-  const waits = view?.waits ?? []
 
   return waits.length === 0
     ? { ...task, status: 'working' }
@@ -176,15 +182,28 @@ export function workerTasks({
 
     return { person, worker }
   }
-  const taskOf = async (worker: ListedWorker) => {
+  const waitsOf = async (worker: ListedWorker) => {
     const views = await viewWorkers()
+    const view = views.find(({ threadId }) => {
+      return threadId === worker.threadId
+    })
 
-    return detailedTaskOf(
-      worker,
-      views.find(({ threadId }) => {
-        return threadId === worker.threadId
-      })
-    )
+    if (view === undefined || !sleepsOnAReply(view)) {
+      return view?.waits ?? []
+    }
+
+    const reply = await workers.lastReply(worker.threadId)
+
+    return [
+      {
+        waitId: `${REPLY_PREFIX}${worker.updatedAt}`,
+        kind: 'question' as const,
+        message: reply ?? `${worker.name} waits for your reply.`
+      }
+    ]
+  }
+  const taskOf = async (worker: ListedWorker) => {
+    return detailedTaskOf(worker, await waitsOf(worker))
   }
 
   return {
@@ -244,15 +263,29 @@ export function workerTasks({
               async ([waitId, response]) => {
                 const accepted = elicitedAnswerSchema.safeParse(response)
 
-                return (
-                  accepted.success &&
-                  workers.answerWait({
+                if (!accepted.success) {
+                  return false
+                }
+
+                const { answer } = accepted.data.content
+
+                if (waitId.startsWith(REPLY_PREFIX)) {
+                  await workers.messageWorker({
                     threadId: worker.threadId,
-                    waitId,
-                    person,
-                    answer: accepted.data.content.answer
+                    sender: person,
+                    inputId: `task:${waitId}`,
+                    message: answer
                   })
-                )
+
+                  return true
+                }
+
+                return workers.answerWait({
+                  threadId: worker.threadId,
+                  waitId,
+                  person,
+                  answer
+                })
               }
             )
           )
