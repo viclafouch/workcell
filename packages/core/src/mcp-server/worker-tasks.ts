@@ -101,7 +101,7 @@ function inputRequestsOf(waits: WorkerView['waits']) {
   )
 }
 
-function resultOf({ threadId, name, outcome, report }: ListedWorker) {
+function resultOf({ name, outcome, report }: ListedWorker) {
   return CallToolResultV2Schema.parse({
     resultType: 'complete',
     content: [
@@ -111,8 +111,9 @@ function resultOf({ threadId, name, outcome, report }: ListedWorker) {
       }
     ],
     structuredContent: {
-      worker: { threadId, name },
-      ...outcome,
+      worker: { name },
+      outcome: outcome?.value,
+      ...(outcome?.cause === undefined ? {} : { cause: outcome.cause }),
       ...(report === undefined ? {} : { report })
     },
     isError: outcome?.value === 'blocked'

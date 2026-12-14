@@ -63,6 +63,7 @@ export const workerViewSchema = z.object({
   outcome: taskOutcomeSchema
     .omit({ costUsd: true, budgetUsd: true })
     .optional(),
+  report: z.string().optional(),
   interventions: z.array(interventionSchema),
   sandbox: z
     .discriminatedUnion('state', [
@@ -213,7 +214,8 @@ export function finishedWorkerViewOf({
     spentUsd: costUsd,
     budgetUsd,
     waits: [],
-    outcome
+    outcome,
+    report: worker.report
   }
 }
 

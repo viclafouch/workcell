@@ -149,7 +149,14 @@ describe('a worker as an MCP task', () => {
       })
       .toBe('completed')
 
+    const listed = await starter({
+      method: 'tools/call',
+      name: 'tool_list_workers',
+      params: { name: 'tool_list_workers', arguments: {} }
+    })
+
     expect(JSON.stringify(asking)).toContain('May I close the task?')
     expect(agent.model.state.callCount).toBe(2)
+    expect(JSON.stringify(listed.result)).toContain('"report":"Closed."')
   })
 })

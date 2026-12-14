@@ -63,7 +63,8 @@ const workerSummarySchema = workerViewSchema.pick({
   branch: true,
   pullRequest: true,
   waits: true,
-  outcome: true
+  outcome: true,
+  report: true
 })
 
 const workerHandleSchema = workerSummarySchema.pick({ name: true })
