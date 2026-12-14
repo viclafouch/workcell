@@ -25,6 +25,7 @@ export const getRouter = () => {
     context: { queryClient },
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
+    defaultStructuralSharing: true,
     defaultPendingComponent: DefaultPending,
     defaultNotFoundComponent: NotFound,
     defaultErrorComponent: RouteError,

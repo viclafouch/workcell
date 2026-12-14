@@ -74,16 +74,16 @@ All four came back on the new versions with no hand port (`patch -p1` applied ea
 ### adopt
 
 - `chat/orchestrator-threads`, with #50: `session.seed` the Slack history from before the first mention into the orchestrator thread (`chat/console/chat-thread-contexts.ts` already pages it). Weigh prompt injection, and `host.sessions.eraseUser`, which does not erase seeded messages.
-- `console/router.tsx`, a small fix with no issue: `defaultStructuralSharing: true`; every `select` returns plain JSON.
-- `console/lib/numbers.ts`, `numbers/outcomes-per-week-chart.tsx`, a small fix with no issue: Charts `binTimeX` with a Monday interval replaces the week grouping; check the empty outcomes in the legend.
+- `console/router.tsx`: `defaultStructuralSharing: true`, since every `select` returns plain JSON. Done.
+- `console/lib/numbers.ts`: Charts `binTimeX` with the `timeMonday` interval of `d3-time` replaces the hand-made week grouping, rows sorted in the order of the outcomes so the stack order holds. Done.
 - `core/workers/worker-activity.ts`: the turn row as a typed activity, and the setup steps in plugin state, then an activity row: #122.
 - `@viclafouch/oxc-config` (outside Workcell): `@tanstack/router/no-unselected-router-state` as `error` in `configs/tanstack-start.ts`. Skip `prefer-structural-sharing` under oxlint.
 
 ### re-route
 
 - `console/queries/host-status.ts`, in #122: the connection status is a fake query written with `setQueryData`; an atom in the router context fits the "Store for live state" rule.
-- `console/queries/{tickets,pull-requests}.ts`, `use-worker-ticket.ts`, `work-chips.tsx`, `pull-request-line.tsx`, a small fix with no issue: `skipToken` in place of a `''` key plus `enabled`.
-- `console/routes/_app/numbers.tsx`, a small fix with no issue: `validateSearch` with `z.object({ period: z.enum(PERIODS).catch('30d') })`.
+- `console/queries/{tickets,pull-requests}.ts`, `use-worker-ticket.ts`, `work-chips.tsx`, `pull-request-line.tsx`: `skipToken` in place of a `''` key plus `enabled`. Done.
+- `console/routes/_app/numbers.tsx`: keep the hand-written `validateSearch`. The zod schema with a catch that the Router docs teach for Zod v4 reads as a promise to the lint, as a method (`promise/prefer-await-to-then`) and as a function (`promise/valid-params`), and the commit gate refuses a suppression.
 - `core/sandbox/library-sandbox.ts`, `worker-sandbox.ts`: a listed but stopped container counts as live, and `core/sandbox/sandbox-container.ts` hard-codes the 6 GiB memory: both in #129.
 
 ### Bugs found, both in #122
@@ -94,11 +94,11 @@ Watched, no issue:
 
 - `chat/orchestrator-threads/orchestrator-threads.ts:221` posts each `TEXT_MESSAGE_CONTENT` with no `subagentRunId` filter: safe while the orchestrator has no subagents.
 
-### Non-default options to settle, a small fix with no issue
+### Non-default choices read again, all holding
 
 - `skills({ renderCatalog })` replaces `shortCatalog` (`ai-skills/src/harness.ts:312, 340`): it shows each skill description in full, as a coding agent does, since the first sentence often says what a skill does and only the next one when to use it. The worker task holds it.
-- `card-tool.ts:81` `lifetime: 'host'` (default `'session'`): none of the five reasons.
-- `github-server.ts:336-337`, `linear-tools.ts:174-175`: `allow` always equals `tools`, so the unruled-write rule never fires for these hands.
+- `chat/cards/card-tool.ts` `lifetime: 'host'`: our own plugin, not an option of a TanStack plugin. The harness docs set `'host'` for a plugin whose setup is shared by every session, and the card tool keeps no session state.
+- `github-server.ts`, `linear-tools.ts`: `allow` equals `tools` by design. The access level of the distribution already picks the writes the hand keeps, so every kept write is allowed; without `allow` they would count as unruled writes.
 
 ### keep
 
@@ -123,22 +123,21 @@ Watched, no issue:
 
 ## Upstream threads
 
-Open: TanStack/ai#2126, #2127, #2173, #2235, #2236, #2237, #2356, TanStack/pacer#312. Watched, not ours: TanStack/ai#2472 (the missing ai 1.14.0). Draft 21 still waits on a check that `sbx secret` serves any host.
+Open: TanStack/ai#2126, #2127, #2173, #2235, #2236, #2237, #2356, #2482 to #2490, TanStack/pacer#312, #321. Watched, not ours: TanStack/ai#2472 (the missing ai 1.14.0). Draft 21 still waits on a check that `sbx secret` serves any host.
 
-Drafts 1 to 31 stand, each read again in today's source. New this run, waiting for the go:
+Drafts 1 to 31 stand, each read again in today's source. Posted this run, after a check on `main` (ffba960) and a search for duplicates:
 
-32. `chat(): discover the lazy tools of a history that a middleware loads in onConfig` (`ai/src/activities/chat/tools/lazy-tool-manager.ts:72`, `chat/index.ts` `runOnConfig`). Retires the runtime part of the ai patch.
-33. `Count the summary calls of withCompaction in the session usage` (`ai-compaction/src/summarizer.ts:175-194`, `ai-harness/src/usage.ts:20-27`). Retires `summaryUsd`, `summaryCalls` and `SummaryMiddleware`.
-34. `defineActivityType().is(): accept an ACTIVITY_SNAPSHOT chunk` (`ai/src/activity-types.ts:133-139`). Retires `core/session/activities.ts`.
-35. `mcp(): give each server's SDK Client the host logger, and accept clientOptions per server` (`ai-mcp/src/harness-plugin.ts:21-56, 298, 355, 600-602`, `connector.ts:341`). Folds into draft 26. Finishes #154 for the hands.
-36. `otelMiddleware: run each tool inside the context of its execute_tool span` (`ai/src/middlewares/otel.ts:931-935`; needs a hook that wraps `execute`). Unblocks the SDK `openTelemetry` option.
-37. `MCP events: find a stored subscription by name, arguments and delivery URL before subscribing` (`ai-mcp/src/events/direct.ts`). Retires `storedSubscriptionOf` in `core/events/mcp-event-subscriptions.ts`.
-38. `client.hostEvents(): reconnect and report onConnection like events()` (`ai-harness/src/client.ts:361-369, 990-1020`). Retires the fetch wrapper of `console/lib/harness.ts` and the retry of `host-status.ts`.
-39. `view: accept a read-only source with no input members, and a describe that opens no session` (`ai-harness/src/view/index.ts:182-213`, `http.ts:543`).
-40. `Export the events of the coding plugin from a browser-safe entry` (`first-party/coding/events.ts`). Retires `console/lib/workspace-events.ts:7-21`.
-41. `question(): set the picked answers as result metadata` (`first-party/question.ts:283-290`). The console then reads `part.resultMetadata` instead of parsing text.
-42. `createMCPServer: take a logger for its McpServer and createMcpHandler` (`ai-mcp/src/server/create-server.ts:302, 491`). Low: test fakes only, until #38.
-43. TanStack/pacer: `AsyncRetryer with throwOnError: 'last' returns undefined when maxAttempts drops mid-run, and the JSDoc of throwOnError: true contradicts the code` (`pacer/dist/async-retryer.js:243-244, 314`, `async-retryer.d.ts:180-183`).
+32. Issue TanStack/ai#2490: a lazy tool discovered in a history that a middleware loads in `onConfig` is not offered again. Retires the runtime part of the ai patch.
+33. Discussion TanStack/ai#2482: count the summary calls of `withCompaction` in `session.usage()`. Retires `summaryUsd`, `summaryCalls` and `SummaryMiddleware`.
+34. Discussion TanStack/ai#2483: `defineActivityType().is()` accepts an `ACTIVITY_SNAPSHOT` chunk. Retires `core/session/activities.ts`.
+35. Discussion TanStack/ai#2484: `ai-mcp` takes a logger for the MCP SDK clients and servers it builds, and `mcp()` accepts `clientOptions` per server. Folds the old draft 42, and folds into draft 26. Finishes #154 for the hands.
+36. Already fixed by the open TanStack/ai#2429 (`execute_tool` span active while the tool runs); a comment there adds the MCP SDK case. Unblocks the SDK `openTelemetry` option once it merges.
+37. Discussion TanStack/ai#2485: MCP events `subscribe` resumes the stored subscription of the same name, arguments and delivery URL. Retires `storedSubscriptionOf`.
+38. Discussion TanStack/ai#2486: `client.hostEvents()` reconnects and reports `onConnection` like `events()`. Retires the fetch wrapper of `console/lib/harness.ts`.
+39. Discussion TanStack/ai#2487: the view accepts a read-only source with no input members, and a `describe` that opens no session.
+40. Discussion TanStack/ai#2488: the events of the coding plugin from a browser-safe entry. Retires `console/lib/workspace-events.ts:7-21`.
+41. Discussion TanStack/ai#2489: `question()` sets the picked answers as result metadata.
+43. Issue TanStack/pacer#321: `AsyncRetryer` with `throwOnError: 'last'` resolves `undefined` when `maxAttempts` drops mid-run.
 
 ## New packages
 
