@@ -1,3 +1,5 @@
+import { timeMonday } from 'd3-time'
+import { binTimeX } from '@tanstack/charts/transform/bin-time'
 import type { WorkerView } from '@workcell/core'
 import { OUTCOMES, type Outcome } from '#/constants/worker-status.ts'
 
@@ -17,10 +19,6 @@ const MINUTE_MS = 60_000
 const HOUR_MS = 3_600_000
 
 const DAY_MS = 86_400_000
-
-const WEEK_DAYS = 7
-
-const MONDAY = 1
 
 export const matchIsPeriod = (value: unknown): value is Period => {
   return PERIODS.some((period) => {
@@ -116,51 +114,32 @@ export const byModel = (tasks: readonly WorkerView[]) => {
   })
 }
 
-const startOfWeek = (time: number) => {
-  const day = new Date(time)
-  day.setHours(0, 0, 0, 0)
-  day.setDate(day.getDate() - ((day.getDay() - MONDAY + WEEK_DAYS) % WEEK_DAYS))
-
-  return day.getTime()
-}
-
-const weeksBetween = (first: number, last: number) => {
-  const weeks: number[] = []
-
-  for (
-    let week = startOfWeek(first);
-    week <= last;
-    week = startOfWeek(week + WEEK_DAYS * DAY_MS + HOUR_MS)
-  ) {
-    weeks.push(week)
-  }
-
-  return weeks
+const outcomeOrder = (outcome: Outcome) => {
+  return OUTCOMES.indexOf(outcome)
 }
 
 export const outcomesPerWeek = (
   tasks: readonly WorkerView[],
   { since, until }: { since: number; until: number }
 ) => {
-  const ends = tasks.map(endOf)
-  const first = Math.max(since, Math.min(until, ...ends))
-
-  return weeksBetween(first, until).flatMap((week) => {
-    const outcomes = tasks.flatMap((task) => {
-      return startOfWeek(endOf(task)) === week && task.outcome !== undefined
-        ? [task.outcome.value]
-        : []
+  const first = Math.max(since, Math.min(until, ...tasks.map(endOf)))
+  const ended = tasks
+    .flatMap((task) => {
+      return task.outcome === undefined
+        ? []
+        : [{ end: new Date(endOf(task)), outcome: task.outcome.value }]
+    })
+    .toSorted((left, right) => {
+      return outcomeOrder(left.outcome) - outcomeOrder(right.outcome)
     })
 
-    return OUTCOMES.map((outcome: Outcome) => {
-      return {
-        week,
-        outcome,
-        count: outcomes.filter((value) => {
-          return value === outcome
-        }).length
-      }
-    })
+  return binTimeX(ended, {
+    value: 'end',
+    interval: timeMonday,
+    by: 'outcome',
+    domain: [new Date(first), new Date(until)]
+  }).map(({ x1, outcome, value }) => {
+    return { week: x1.getTime(), outcome, count: value }
   })
 }
 

@@ -12,8 +12,7 @@ export const useWorkerTicket = ({
   lastActiveAt
 }: Pick<WorkerView, 'subject' | 'lastActiveAt'>) => {
   const ticketQuery = useQuery({
-    ...getTicketQueryOpts(subject ?? '', lastActiveAt),
-    enabled: subject !== undefined,
+    ...getTicketQueryOpts(subject, lastActiveAt),
     select: ticketOfRead
   })
 

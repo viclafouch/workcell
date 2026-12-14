@@ -31,11 +31,7 @@ type PullRequestLineProps = {
 
 export const PullRequestLine = ({ worker }: PullRequestLineProps) => {
   const pullRequestQuery = useQuery({
-    ...getPullRequestQueryOpts(
-      worker.pullRequest ?? '',
-      worker.pullRequestRevision
-    ),
-    enabled: worker.pullRequest !== undefined,
+    ...getPullRequestQueryOpts(worker.pullRequest, worker.pullRequestRevision),
     select: pullRequestOfRead
   })
 

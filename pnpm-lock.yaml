@@ -323,6 +323,9 @@ catalogs:
     '@types/d3-scale':
       specifier: 4.0.9
       version: 4.0.9
+    '@types/d3-time':
+      specifier: 3.0.4
+      version: 3.0.4
     '@types/dockerode':
       specifier: 4.0.2
       version: 4.0.2
@@ -356,6 +359,9 @@ catalogs:
     d3-scale:
       specifier: 4.0.2
       version: 4.0.2
+    d3-time:
+      specifier: 3.1.1
+      version: 3.1.1
     dockerode:
       specifier: 5.0.1
       version: 5.0.1
@@ -672,6 +678,9 @@ importers:
       d3-scale:
         specifier: 'catalog:'
         version: 4.0.2
+      d3-time:
+        specifier: 'catalog:'
+        version: 3.1.1
       lucide-react:
         specifier: 'catalog:'
         version: 1.79.0(@types/react@19.3.0)(react@19.3.1)
@@ -718,6 +727,9 @@ importers:
       '@types/d3-scale':
         specifier: 'catalog:'
         version: 4.0.9
+      '@types/d3-time':
+        specifier: 'catalog:'
+        version: 3.0.4
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
