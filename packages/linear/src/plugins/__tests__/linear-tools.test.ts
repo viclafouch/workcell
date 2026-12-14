@@ -27,6 +27,18 @@ import {
   TEST_STARTER,
   type ToolCall
 } from '@workcell/core/testing'
+import {
+  APP_CREDENTIALS,
+  fakeLinear,
+  isAppAuthorization,
+  linearHandlers,
+  resetFakeLinear,
+  revokeAppToken
+} from '#/__tests__/fake-linear.ts'
+import {
+  createLinearAppApi,
+  type LinearAppApi
+} from '#/delegation/agent-session-api.ts'
 import { LINEAR_MCP_URL, linearServer } from '#/plugins/linear-tools.ts'
 
 const LINEAR_API_KEY = 'lin_api_test_key_value'
@@ -63,7 +75,7 @@ function fakeLinearTool(name: string, inputSchema: z.ZodObject) {
   })
 }
 
-const fakeLinear = createMCPServer({
+const fakeLinearServer = createMCPServer({
   name: 'linear',
   version: '1.0.0',
   tools: [
@@ -100,15 +112,12 @@ const fakeLinear = createMCPServer({
   ]
 })
 
-const network = setupServer(
-  http.all(LINEAR_MCP_URL, ({ request }) => {
-    if (request.headers.get('authorization') !== `Bearer ${LINEAR_API_KEY}`) {
-      return new HttpResponse(null, { status: 401 })
-    }
-
-    return fakeLinear.fetch(request)
-  })
-)
+function isMcpAuthorization(authorization: string | null) {
+  return (
+    authorization === `Bearer ${LINEAR_API_KEY}` ||
+    isAppAuthorization(authorization)
+  )
+}
 
 const toolListSchema = z.array(z.object({ name: z.string() }))
 
@@ -153,18 +162,32 @@ function linearPlugins(
   })
 }
 
+function appPlugins(
+  app: LinearAppApi,
+  access: LinearAccess,
+  unruledWrite: 'ask' | 'deny'
+) {
+  return mcpServers({
+    servers: linearServer({ app, access }),
+    secrets: {},
+    unruledWrite
+  })
+}
+
 const COLLEAGUE: HarnessUser = { id: 'colleague' }
 
 type RunOptions = {
   mode?: PermissionMode
   access?: LinearAccess
   user?: HarnessUser
+  app?: LinearAppApi
 }
 
 async function runToolCall(
   toolCall: ToolCall,
-  { mode, access, user }: RunOptions = {}
+  { mode, access, user, app }: RunOptions = {}
 ) {
+  const unruledWrite = mode === 'plan' ? 'ask' : 'deny'
   const run = await runWorkerToolCall({
     hostFree,
     toolCall,
@@ -173,11 +196,9 @@ async function runToolCall(
     search: 'linear',
     metadata: WORKER_METADATA,
     plugins: [
-      ...linearPlugins(
-        access,
-        LINEAR_API_KEY,
-        mode === 'plan' ? 'ask' : 'deny'
-      ),
+      ...(app === undefined
+        ? linearPlugins(access, LINEAR_API_KEY, unruledWrite)
+        : appPlugins(app, access, unruledWrite)),
       starterOnlyGuard(isStarterIn([TEST_STARTER.id]))
     ]
   })
@@ -199,7 +220,22 @@ function comment(input: Record<string, unknown>, mode?: PermissionMode) {
   )
 }
 
-describe('the Linear tools', () => {
+function useLinearNetwork() {
+  const mcpAuthorizations: string[] = []
+  const network = setupServer(
+    ...linearHandlers,
+    http.all(LINEAR_MCP_URL, ({ request }) => {
+      const authorization = request.headers.get('authorization')
+      mcpAuthorizations.push(authorization ?? '')
+
+      if (!isMcpAuthorization(authorization)) {
+        return new HttpResponse(null, { status: 401 })
+      }
+
+      return fakeLinearServer.fetch(request)
+    })
+  )
+
   beforeAll(async () => {
     network.listen({ onUnhandledFrame: 'error' })
     hostFree = await createHostFreeSandbox()
@@ -212,8 +248,16 @@ describe('the Linear tools', () => {
 
   beforeEach(() => {
     linearCalls.length = 0
+    mcpAuthorizations.length = 0
+    resetFakeLinear()
   })
 
+  return { mcpAuthorizations }
+}
+
+const { mcpAuthorizations } = useLinearNetwork()
+
+describe('the Linear tools', () => {
   it('gives the model the Linear tools of a worker, and hides the others, in bypass mode', async () => {
     const run = await runToolCall(
       { name: 'linear_get_issue', input: { id: OWN_TICKET } },
@@ -456,5 +500,52 @@ describe('the Linear tools', () => {
     expect(modelTools).toStrictEqual([])
     expect(lines.join('\n')).toContain('"server":"linear","status":"failed"')
     expect(lines.join('\n')).not.toContain('lin_api_revoked')
+  })
+})
+
+describe('the Linear tools as the agent app', () => {
+  it('reads a ticket as the agent app, with the token of its client credentials', async () => {
+    using app = createLinearAppApi(APP_CREDENTIALS)
+
+    await runToolCall(
+      { name: 'linear_get_issue', input: { id: OWN_TICKET } },
+      { app }
+    )
+
+    expect(linearCalls).toStrictEqual([
+      { tool: 'get_issue', input: { id: OWN_TICKET } }
+    ])
+    expect(fakeLinear.tokenRequests).toHaveLength(1)
+    expect(mcpAuthorizations.every(isAppAuthorization)).toBe(true)
+  })
+
+  it('reads with a renewed app token once Linear refuses the old one, with no restart', async () => {
+    using app = createLinearAppApi(APP_CREDENTIALS)
+    const readTicket = { name: 'linear_get_issue', input: { id: OWN_TICKET } }
+
+    await runToolCall(readTicket, { app })
+    revokeAppToken()
+    await runToolCall(readTicket, { app })
+
+    expect(linearCalls).toStrictEqual([
+      { tool: 'get_issue', input: { id: OWN_TICKET } },
+      { tool: 'get_issue', input: { id: OWN_TICKET } }
+    ])
+    expect(fakeLinear.tokenRequests).toHaveLength(2)
+  })
+
+  it('reads with the app token its agent sessions already hold, with no second token', async () => {
+    using app = createLinearAppApi(APP_CREDENTIALS)
+
+    await app.delegatedSessions(['started'])
+    await runToolCall(
+      { name: 'linear_get_issue', input: { id: OWN_TICKET } },
+      { app }
+    )
+
+    expect(linearCalls).toStrictEqual([
+      { tool: 'get_issue', input: { id: OWN_TICKET } }
+    ])
+    expect(fakeLinear.tokenRequests).toHaveLength(1)
   })
 })

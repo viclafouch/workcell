@@ -238,8 +238,14 @@ export function openLinear(auth: LinearAuth) {
   const retryers = new Set<{ abort: () => void }>()
   let rateLimitedUntil = Temporal.Instant.fromEpochMilliseconds(0)
 
+  const authorizedFetch = linearFetch(auth)
   const graphql = new LinearGraphQLClient(LINEAR_GRAPHQL_URL, {
-    fetch: linearFetch(auth, REQUEST_TIMEOUT_MS)
+    fetch: async (url, init) => {
+      return authorizedFetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      })
+    }
   })
 
   const rateLimitError = () => {
@@ -317,6 +323,7 @@ export function openLinear(auth: LinearAuth) {
   return {
     request,
     linear,
+    authorizedFetch,
     [Symbol.dispose]: () => {
       for (const retryer of retryers) {
         retryer.abort()

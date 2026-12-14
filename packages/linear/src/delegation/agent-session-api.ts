@@ -187,7 +187,11 @@ function agentSessionApiOf({ request, linear }: LinearConnection) {
 export function createLinearAppApi(credentials: LinearAppCredentials) {
   const connection = openLinear(credentials)
 
-  return { ...ticketApiOf(connection), ...agentSessionApiOf(connection) }
+  return {
+    ...ticketApiOf(connection),
+    ...agentSessionApiOf(connection),
+    authorizedFetch: connection.authorizedFetch
+  }
 }
 
 export type LinearAppApi = ReturnType<typeof createLinearAppApi>

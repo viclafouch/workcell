@@ -12,6 +12,7 @@ import {
   StarterOnlyTools,
   type McpServerEntry
 } from '@workcell/core'
+import type { LinearAppApi } from '#/delegation/agent-session-api.ts'
 import {
   commentLine,
   createLine,
@@ -153,14 +154,13 @@ const RIGHTS: Record<LinearAccess, LinearRights> = {
   }
 }
 
-type LinearServerParams = {
-  secretName: string
+type LinearServerParams = ({ app: LinearAppApi } | { secretName: string }) & {
   access?: LinearAccess
 }
 
 export function linearServer({
-  secretName,
-  access = 'comment'
+  access = 'comment',
+  ...identity
 }: LinearServerParams) {
   const rights = RIGHTS[access]
   const kept = [...READ_SERVER_TOOLS, ...rights.writes]
@@ -168,7 +168,9 @@ export function linearServer({
   return {
     [SERVER_NAME]: {
       url: LINEAR_MCP_URL,
-      secretName,
+      ...('app' in identity
+        ? { fetch: identity.app.authorizedFetch }
+        : { secretName: identity.secretName }),
       tools: kept,
       allow: kept,
       plugins: [linearRules(rights)]
