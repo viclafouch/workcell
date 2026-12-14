@@ -7,19 +7,13 @@ import {
   keysInQueue,
   openPoller,
   TODO,
-  network,
+  listenToFakeLinear,
   resetFakeLinear,
   workersWithCapacity
 } from './fake-linear.ts'
 
 describe('the ticket poller under a capacity', () => {
-  beforeAll(() => {
-    network.listen({ onUnhandledFrame: 'error' })
-
-    return () => {
-      network.close()
-    }
-  })
+  beforeAll(listenToFakeLinear)
 
   beforeEach(resetFakeLinear)
 

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { NetworkReadyState } from 'msw/experimental'
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
 import { z } from 'zod'
@@ -466,7 +467,7 @@ export function revokeAppToken() {
   fakeLinear.appTokens.clear()
 }
 
-export const linearHandlers = [
+const linearHandlers = [
   http.post('https://api.linear.app/oauth/token', async ({ request }) => {
     const form = tokenRequestSchema.safeParse(
       Object.fromEntries(new URLSearchParams(await request.text()))
@@ -530,6 +531,12 @@ export const linearHandlers = [
 ]
 
 export const network = setupServer(...linearHandlers)
+
+export function listenToFakeLinear() {
+  if (network.readyState === NetworkReadyState.DISABLED) {
+    network.listen({ onUnhandledFrame: 'error' })
+  }
+}
 
 export function stateOf(identifier: string | undefined) {
   return findTicket(uuidOf(identifier))?.state.id

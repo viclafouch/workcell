@@ -95,9 +95,9 @@ async function startWorkerInHeldSetup(agent: OpenedWorkers, held: HeldSetup) {
       .poll(async () => {
         const setup = await setupOf(agent, worker.threadId)
 
-        return setup?.elapsedMs
+        return setup?.step === 'setup' && setup.elapsedMs > SETUP_HOLD_MS
       })
-      .toBeGreaterThan(SETUP_HOLD_MS)
+      .toBe(true)
 
     return { worker, setupView: await viewOf(agent, worker.threadId) }
   } finally {

@@ -33,10 +33,15 @@ async function passOn(
 ) {
   if (body.upstream !== null) {
     if (!body.upstream.write(chunk)) {
+      const settled = new AbortController()
+      const { signal } = settled
+
       await Promise.race([
-        once(body.upstream, 'drain'),
-        once(body.upstream, 'close')
-      ])
+        once(body.upstream, 'drain', { signal }),
+        once(body.upstream, 'close', { signal })
+      ]).finally(() => {
+        settled.abort()
+      })
     }
 
     return
