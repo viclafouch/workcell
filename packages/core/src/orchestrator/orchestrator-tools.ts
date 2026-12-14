@@ -9,29 +9,38 @@ import type { IsStarter } from '#/host/allowed-senders.ts'
 import {
   freePlacesLine,
   inLineRefusal,
-  NO_LIVE_WORKER,
   NO_QUEUED_TICKET,
   ORCHESTRATOR_TOOLS_TEXT,
   queuedLine,
   repositoryChoice,
   senderPrompt,
   STARTER_RULE,
-  waysInPrompt,
-  workerLine
+  waysInPrompt
 } from '#/prompts/orchestrator.ts'
 import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
-import { NoFreePlaceError, type Workers } from '#/workers/workers.ts'
+import { workerViewSchema } from '#/workers/worker-view.ts'
+import type { Workers } from '#/workers/workers.ts'
 import type { WaysIn } from './ways-in.ts'
 
 const TOOLS_PLUGIN = 'workcell/orchestrator-tools'
 
-const LIST_WORKERS = 'list_workers'
+const LIST_WORKERS = 'list_workers' as const
 
 const LIST_QUEUE = 'list_queue'
 
-const WORKER_ACTIONS = ['start_worker', 'message_worker', 'stop_worker']
+export const WORKER_TOOL_NAMES = [
+  LIST_WORKERS,
+  'start_worker',
+  'message_worker',
+  'stop_worker',
+  'answer_worker'
+] as const
 
-type OrchestratorToolsParams = {
+const WORKER_ACTIONS = WORKER_TOOL_NAMES.filter((name) => {
+  return name !== LIST_WORKERS
+})
+
+type WorkerToolsParams = {
   workers: Workers
   waysIn: WaysIn
   viewWorkers: ViewWorkers
@@ -40,6 +49,27 @@ type OrchestratorToolsParams = {
 }
 
 type LiveWorkers = Awaited<ReturnType<Workers['listWorkers']>>
+
+const workerSummarySchema = workerViewSchema.pick({
+  threadId: true,
+  name: true,
+  repository: true,
+  topic: true,
+  subject: true,
+  phase: true,
+  command: true,
+  spentUsd: true,
+  budgetUsd: true,
+  branch: true,
+  pullRequest: true,
+  waits: true,
+  outcome: true
+})
+
+const workerHandleSchema = workerSummarySchema.pick({
+  threadId: true,
+  name: true
+})
 
 function busyLine(workers: LiveWorkers, subject: string | undefined) {
   const busy = workers.find((worker) => {
@@ -52,16 +82,16 @@ function busyLine(workers: LiveWorkers, subject: string | undefined) {
 }
 
 function starterOnlyRefusal(action: string) {
-  return `The user of this message may not ${action}. ${STARTER_RULE}`
+  return `The user of this message may not ${action}. ${STARTER_RULE} Ask an allowed starter to do it.`
 }
 
-export function orchestratorTools({
+export function workerTools({
   workers,
   waysIn,
   viewWorkers,
   isStarter,
   repositories
-}: OrchestratorToolsParams) {
+}: WorkerToolsParams) {
   const liveWorkerNamed = async (name: string) => {
     const live = await workers.listWorkers()
     const worker = live.find((candidate) => {
@@ -77,22 +107,229 @@ export function orchestratorTools({
     return worker
   }
 
+  const listWorkers = toolDefinition({
+    name: LIST_WORKERS,
+    description: ORCHESTRATOR_TOOLS_TEXT.listWorkers,
+    replay: 'safe',
+    inputSchema: z.object({}),
+    outputSchema: z.object({ workers: z.array(workerSummarySchema) }),
+    metadata: {
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      }
+    }
+  }).server(async () => {
+    const views = await viewWorkers()
+
+    return {
+      workers: views.map((view) => {
+        return workerSummarySchema.parse(view)
+      })
+    }
+  })
+
+  const startWorker = toolDefinition({
+    name: 'start_worker',
+    description: ORCHESTRATOR_TOOLS_TEXT.startWorker,
+    replay: 'safe',
+    inputSchema: z.object({
+      repository: z.string().describe(repositoryChoice(repositories)),
+      task: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.task),
+      subject: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.subject)
+    }),
+    outputSchema: z.object({
+      worker: workerHandleSchema.extend({
+        repository: z.string(),
+        subject: z.string().optional()
+      }),
+      isNew: z.boolean(),
+      budgetUsd: z.number().optional()
+    }),
+    metadata: {
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false
+      }
+    }
+  }).server<HarnessRunContext>(
+    async ({ repository, task, subject }, { context, toolCallId }) => {
+      const starter = context.run.user
+
+      if (!isStarter(starter)) {
+        const live = await workers.listWorkers()
+
+        throw new Error(
+          `${starterOnlyRefusal('start work')}${busyLine(live, subject)}`
+        )
+      }
+
+      const queued = await waysIn.queued()
+      const inLine = queued.find(({ ticket }) => {
+        return ticket.key === subject
+      })
+
+      if (inLine !== undefined) {
+        throw new Error(inLineRefusal(subject, inLine.tracker))
+      }
+
+      const { threadId, name, isNew } = await workers.startWorker({
+        starter,
+        repository,
+        task,
+        subject,
+        originThreadId: context.run.threadId,
+        inputId: context.run.idempotencyKey('start_worker', toolCallId)
+      })
+      const views = await viewWorkers()
+      const view = views.find((candidate) => {
+        return candidate.threadId === threadId
+      })
+
+      return {
+        worker: { threadId, name, repository, subject },
+        isNew,
+        budgetUsd: view?.budgetUsd
+      }
+    }
+  )
+
+  const messageWorker = toolDefinition({
+    name: 'message_worker',
+    description: ORCHESTRATOR_TOOLS_TEXT.messageWorker,
+    replay: 'safe',
+    inputSchema: z.object({
+      name: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.name),
+      message: z.string()
+    }),
+    outputSchema: z.object({ worker: workerHandleSchema }),
+    metadata: {
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false
+      }
+    }
+  }).server<HarnessRunContext>(
+    async ({ name, message }, { context, toolCallId }) => {
+      const sender = context.run.user
+
+      if (!isStarter(sender)) {
+        throw new Error(starterOnlyRefusal('steer a worker'))
+      }
+
+      const worker = await liveWorkerNamed(name)
+      await workers.messageWorker({
+        threadId: worker.threadId,
+        sender,
+        inputId: context.run.idempotencyKey('message_worker', toolCallId),
+        message
+      })
+
+      return { worker: { threadId: worker.threadId, name: worker.name } }
+    }
+  )
+
+  const stopWorker = toolDefinition({
+    name: 'stop_worker',
+    description: ORCHESTRATOR_TOOLS_TEXT.stopWorker,
+    inputSchema: z.object({
+      name: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.name)
+    }),
+    outputSchema: z.object({
+      worker: workerHandleSchema,
+      stopped: z.boolean()
+    }),
+    metadata: {
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      }
+    }
+  }).server<HarnessRunContext>(async ({ name }, { context }) => {
+    const { user } = context.run
+
+    if (!isStarter(user)) {
+      throw new Error(starterOnlyRefusal('stop a worker'))
+    }
+
+    const worker = await liveWorkerNamed(name)
+    const stopped = await workers.stopWorker({
+      threadId: worker.threadId,
+      user
+    })
+
+    return {
+      worker: { threadId: worker.threadId, name: worker.name },
+      stopped
+    }
+  })
+
+  const answerWorker = toolDefinition({
+    name: 'answer_worker',
+    description: ORCHESTRATOR_TOOLS_TEXT.answerWorker,
+    inputSchema: z.object({
+      name: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.name),
+      waitId: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.waitId),
+      answer: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.answer)
+    }),
+    outputSchema: z.object({
+      worker: workerHandleSchema,
+      answered: z.boolean()
+    }),
+    metadata: {
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      }
+    }
+  }).server<HarnessRunContext>(
+    async ({ name, waitId, answer }, { context }) => {
+      const { user } = context.run
+
+      if (!isStarter(user)) {
+        throw new Error(starterOnlyRefusal('answer a worker'))
+      }
+
+      const worker = await liveWorkerNamed(name)
+      const answered = await workers.answerWait({
+        threadId: worker.threadId,
+        waitId,
+        person: user,
+        answer
+      })
+
+      return {
+        worker: { threadId: worker.threadId, name: worker.name },
+        answered
+      }
+    }
+  )
+
+  return [listWorkers, startWorker, messageWorker, stopWorker, answerWorker]
+}
+
+type OrchestratorToolsParams = Pick<
+  WorkerToolsParams,
+  'workers' | 'waysIn' | 'isStarter'
+>
+
+export function orchestratorTools({
+  workers,
+  waysIn,
+  isStarter
+}: OrchestratorToolsParams) {
   return definePlugin({
     name: TOOLS_PLUGIN,
     setup: () => {
-      const listWorkers = toolDefinition({
-        name: LIST_WORKERS,
-        description: ORCHESTRATOR_TOOLS_TEXT.listWorkers,
-        replay: 'safe',
-        inputSchema: z.object({})
-      }).server(async () => {
-        const views = await viewWorkers()
-
-        return views.length === 0
-          ? NO_LIVE_WORKER
-          : views.map(workerLine).join('\n')
-      })
-
       const listQueue = toolDefinition({
         name: LIST_QUEUE,
         description: ORCHESTRATOR_TOOLS_TEXT.listQueue,
@@ -112,111 +349,8 @@ export function orchestratorTools({
         ].join('\n')
       })
 
-      const startWorker = toolDefinition({
-        name: 'start_worker',
-        description: ORCHESTRATOR_TOOLS_TEXT.startWorker,
-        replay: 'safe',
-        inputSchema: z.object({
-          repository: z.string().describe(repositoryChoice(repositories)),
-          task: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.task),
-          subject: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.subject)
-        })
-      }).server<HarnessRunContext>(
-        async ({ repository, task, subject }, { context, toolCallId }) => {
-          const starter = context.run.user
-
-          if (!isStarter(starter)) {
-            const live = await workers.listWorkers()
-
-            return `${starterOnlyRefusal('start work')}${busyLine(live, subject)}`
-          }
-
-          const queued = await waysIn.queued()
-          const inLine = queued.find(({ ticket }) => {
-            return ticket.key === subject
-          })
-
-          if (inLine !== undefined) {
-            return inLineRefusal(subject, inLine.tracker)
-          }
-
-          try {
-            const { name, isNew } = await workers.startWorker({
-              starter,
-              repository,
-              task,
-              subject,
-              originThreadId: context.run.threadId,
-              inputId: context.run.idempotencyKey('start_worker', toolCallId)
-            })
-
-            return isNew
-              ? `${name} starts the task on ${repository}.`
-              : `${name} already works on this task.`
-          } catch (error) {
-            if (error instanceof NoFreePlaceError) {
-              return error.message
-            }
-
-            throw error
-          }
-        }
-      )
-
-      const messageWorker = toolDefinition({
-        name: 'message_worker',
-        description: ORCHESTRATOR_TOOLS_TEXT.messageWorker,
-        replay: 'safe',
-        inputSchema: z.object({
-          name: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.name),
-          message: z.string()
-        })
-      }).server<HarnessRunContext>(
-        async ({ name, message }, { context, toolCallId }) => {
-          const sender = context.run.user
-
-          if (!isStarter(sender)) {
-            return starterOnlyRefusal('steer a worker')
-          }
-
-          const worker = await liveWorkerNamed(name)
-          await workers.messageWorker({
-            threadId: worker.threadId,
-            sender,
-            inputId: context.run.idempotencyKey('message_worker', toolCallId),
-            message
-          })
-
-          return `${worker.name} got the message.`
-        }
-      )
-
-      const stopWorker = toolDefinition({
-        name: 'stop_worker',
-        description: ORCHESTRATOR_TOOLS_TEXT.stopWorker,
-        inputSchema: z.object({
-          name: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.name)
-        })
-      }).server<HarnessRunContext>(async ({ name }, { context }) => {
-        const { user } = context.run
-
-        if (!isStarter(user)) {
-          return starterOnlyRefusal('stop a worker')
-        }
-
-        const worker = await liveWorkerNamed(name)
-        const stopped = await workers.stopWorker({
-          threadId: worker.threadId,
-          user
-        })
-
-        return stopped
-          ? `${worker.name} stopped its turn.`
-          : `${worker.name} runs no turn now, so nothing stopped.`
-      })
-
       return {
-        tools: [listWorkers, listQueue, startWorker, messageWorker, stopWorker],
+        tools: [listQueue],
         prompts: [
           ...(waysIn.facts().length === 0
             ? []

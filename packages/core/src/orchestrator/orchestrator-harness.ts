@@ -36,7 +36,11 @@ import {
 import { WEB_FETCH_RULE } from '#/workers/permission-rules.ts'
 import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
 import type { Workers } from '#/workers/workers.ts'
-import { orchestratorTools } from './orchestrator-tools.ts'
+import {
+  orchestratorTools,
+  WORKER_TOOL_NAMES,
+  workerTools
+} from './orchestrator-tools.ts'
 import { starterOnlyGuard } from './starter-only-tools.ts'
 import type { WaysIn } from './ways-in.ts'
 
@@ -123,6 +127,14 @@ export function defineOrchestratorHarness({
     ],
     durability: AGENT_DURABILITY,
     lazyToolsConfig: { catalog: 'search' },
+    tools: workerTools({
+      workers,
+      waysIn,
+      viewWorkers,
+      isStarter,
+      repositories
+    }),
+    expose: { tools: [...WORKER_TOOL_NAMES] },
     plugins: () => {
       return [
         durableCompaction(compactionAdapter),
@@ -131,13 +143,7 @@ export function defineOrchestratorHarness({
         workspaceTools({ workspace: library.workspace }),
         boundToolOutput(),
         libraryMap(library.map),
-        orchestratorTools({
-          workers,
-          waysIn,
-          viewWorkers,
-          isStarter,
-          repositories
-        }),
+        orchestratorTools({ workers, waysIn, isStarter }),
         starterOnlyGuard(isStarter),
         orchestratorSkills,
         usage({ model: pricing.modelCost }),

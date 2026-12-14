@@ -3,6 +3,7 @@ import type { ReadableSpan } from '@opentelemetry/sdk-trace'
 import type { ModelMessage, TextOptions } from '@tanstack/ai'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
 import { createModelPricing } from '#/budget/pricing.ts'
+import { HOST_USER } from '#/host/access.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import { subagentRunsOf } from '#/workers/subagent.ts'
@@ -149,6 +150,7 @@ describe('the subagents of a worker', () => {
     })
     await worker.firstTurn
     const view = await agent.host.observe(agent.harness, {
+      user: HOST_USER,
       threadId: worker.threadId
     })
 

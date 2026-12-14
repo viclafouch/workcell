@@ -2,6 +2,7 @@ import type { HarnessHost } from '@tanstack/ai-harness'
 import { scrubSecrets } from '@tanstack/ai/byok'
 import { capUsdOf, spentUsdOf, type ModelPricing } from '#/budget/budget.ts'
 import type { BudgetLimits } from '#/budget/limits.ts'
+import { HOST_USER } from '#/host/access.ts'
 import type { WorkerHarness } from './harness.ts'
 import type { WorkerLifecycle } from './lifecycle.ts'
 import { listedWorkerOf, type ListedWorker } from './live-workers.ts'
@@ -57,7 +58,7 @@ export function createWorkerView({
 
   const viewOf = async (worker: ListedWorker) => {
     const { threadId } = worker
-    const observed = await host.observe(harness, { threadId })
+    const observed = await host.observe(harness, { user: HOST_USER, threadId })
     const { pendingWaits, plugins, usage } = await observed.snapshot()
 
     return workerViewOf({
@@ -79,7 +80,7 @@ export function createWorkerView({
   }
 
   const viewWorker = async (threadId: string) => {
-    const entry = await host.sessions.get({ threadId })
+    const entry = await host.sessions.get({ user: HOST_USER, threadId })
     const worker =
       entry?.harness === harness.name ? listedWorkerOf(entry) : undefined
 

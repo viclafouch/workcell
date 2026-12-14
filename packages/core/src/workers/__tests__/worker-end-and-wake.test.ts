@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
+import { HOST_USER } from '#/host/access.ts'
 import { FILES_ANSWER } from '#/prompts/worker.ts'
 import { destroySandboxesUnder } from '#/testing/sandboxes-under-keys.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
@@ -168,7 +169,7 @@ describe('the end of a worker from the host', () => {
 
     await expect(agent.workers.finishWorker(finish)).resolves.toBe(true)
     await expect(
-      agent.host.sessions.get({ threadId: worker.threadId })
+      agent.host.sessions.get({ user: HOST_USER, threadId: worker.threadId })
     ).resolves.toMatchObject({
       archived: true,
       metadata: { report: 'Merged.' }
@@ -235,6 +236,7 @@ describe('a host stop', () => {
     await expect
       .poll(async () => {
         const view = await restarted.host.observe(restarted.harness, {
+          user: HOST_USER,
           threadId: worker.threadId
         })
 
@@ -291,7 +293,10 @@ describe('the wake of a worker', () => {
       ...wake,
       message: 'The required check lint failed, in the words of a new host.'
     })
-    const view = await restarted.host.observe(restarted.harness, { threadId })
+    const view = await restarted.host.observe(restarted.harness, {
+      user: HOST_USER,
+      threadId
+    })
     const transcript = await view.transcript()
 
     expect(restarted.model.state.callCount).toBe(0)
@@ -457,7 +462,10 @@ describe('the thread of a worker', () => {
 
     await using restarted = await openWorkers(url, [{ text: 'Again.' }])
     await restarted.workers.messageWorker(steer)
-    const view = await restarted.host.observe(restarted.harness, { threadId })
+    const view = await restarted.host.observe(restarted.harness, {
+      user: HOST_USER,
+      threadId
+    })
     const transcript = await view.transcript()
 
     expect(restarted.model.state.callCount).toBe(0)
@@ -547,7 +555,10 @@ describe('the thread of a worker', () => {
     const stop = { threadId, user: TEST_STARTER }
 
     await expect(restarted.workers.stopWorker(stop)).resolves.toBe(true)
-    const view = await restarted.host.observe(restarted.harness, { threadId })
+    const view = await restarted.host.observe(restarted.harness, {
+      user: HOST_USER,
+      threadId
+    })
     await expect
       .poll(() => {
         return view.snapshot()

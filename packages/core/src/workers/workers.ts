@@ -6,6 +6,7 @@ import type {
   PermissionMode
 } from '@tanstack/ai-harness'
 import { InMemoryLockStore } from '@tanstack/ai/locks'
+import { HOST_USER } from '#/host/access.ts'
 import { refusalOf, type IsStarter } from '#/host/allowed-senders.ts'
 import { logMcpServerChanges } from '#/host/mcp-server-log.ts'
 import type { MessageReader } from '#/inputs/message-files.ts'
@@ -25,9 +26,11 @@ import {
 } from './live-workers.ts'
 import {
   answerWorkerApproval,
+  answerWorkerWait,
   sendWorkerMessage,
   stopWorkerTurn,
   submitInput,
+  type AnswerWaitParams,
   type MessageWorkerParams,
   type StopWorkerParams,
   type WorkerApproval
@@ -82,6 +85,8 @@ export type WorkerFinish = {
   intervention?: NewIntervention
 }
 
+type CancelWorkerParams = { threadId: string; person: HarnessUser }
+
 export type UpdateWorkerParams = {
   threadId: string
   metadata: Readonly<Record<string, unknown>>
@@ -100,6 +105,34 @@ export class NoFreePlaceError extends Error {
     this.capacity = capacity
     this.holders = holders
   }
+}
+
+async function cancelWorkerTask(
+  options: Pick<WorkersOptions, 'host' | 'harness' | 'lifecycle'>,
+  { threadId, person }: CancelWorkerParams
+) {
+  const finish: WorkerFinish = {
+    threadId,
+    report: `${person.id} cancelled the task.`,
+    outcome: { value: 'blocked', cause: `cancelled by ${person.id}` },
+    intervention: { id: cancelIdOf(threadId), kind: 'stop', by: person.id }
+  }
+  await stopWorkerTurn(options, { threadId, user: person })
+
+  if (await finishIdleWorker(options, finish)) {
+    return
+  }
+
+  await using session = await options.host.open(options.harness, {
+    user: HOST_USER,
+    threadId
+  })
+  await session.whenIdle()
+  await finishIdleWorker(options, finish)
+}
+
+export function cancelIdOf(threadId: string) {
+  return `cancel:${threadId}`
 }
 
 function refuseSecondWorker(
@@ -213,14 +246,14 @@ async function finishIdleWorker(
   }: Pick<WorkersOptions, 'host' | 'harness' | 'lifecycle'>,
   { threadId, report, outcome, intervention }: WorkerFinish
 ) {
-  const view = await host.observe(harness, { threadId })
+  const view = await host.observe(harness, { user: HOST_USER, threadId })
   const { status, usage, plugins } = await view.snapshot()
 
   if (status === 'running' || lifecycle.isQueued(threadId)) {
     return false
   }
 
-  const entry = await host.sessions.get({ threadId })
+  const entry = await host.sessions.get({ user: HOST_USER, threadId })
   const worker = entry === undefined ? undefined : listedWorkerOf(entry)
 
   if (worker === undefined || entry?.archived === true) {
@@ -234,7 +267,12 @@ async function finishIdleWorker(
     intervention,
     spending: { usage, plugins },
     updateIndexEntry: async (update) => {
-      return host.sessions.update({ harness, threadId, update })
+      return host.sessions.update({
+        user: HOST_USER,
+        harness,
+        threadId,
+        update
+      })
     }
   })
 
@@ -259,6 +297,7 @@ export function createWorkers({
 
   const readWorkers = async (withArchived = false): Promise<ListedWorker[]> => {
     const { entries } = await host.sessions.list({
+      user: HOST_USER,
       harness: harness.name,
       withArchived
     })
@@ -270,6 +309,7 @@ export function createWorkers({
 
   const readFinishedWorkers = async (since: Temporal.Instant) => {
     const { entries } = await host.sessions.list({
+      user: HOST_USER,
       harness: harness.name,
       withArchived: true
     })
@@ -296,6 +336,24 @@ export function createWorkers({
 
     return workers.find((worker) => {
       return worker.inputId === inputId
+    })
+  }
+
+  const findSameTask = async ({
+    starter,
+    repository,
+    task,
+    subject
+  }: WorkerTask) => {
+    const workers = await readWorkers()
+
+    return workers.find((worker) => {
+      return (
+        worker.starterId === starter.id &&
+        worker.repository === repository &&
+        worker.task === task &&
+        worker.subject === subject
+      )
     })
   }
 
@@ -356,7 +414,7 @@ export function createWorkers({
         : session.runCommand({ name: entrySkill, input: task, inputId }))
     } catch (error) {
       await session.close()
-      await host.sessions.delete({ threadId })
+      await host.sessions.delete({ user: HOST_USER, threadId })
       throw error
     }
 
@@ -381,7 +439,10 @@ export function createWorkers({
 
     const opening = await locks.withLock(WORKERS_LOCK, async () => {
       const started =
-        inputId === undefined ? undefined : await findWorkerOfInput(inputId)
+        inputId === undefined
+          ? await findSameTask(workerTask)
+          : ((await findWorkerOfInput(inputId)) ??
+            (await findSameTask(workerTask)))
 
       return started === undefined
         ? { opened: await openNamedWorker(workerTask) }
@@ -402,7 +463,10 @@ export function createWorkers({
 
     return Promise.all(
       workers.map(async (worker) => {
-        const view = await host.observe(harness, { threadId: worker.threadId })
+        const view = await host.observe(harness, {
+          user: HOST_USER,
+          threadId: worker.threadId
+        })
         const { status } = await view.snapshot()
         const liveStatus = lifecycle.isQueued(worker.threadId)
           ? 'queued'
@@ -419,7 +483,7 @@ export function createWorkers({
     message,
     delivery
   }: WakeWorkerParams) => {
-    const entry = await host.sessions.get({ threadId })
+    const entry = await host.sessions.get({ user: HOST_USER, threadId })
     const owner = entry?.members.find(({ role }) => {
       return role === 'owner'
     })
@@ -445,6 +509,7 @@ export function createWorkers({
 
   const updateWorker = async ({ threadId, metadata }: UpdateWorkerParams) => {
     await host.sessions.update({
+      user: HOST_USER,
       harness,
       threadId,
       update: (current) => {
@@ -491,7 +556,13 @@ export function createWorkers({
     updateWorker,
     messageWorker,
     answerApproval,
+    answerWait: async (answer: AnswerWaitParams) => {
+      return answerWorkerWait({ host, harness, readMessage }, answer)
+    },
     stopWorker,
+    cancelWorker: async (cancel: CancelWorkerParams) => {
+      return cancelWorkerTask({ host, harness, lifecycle }, cancel)
+    },
     recordIntervention: recordWorkerIntervention,
     recover
   }

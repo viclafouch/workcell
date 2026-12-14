@@ -6,6 +6,7 @@ import {
   type HarnessHost
 } from '@tanstack/ai-harness'
 import {
+  HOST_USER,
   joinCutOffAnswer,
   pausedInterrupts,
   todosOf,
@@ -286,6 +287,7 @@ function postLineOnce({
       message: { markdown: line }
     })
     await host.sessions.update({
+      user: HOST_USER,
       harness,
       threadId,
       update: (entry) => {

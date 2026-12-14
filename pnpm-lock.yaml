@@ -188,6 +188,9 @@ catalogs:
     '@modelcontextprotocol/client':
       specifier: 2.5.0
       version: 2.5.0
+    '@modelcontextprotocol/ext-tasks':
+      specifier: 0.2.3
+      version: 0.2.3
     '@modelcontextprotocol/server':
       specifier: 2.5.0
       version: 2.5.0
@@ -464,6 +467,7 @@ catalogs:
 
 patchedDependencies:
   '@tanstack/ai-harness@0.8.0': 0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189
+  '@tanstack/ai-mcp@1.4.0': b9c966147ea7b7163d19cd7ac16305c4bb6e191f05c7a859cf34f2e22c692a46
   '@tanstack/ai-sandbox@1.7.2': e5dfb6ef11abdc163476266876dbd820b48f3b766df34b27b6c5b5521191398c
   '@tanstack/ai-skills@1.0.7': b47fac19452956e6c4b8b60dde1c4d59fb48371efdf9cd9e498732626034f841
   '@tanstack/ai@1.13.1': d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0
@@ -790,6 +794,12 @@ importers:
       '@modelcontextprotocol/client':
         specifier: 'catalog:'
         version: 2.5.0
+      '@modelcontextprotocol/ext-tasks':
+        specifier: 'catalog:'
+        version: 0.2.3(@modelcontextprotocol/client@2.5.0)
+      '@modelcontextprotocol/server':
+        specifier: 'catalog:'
+        version: 2.5.0
       '@peculiar/x509':
         specifier: 'catalog:'
         version: 3.1.0(@peculiar/asn1-schema@3.1.0(asn1js@4.1.0))(asn1js@4.1.0)
@@ -815,9 +825,6 @@ importers:
         specifier: 'catalog:'
         version: 8.14.0
     devDependencies:
-      '@modelcontextprotocol/server':
-        specifier: 'catalog:'
-        version: 2.5.0
       '@opentelemetry/api':
         specifier: 'catalog:'
         version: 1.10.0
@@ -835,10 +842,10 @@ importers:
         version: 0.8.0(patch_hash=0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))
       '@tanstack/ai-harness-cli':
         specifier: 'catalog:'
-        version: 0.1.7(c7deeab1c87a3ef85f496ebaa39c271f)
+        version: 0.1.7(4f98e8782363469b7caa3391f3c82342)
       '@tanstack/ai-mcp':
         specifier: 'catalog:'
-        version: 1.4.0(@opentelemetry/api@1.10.0)(@tanstack/ai-harness@0.8.0(patch_hash=0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7)))(zod@4.6.7)
+        version: 1.4.0(patch_hash=b9c966147ea7b7163d19cd7ac16305c4bb6e191f05c7a859cf34f2e22c692a46)(@opentelemetry/api@1.10.0)(@tanstack/ai-harness@0.8.0(patch_hash=0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7)))(zod@4.6.7)
       '@tanstack/ai-persistence':
         specifier: 'catalog:'
         version: 1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))
@@ -975,7 +982,7 @@ importers:
         version: 0.8.0(patch_hash=0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))
       '@tanstack/ai-mcp':
         specifier: 'catalog:'
-        version: 1.4.0(@opentelemetry/api@1.10.0)(@tanstack/ai-harness@0.8.0(patch_hash=0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7)))(zod@4.6.7)
+        version: 1.4.0(patch_hash=b9c966147ea7b7163d19cd7ac16305c4bb6e191f05c7a859cf34f2e22c692a46)(@opentelemetry/api@1.10.0)(@tanstack/ai-harness@0.8.0(patch_hash=0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7)))(zod@4.6.7)
       '@tanstack/ai-persistence':
         specifier: 'catalog:'
         version: 1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))
@@ -1106,7 +1113,7 @@ importers:
         version: 0.8.0(patch_hash=0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))
       '@tanstack/ai-mcp':
         specifier: 'catalog:'
-        version: 1.4.0(@opentelemetry/api@1.10.0)(@tanstack/ai-harness@0.8.0(patch_hash=0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7)))(zod@4.6.7)
+        version: 1.4.0(patch_hash=b9c966147ea7b7163d19cd7ac16305c4bb6e191f05c7a859cf34f2e22c692a46)(@opentelemetry/api@1.10.0)(@tanstack/ai-harness@0.8.0(patch_hash=0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7)))(zod@4.6.7)
       '@tanstack/ai-persistence':
         specifier: 'catalog:'
         version: 1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))
@@ -1605,6 +1612,14 @@ packages:
   '@modelcontextprotocol/core@2.5.0':
     resolution: {integrity: sha512-rnEcZtyZm/TLb0jmeeHpq4vRGFqUWjwx/6Jrlp3Bd41xAIDD6V27h8E+551bI6NjRIBybN74dUA5rWdKlKeD4A==}
     engines: {node: '>=20'}
+
+  '@modelcontextprotocol/ext-tasks@0.2.3':
+    resolution: {integrity: sha512-MZKxyGKXDyZuc54GlnvzYBecBAlKNlYI/WgrTuIXLKV6h3ebDZU2sTpQpe7kKgKLJz0TTDIxmnM7HAmXL0GOcA==}
+    peerDependencies:
+      '@modelcontextprotocol/client': ^2.2.0
+    peerDependenciesMeta:
+      '@modelcontextprotocol/client':
+        optional: true
 
   '@modelcontextprotocol/server@2.5.0':
     resolution: {integrity: sha512-+dFfxiExDbgLF9rvHgEHbgXUwtl2aGjHNcnPZpnlakm8CSqGj6a47tOJhHAvyk2dwiwZurvtszEtmfrfn3iI5g==}
@@ -7050,6 +7065,12 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
+  '@modelcontextprotocol/ext-tasks@0.2.3(@modelcontextprotocol/client@2.5.0)':
+    dependencies:
+      zod: 4.6.7
+    optionalDependencies:
+      '@modelcontextprotocol/client': 2.5.0
+
   '@modelcontextprotocol/server@2.5.0':
     dependencies:
       '@modelcontextprotocol/core': 2.5.0
@@ -8054,12 +8075,12 @@ snapshots:
     dependencies:
       '@tanstack/devtools-event-client': 0.4.4
 
-  '@tanstack/ai-harness-cli@0.1.7(c7deeab1c87a3ef85f496ebaa39c271f)':
+  '@tanstack/ai-harness-cli@0.1.7(4f98e8782363469b7caa3391f3c82342)':
     dependencies:
       '@tanstack/ai': 1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7)
       '@tanstack/ai-harness': 0.8.0(patch_hash=0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))
     optionalDependencies:
-      '@tanstack/ai-mcp': 1.4.0(@opentelemetry/api@1.10.0)(@tanstack/ai-harness@0.8.0(patch_hash=0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7)))(zod@4.6.7)
+      '@tanstack/ai-mcp': 1.4.0(patch_hash=b9c966147ea7b7163d19cd7ac16305c4bb6e191f05c7a859cf34f2e22c692a46)(@opentelemetry/api@1.10.0)(@tanstack/ai-harness@0.8.0(patch_hash=0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7)))(zod@4.6.7)
 
   '@tanstack/ai-harness@0.8.0(patch_hash=0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))':
     dependencies:
@@ -8070,7 +8091,7 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
 
-  '@tanstack/ai-mcp@1.4.0(@opentelemetry/api@1.10.0)(@tanstack/ai-harness@0.8.0(patch_hash=0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7)))(zod@4.6.7)':
+  '@tanstack/ai-mcp@1.4.0(patch_hash=b9c966147ea7b7163d19cd7ac16305c4bb6e191f05c7a859cf34f2e22c692a46)(@opentelemetry/api@1.10.0)(@tanstack/ai-harness@0.8.0(patch_hash=0a194a0da33c9369c8669ad84a11ccdbb274db0ea25f9226006232846c9a8189)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7)))(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/client': 2.5.0
       '@modelcontextprotocol/server': 2.5.0

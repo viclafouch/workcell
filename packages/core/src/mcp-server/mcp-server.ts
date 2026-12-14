@@ -1,0 +1,87 @@
+import type { AnyHarness, HarnessHost, HarnessUser } from '@tanstack/ai-harness'
+import { createHarnessMcpServer } from '@tanstack/ai-mcp/harness'
+import { mcpThreadOf } from '#/host/allowed-senders.ts'
+import { StartRefusalError } from '#/host/start-refusal.ts'
+import { MCP_SERVER_INSTRUCTIONS } from '#/prompts/mcp-server.ts'
+import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
+import { MCP_SERVER_IDENTITY } from './server-card.ts'
+import { workerTasks } from './worker-tasks.ts'
+
+export type McpServerOptions = {
+  tokens: Readonly<Record<string, string>>
+}
+
+export class McpTokenMissingError extends StartRefusalError {
+  constructor(secretName: string) {
+    super(
+      `The MCP server of the host names the token ${secretName}, and the host holds no secret of that name. Store it in the secret store of the host, then start again.`,
+      { secretName }
+    )
+    this.name = 'McpTokenMissingError'
+  }
+}
+
+export function mcpPeople(
+  { tokens }: McpServerOptions,
+  secrets: Readonly<Record<string, string>>
+) {
+  const people = new Map(
+    Object.entries(tokens).map(([secretName, personId]) => {
+      const token = secrets[secretName]
+
+      if (token === undefined) {
+        throw new McpTokenMissingError(secretName)
+      }
+
+      return [token, { id: personId }]
+    })
+  )
+
+  return (token: string): HarnessUser | undefined => {
+    return people.get(token)
+  }
+}
+
+type OpenMcpServerParams = {
+  mcp: McpServerOptions | undefined
+  orchestrator: { harness: AnyHarness } | undefined
+  host: HarnessHost
+  workers: Parameters<typeof workerTasks>[0]['workers']
+  viewWorkers: ViewWorkers
+}
+
+export async function openMcpServer({
+  mcp,
+  orchestrator,
+  host,
+  workers,
+  viewWorkers
+}: OpenMcpServerParams) {
+  if (mcp === undefined || orchestrator === undefined) {
+    return
+  }
+
+  return createHarnessMcpServer({
+    host,
+    harness: orchestrator.harness,
+    name: MCP_SERVER_IDENTITY.name,
+    version: MCP_SERVER_IDENTITY.version,
+    instructions: MCP_SERVER_INSTRUCTIONS,
+    extensions: [
+      workerTasks({
+        workers,
+        viewWorkers,
+        personOf: async (request) => {
+          return (await host.getUserOfRequest({ request })) ?? null
+        }
+      })
+    ],
+    threadId: (user) => {
+      if (user === undefined) {
+        throw new Error('The MCP server of the host serves people only.')
+      }
+
+      return mcpThreadOf(user)
+    }
+  })
+}

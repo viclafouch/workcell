@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
+import { HOST_USER } from '#/host/access.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
@@ -186,6 +187,7 @@ describe('the interventions of a person in a task', () => {
     })
     await using restarted = await openWorkers(url, [{ text: 'Merged.' }])
     const view = await restarted.host.observe(restarted.harness, {
+      user: HOST_USER,
       threadId: worker.threadId
     })
     const { pendingWaits } = await view.snapshot()
@@ -223,6 +225,7 @@ describe('the interventions of a person in a task', () => {
     })
     await worker.firstTurn
     const view = await agent.host.observe(agent.harness, {
+      user: HOST_USER,
       threadId: worker.threadId
     })
     const { pendingWaits } = await view.snapshot()

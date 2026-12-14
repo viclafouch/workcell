@@ -27,10 +27,15 @@ export function acceptAllowedSenders({
       (threadId === EVENT_THREAD &&
         input.op === 'command' &&
         input.name === TAKE_COMMAND) ||
-      isColleagueThread?.(threadId) === true
+      isColleagueThread?.(threadId) === true ||
+      (user !== undefined && threadId === mcpThreadOf(user))
       ? input
       : { refuse: SENDER_REFUSAL }
   }
+}
+
+export function mcpThreadOf(user: HarnessUser) {
+  return `mcp/${user.id}`
 }
 
 export function refusalOf(starter: HarnessUser) {

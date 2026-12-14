@@ -6,6 +6,7 @@ import {
   type TaskBudget,
   type TaskSpending
 } from '#/budget/budget.ts'
+import { HOST_USER } from '#/host/access.ts'
 import type { TaskEnd, WorkerMetadata } from '#/session/metadata.ts'
 import { taskAttributes } from '#/telemetry/worker-telemetry.ts'
 import { withIntervention, type NewIntervention } from './interventions.ts'
@@ -146,7 +147,10 @@ export function finishSteps({
     {
       name: 'archive',
       run: async () => {
-        await host.sessions.archive({ threadId: worker.threadId })
+        await host.sessions.archive({
+          user: HOST_USER,
+          threadId: worker.threadId
+        })
         log.info({}, 'worker finished')
         freePlace()
       }

@@ -99,7 +99,7 @@ export function spentUsdOf(
   return pricing.costOfUsage(usage) + (budgetStateOf(plugins)?.summaryUsd ?? 0)
 }
 
-export function dollars(amount: number) {
+function dollars(amount: number) {
   return `$${amount.toFixed(2)}`
 }
 

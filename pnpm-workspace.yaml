@@ -30,6 +30,7 @@ catalog:
   '@json-render/chat': 0.23.1
   '@linear/sdk': 104.0.0
   '@modelcontextprotocol/client': 2.5.0
+  '@modelcontextprotocol/ext-tasks': 0.2.3
   '@modelcontextprotocol/server': 2.5.0
   '@octokit/core': ^7.0.8
   '@octokit/graphql': ^9.0.6
@@ -129,6 +130,7 @@ allowBuilds:
   ssh2: false
 patchedDependencies:
   '@tanstack/ai-harness@0.8.0': patches/@tanstack__ai-harness@0.8.0.patch
+  '@tanstack/ai-mcp@1.4.0': patches/@tanstack__ai-mcp@1.4.0.patch
   '@tanstack/ai-sandbox@1.7.2': patches/@tanstack__ai-sandbox@1.7.2.patch
   '@tanstack/ai-skills@1.0.7': patches/@tanstack__ai-skills@1.0.7.patch
   '@tanstack/ai@1.13.1': patches/@tanstack__ai@1.13.1.patch

@@ -1,0 +1,181 @@
+import { z } from 'zod'
+import {
+  Client,
+  StreamableHTTPClientTransport
+} from '@modelcontextprotocol/client'
+import {
+  GetTaskResultV2Schema,
+  InputRequiredTaskV2Schema,
+  TASKS_EXTENSION_ID_V2
+} from '@modelcontextprotocol/ext-tasks/core/v2'
+import { TEST_STARTER } from '#/testing/test-doubles.ts'
+import { COLLEAGUE } from '#/workers/__tests__/worker-fixtures.ts'
+
+const MCP_URL = new URL('http://127.0.0.1/mcp')
+
+type McpToken = { secretName: string; value: string; personId: string }
+
+export const STARTER_TOKEN: McpToken = {
+  secretName: 'MCP_STARTER_TOKEN',
+  value: 'mcp-starter-token-value',
+  personId: TEST_STARTER.id
+}
+
+export const COLLEAGUE_TOKEN: McpToken = {
+  secretName: 'MCP_COLLEAGUE_TOKEN',
+  value: 'mcp-colleague-token-value',
+  personId: COLLEAGUE.id
+}
+
+export const MCP_TOKENS = [STARTER_TOKEN, COLLEAGUE_TOKEN]
+
+type ToolResultParams = { content: unknown }
+
+export function textOf({ content }: ToolResultParams) {
+  return z
+    .array(z.object({ text: z.string() }).partial())
+    .parse(content)
+    .map(({ text }) => {
+      return text ?? ''
+    })
+    .join('\n')
+}
+
+type ServedMcp = {
+  mcpServer?: { fetch: (request: Request) => Promise<Response> }
+}
+
+export async function connectMcpClient(
+  { mcpServer }: ServedMcp,
+  token: McpToken
+) {
+  if (mcpServer === undefined) {
+    throw new Error('This Workcell serves no MCP server.')
+  }
+
+  const client = new Client({ name: 'test-coding-agent', version: '1.0.0' })
+  await client.connect(
+    new StreamableHTTPClientTransport(MCP_URL, {
+      requestInit: { headers: { authorization: `Bearer ${token.value}` } },
+      fetch: async (url, init) => {
+        return mcpServer.fetch(new Request(url, init))
+      }
+    })
+  )
+
+  return Object.assign(client, {
+    [Symbol.asyncDispose]: async () => {
+      await client.close()
+    }
+  })
+}
+
+const WIRE_VERSION = '2026-07-28'
+
+type WireRequestParams = {
+  method: string
+  name: string
+  params: Record<string, unknown>
+}
+
+export function wireClient({ mcpServer }: ServedMcp, token: McpToken) {
+  let requestId = 0
+
+  return async ({ method, name, params }: WireRequestParams) => {
+    if (mcpServer === undefined) {
+      throw new Error('This Workcell serves no MCP server.')
+    }
+
+    requestId += 1
+    const response = await mcpServer.fetch(
+      new Request(MCP_URL, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token.value}`,
+          accept: 'application/json, text/event-stream',
+          'content-type': 'application/json',
+          'mcp-protocol-version': WIRE_VERSION,
+          'mcp-method': method,
+          'mcp-name': name
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: requestId,
+          method,
+          params: {
+            ...params,
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': WIRE_VERSION,
+              'io.modelcontextprotocol/clientInfo': {
+                name: 'test-coding-agent',
+                version: '1.0.0'
+              },
+              'io.modelcontextprotocol/clientCapabilities': {
+                extensions: { [TASKS_EXTENSION_ID_V2]: {} }
+              }
+            }
+          }
+        })
+      })
+    )
+    const text = await response.text()
+    const json = response.headers
+      .get('content-type')
+      ?.includes('text/event-stream')
+      ? (text
+          .split('\n')
+          .findLast((line) => {
+            return line.startsWith('data:')
+          })
+          ?.slice('data:'.length) ?? '')
+      : text
+
+    return z
+      .object({
+        result: z.unknown().optional(),
+        error: z.object({ code: z.number(), message: z.string() }).optional()
+      })
+      .parse(JSON.parse(json))
+  }
+}
+
+type WireCall = ReturnType<typeof wireClient>
+
+export function taskRequest(method: string, taskId: string, more = {}) {
+  return { method, name: taskId, params: { taskId, ...more } }
+}
+
+export async function readTask(call: WireCall, taskId: string) {
+  const { result, error } = await call(taskRequest('tasks/get', taskId))
+
+  if (error !== undefined) {
+    throw new Error(error.message)
+  }
+
+  return GetTaskResultV2Schema.parse(result)
+}
+
+export async function taskStatusOf(call: WireCall, taskId: string) {
+  const task = await readTask(call, taskId)
+
+  return task.status
+}
+
+export async function openWaitIdOf(call: WireCall, taskId: string) {
+  const task = InputRequiredTaskV2Schema.parse(await readTask(call, taskId))
+  const [waitId] = Object.keys(task.inputRequests)
+
+  return z.string().parse(waitId)
+}
+
+export async function answerTask(call: WireCall, taskId: string) {
+  const waitId = await openWaitIdOf(call, taskId)
+
+  return call(
+    taskRequest('tasks/update', taskId, {
+      inputResponses: {
+        [waitId]: { action: 'accept', content: { answer: 'Go on.' } }
+      }
+    })
+  )
+}

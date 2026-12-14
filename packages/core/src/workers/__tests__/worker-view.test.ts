@@ -22,7 +22,9 @@ const RUNNING_TOOL: TurnActivity = {
   turnUsd: 0.4
 }
 
-const TURN_WAIT: Pick<PendingWait, 'turn' | 'kind'> = {
+const TURN_WAIT: Pick<PendingWait, 'turn' | 'kind' | 'waitId' | 'message'> = {
+  waitId: 'wait-1',
+  message: 'Draft or ready?',
   turn: true,
   kind: 'question'
 }
@@ -32,7 +34,7 @@ type ViewCase = {
   activity: TurnActivity | undefined
   isQueued: boolean
   isInSetup: boolean
-  pendingWaits: Pick<PendingWait, 'turn' | 'kind'>[]
+  pendingWaits: Pick<PendingWait, 'turn' | 'kind' | 'waitId' | 'message'>[]
   phase: string
 }
 
@@ -123,7 +125,9 @@ describe('the view of a worker', () => {
       branch: 'task-1-fix',
       pullRequest: 'https://example.com/acme/app/pull/7',
       pullRequestRevision: undefined,
-      waits: ['question'],
+      waits: [
+        { waitId: 'wait-1', kind: 'question', message: 'Draft or ready?' }
+      ],
       startupMs: undefined,
       sandboxFailure: undefined,
       interventions: []

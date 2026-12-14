@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { definePlugin } from '@tanstack/ai-harness'
 import { runCli } from '@tanstack/ai-harness-cli'
+import { HOST_USER } from '#/host/access.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
@@ -66,7 +67,7 @@ describe('a worker', () => {
       'Use the start-ticket skill: TASK-1'
     )
     await expect(
-      agent.host.sessions.get({ threadId: worker.threadId })
+      agent.host.sessions.get({ user: HOST_USER, threadId: worker.threadId })
     ).resolves.toMatchObject({
       metadata: {
         name: 'Alpha',
@@ -106,7 +107,10 @@ describe('a worker', () => {
     )
     const folders = await Promise.all(
       workers.map(async ({ threadId }) => {
-        const view = await agent.host.observe(agent.harness, { threadId })
+        const view = await agent.host.observe(agent.harness, {
+          user: HOST_USER,
+          threadId
+        })
 
         return toolResults(await view.transcript())
       })
@@ -354,6 +358,7 @@ describe('the approval of a worker', () => {
       }
     ])
     const view = await restarted.host.observe(restarted.harness, {
+      user: HOST_USER,
       threadId: worker.threadId
     })
     const { pendingWaits } = await view.snapshot()
@@ -397,6 +402,7 @@ describe('the approval of a worker', () => {
     })
     await worker.firstTurn
     const view = await agent.host.observe(agent.harness, {
+      user: HOST_USER,
       threadId: worker.threadId
     })
     const { pendingWaits } = await view.snapshot()

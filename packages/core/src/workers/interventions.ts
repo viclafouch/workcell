@@ -1,4 +1,5 @@
 import type { HarnessHost, PendingWait } from '@tanstack/ai-harness'
+import { HOST_USER } from '#/host/access.ts'
 import type { Intervention, WorkerMetadata } from '#/session/metadata.ts'
 import type { WorkerHarness } from './harness.ts'
 
@@ -48,6 +49,7 @@ export async function recordIntervention(
   { threadId, intervention }: RecordInterventionParams
 ) {
   await host.sessions.update({
+    user: HOST_USER,
     harness,
     threadId,
     update: (current) => {

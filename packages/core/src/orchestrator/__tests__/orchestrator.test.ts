@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { toolDefinition } from '@tanstack/ai'
 import { definePlugin } from '@tanstack/ai-harness'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
+import { HOST_USER } from '#/host/access.ts'
 import { StarterOnlyTools } from '#/orchestrator/starter-only-tools.ts'
 import {
   REVIEW_BODY,
@@ -147,9 +148,17 @@ describe('the orchestrator', () => {
     const answer = await askOrchestrator(agent)
 
     expect(answer).toMatchObject({ ownsTurn: true, outcome: 'completed' })
-    expect(toolResultsOf(answer.events).join('\n')).toContain(
-      `Alpha on TASK-7 in ${REPOSITORY}: sleeps, spent $0.00 of $100.00`
-    )
+    expect(JSON.parse(toolResultsOf(answer.events).join(''))).toMatchObject({
+      workers: [
+        {
+          name: 'Alpha',
+          topic: 'TASK-7',
+          repository: REPOSITORY,
+          phase: 'idle',
+          budgetUsd: 100
+        }
+      ]
+    })
     expect(textOf(answer.events)).toBe('Alpha works on TASK-7.')
   })
 
@@ -203,13 +212,15 @@ describe('the orchestrator', () => {
 
     const answer = await askOrchestrator(agent, { message: 'Take TASK-7.' })
 
-    expect(toolResultsOf(answer.events).join('\n')).toContain(
-      `Alpha starts the task on ${REPOSITORY}.`
-    )
+    expect(JSON.parse(toolResultsOf(answer.events).join(''))).toMatchObject({
+      worker: { name: 'Alpha', repository: REPOSITORY, subject: 'TASK-7' },
+      isNew: true
+    })
     await expect(agent.workers.listWorkers()).resolves.toMatchObject([
       { name: 'Alpha', subject: 'TASK-7', originThreadId: ORCHESTRATOR_THREAD }
     ])
     const { entries } = await agent.host.sessions.list({
+      user: HOST_USER,
       harness: agent.harness.name
     })
     expect(entries).toMatchObject([
@@ -263,6 +274,7 @@ describe('the orchestrator', () => {
     await expect
       .poll(async () => {
         const view = await agent.host.observe(agent.orchestrator.harness, {
+          user: HOST_USER,
           threadId: 'slack/CTEST/1.0001'
         })
         const { waitingInputs = [] } = await view.snapshot()
@@ -448,7 +460,7 @@ describe('who the orchestrator works for', () => {
     })
 
     expect(toolResultsOf(start.events).join('\n')).toContain(
-      'The user of this message may not start work. Only an allowed starter can start, steer or stop a worker. Alpha already works on TASK-7: follow it in its thread.'
+      'The user of this message may not start work. Only an allowed starter can start, steer, answer or stop a worker. Ask an allowed starter to do it. Alpha already works on TASK-7: follow it in its thread.'
     )
     expect(toolResultsOf(stop.events).join('\n')).toContain(
       'The user of this message may not stop a worker.'
@@ -478,6 +490,7 @@ describe('who the orchestrator works for', () => {
       message: 'Publish it.'
     })
     const view = await agent.host.observe(agent.orchestrator.harness, {
+      user: HOST_USER,
       threadId: COLLEAGUE_PUBLISH_THREAD
     })
 
@@ -565,6 +578,7 @@ describe('who the orchestrator works for', () => {
     await expect
       .poll(async () => {
         const view = await agent.host.observe(agent.orchestrator.harness, {
+          user: HOST_USER,
           threadId: 'slack/CTEST/1.0001'
         })
         const { waitingInputs = [] } = await view.snapshot()
@@ -672,6 +686,7 @@ describe('the skills of the orchestrator', () => {
     const worker = await agent.workers.startWorker(TICKET_START)
     await worker.firstTurn
     const view = await agent.host.observe(agent.harness, {
+      user: HOST_USER,
       threadId: worker.threadId
     })
 

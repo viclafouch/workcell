@@ -11,8 +11,6 @@ import {
 import type { openWorkcell, PullRequests, Tracker } from '@workcell/core'
 import type { HttpRoute } from './http-layer.ts'
 
-const OPERATOR = { id: 'operator' }
-
 const MEDIA_KEY_BYTES = 32
 
 type Workcell = Awaited<ReturnType<typeof openWorkcell>>
@@ -30,7 +28,7 @@ export type ConsoleWorkcell = Pick<
   | 'finishedTaskDays'
 > & {
   workers: Pick<Workcell['workers'], 'capacity'>
-  orchestrator?: Pick<NonNullable<Workcell['orchestrator']>, 'harness'>
+  orchestrator?: { harness: AnyHarness }
 }
 
 export type ConsoleOptions = {
@@ -51,7 +49,6 @@ const handlerOf = (host: HarnessHost, harness: AnyHarness) => {
   return createHarnessHandler({
     host,
     harness,
-    openAccess: { user: OPERATOR },
     media: { secret: randomBytes(MEDIA_KEY_BYTES).toString('hex') }
   })
 }
