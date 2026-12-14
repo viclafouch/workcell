@@ -19,7 +19,7 @@ export type EventTriggers = Readonly<Record<string, TakeEvent>>
 
 type LogLine = (details: Record<string, unknown>, message: string) => void
 
-export type EventIntakeLogger = { info: LogLine; error: LogLine }
+type EventIntakeLogger = { info: LogLine; error: LogLine }
 
 export const EVENT_THREAD = 'workcell-events'
 

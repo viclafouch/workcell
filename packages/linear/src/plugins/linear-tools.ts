@@ -21,7 +21,7 @@ import {
   TICKET_CREATION
 } from '#/prompts/linear.ts'
 
-export const LINEAR_MCP_URL = 'https://mcp.linear.app/mcp'
+const LINEAR_MCP_URL = 'https://mcp.linear.app/mcp'
 
 const SERVER_NAME = 'linear'
 

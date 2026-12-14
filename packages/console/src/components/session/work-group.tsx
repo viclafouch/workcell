@@ -9,7 +9,7 @@ import {
   TraceLine,
   TraceTitle
 } from '#/components/ui/trace.tsx'
-import { formatDuration } from '#/lib/dates.ts'
+import { formatTurnDuration } from '#/lib/dates.ts'
 import { AssistantParts } from './assistant-parts.tsx'
 
 const stepsLabel = new Intl.PluralRules('en')
@@ -30,7 +30,7 @@ const titleOf = ({ isWorking, durationMs }: TitleParams) => {
 
   return durationMs === undefined
     ? 'Worked'
-    : `Worked for ${formatDuration(durationMs)}`
+    : `Worked for ${formatTurnDuration(durationMs)}`
 }
 
 type WorkGroupProps = {

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const LINEAR_TOKEN_URL = 'https://api.linear.app/oauth/token'
+const LINEAR_TOKEN_URL = 'https://api.linear.app/oauth/token'
 
 const LINEAR_AGENT_SCOPES = [
   'read',

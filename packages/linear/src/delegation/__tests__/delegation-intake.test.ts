@@ -9,7 +9,7 @@ import {
 import {
   fakeLinear,
   IN_PROGRESS,
-  network,
+  listenToFakeLinear,
   recordStarts,
   resetFakeLinear,
   roomFor,
@@ -76,13 +76,7 @@ function subjectsOf(started: readonly StartedWorker[]) {
 }
 
 describe('the Linear delegation', () => {
-  beforeAll(() => {
-    network.listen({ onUnhandledFrame: 'error' })
-
-    return () => {
-      network.close()
-    }
-  })
+  beforeAll(listenToFakeLinear)
 
   beforeEach(() => {
     resetFakeLinear()

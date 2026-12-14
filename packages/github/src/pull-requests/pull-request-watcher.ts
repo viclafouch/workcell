@@ -14,6 +14,7 @@ import type {
   FailedJob,
   GithubApi,
   PullRequestHead,
+  PullRequestRead,
   WatchedPullRequest
 } from '#/api/github-api.ts'
 import type { PullRequestLines } from '#/prompts/github.ts'
@@ -87,6 +88,35 @@ function isMergePending(worker: WatchedWorker) {
 
 function matchIsOnABranch(worker: WatchedWorker): worker is WorkerOnABranch {
   return worker.branch !== undefined
+}
+
+type RecordPullRequestParams = Pick<
+  PullRequestWatcherParams,
+  'updateWorker' | 'logger'
+> & {
+  worker: WatchedWorker
+  pullRequest: string
+}
+
+async function recordPullRequest({
+  updateWorker,
+  logger,
+  worker: { threadId, pullRequest: recorded },
+  pullRequest
+}: RecordPullRequestParams) {
+  if (recorded === pullRequest) {
+    return
+  }
+
+  try {
+    await updateWorker({ threadId, metadata: { pullRequest } })
+    logger.info({ threadId, pullRequest }, 'pull request recorded')
+  } catch (error) {
+    logger.error(
+      { threadId, pullRequest, error },
+      'pull request not recorded: the next poll records it again'
+    )
+  }
 }
 
 type RecordRevisionParams = Pick<
@@ -266,6 +296,11 @@ function actionHandler({
   }
 }
 
+type PollReads = {
+  viewerLogin: string
+  redHeadsRead: Map<string, readonly FailedJob[]>
+}
+
 export function createPullRequestWatcher({
   github,
   liveWorkers,
@@ -324,25 +359,6 @@ export function createPullRequestWatcher({
       )
 
       return false
-    }
-  }
-
-  const recordPullRequest = async (
-    { threadId, pullRequest: recorded }: WatchedWorker,
-    pullRequest: string
-  ) => {
-    if (recorded === pullRequest) {
-      return
-    }
-
-    try {
-      await updateWorker({ threadId, metadata: { pullRequest } })
-      logger.info({ threadId, pullRequest }, 'pull request recorded')
-    } catch (error) {
-      logger.error(
-        { threadId, pullRequest, error },
-        'pull request not recorded: the next poll records it again'
-      )
     }
   }
 
@@ -418,6 +434,76 @@ export function createPullRequestWatcher({
     }
   }
 
+  const takeRead = async (
+    worker: WorkerOnABranch,
+    read: Extract<PullRequestRead, { found: true }>,
+    { viewerLogin, redHeadsRead }: PollReads
+  ) => {
+    pullRequestNumbers.set(worker.threadId, read.number)
+    await recordPullRequest({
+      updateWorker,
+      logger,
+      worker,
+      pullRequest: read.url
+    })
+    const { pullRequest } = read
+
+    if (pullRequest === undefined) {
+      return []
+    }
+
+    await recordRevision({ updateWorker, logger, worker, pullRequest })
+
+    const mergeMetadata = mergeMetadataSchema.safeParse(worker).data
+    await recordBackgroundMerge({
+      github,
+      updateWorker,
+      logger,
+      worker,
+      pullRequest,
+      hostMerge: mergeMetadata?.hostMerge
+    })
+    const events = pullRequestEvents({
+      repository: worker.repository,
+      workerName: worker.name,
+      hostMerge: mergeMetadata?.hostMerge,
+      pullRequest,
+      viewerLogin,
+      subject: worker.subject,
+      lines,
+      reviewGate,
+      failedJobs: await failedJobsOf(worker, pullRequest, redHeadsRead),
+      personChecks,
+      isAfterAGo: mergeAfterAGo.includes(worker.repository),
+      mergeRefusal: mergeMetadata?.mergeRefusal,
+      starterId: worker.starterId,
+      redCommits:
+        maxRedRounds === undefined
+          ? undefined
+          : {
+              max: maxRedRounds,
+              recorded: redCommitsOf(worker)
+            }
+    })
+
+    const sent: string[] = []
+
+    for (const event of events) {
+      const isSent =
+        sentInputIds.has(event.inputId) ||
+        // oxlint-disable-next-line no-await-in-loop -- the events of a pull request reach the worker in order
+        ((await recordRedCommit(worker, event)) &&
+          // oxlint-disable-next-line no-await-in-loop -- the red round is recorded before its event reaches the worker
+          (await send(worker.threadId, pullRequest.url, event)))
+
+      if (isSent) {
+        sent.push(event.inputId)
+      }
+    }
+
+    return sent
+  }
+
   const readPullRequests = async () => {
     const workers = liveWorkers().filter(matchIsOnABranch)
 
@@ -429,89 +515,34 @@ export function createPullRequestWatcher({
       workers.map(headOf)
     )
     const sentAndStillVisible = new Set<string>()
-    const redHeadsRead = new Map<string, readonly FailedJob[]>()
+    const poll = {
+      viewerLogin,
+      redHeadsRead: new Map<string, readonly FailedJob[]>()
+    }
 
     for (const [index, read] of reads.entries()) {
       const worker = workers[index]
 
-      if (worker === undefined || !read.found) {
-        continue
-      }
-
-      pullRequestNumbers.set(worker.threadId, read.number)
-      // oxlint-disable-next-line no-await-in-loop -- the pull request is recorded before its events reach the worker
-      await recordPullRequest(worker, read.url)
-      const { pullRequest } = read
-
-      if (pullRequest === undefined) {
-        continue
-      }
-
-      // oxlint-disable-next-line no-await-in-loop -- the revision is recorded before the events of the pull request reach the worker
-      await recordRevision({ updateWorker, logger, worker, pullRequest })
-
-      const mergeMetadata = mergeMetadataSchema.safeParse(worker).data
-      // oxlint-disable-next-line no-await-in-loop -- the result of a merge in the background is recorded before the events of the pull request
-      await recordBackgroundMerge({
-        github,
-        updateWorker,
-        logger,
-        worker,
-        pullRequest,
-        hostMerge: mergeMetadata?.hostMerge
-      })
-      const events = pullRequestEvents({
-        repository: worker.repository,
-        workerName: worker.name,
-        hostMerge: mergeMetadata?.hostMerge,
-        pullRequest,
-        viewerLogin,
-        subject: worker.subject,
-        lines,
-        reviewGate,
-        // oxlint-disable-next-line no-await-in-loop -- the failed jobs read shares the paced budget of the poll
-        failedJobs: await failedJobsOf(worker, pullRequest, redHeadsRead),
-        personChecks,
-        isAfterAGo: mergeAfterAGo.includes(worker.repository),
-        mergeRefusal: mergeMetadata?.mergeRefusal,
-        starterId: worker.starterId,
-        redCommits:
-          maxRedRounds === undefined
-            ? undefined
-            : {
-                max: maxRedRounds,
-                recorded: redCommitsOf(worker)
-              }
-      })
-
-      for (const event of events) {
-        const isSent =
-          sentInputIds.has(event.inputId) ||
-          // oxlint-disable-next-line no-await-in-loop -- the events of a pull request reach the worker in order
-          ((await recordRedCommit(worker, event)) &&
-            // oxlint-disable-next-line no-await-in-loop -- the red round is recorded before its event reaches the worker
-            (await send(worker.threadId, pullRequest.url, event)))
-
-        if (isSent) {
-          sentAndStillVisible.add(event.inputId)
+      if (worker !== undefined && read.found) {
+        // oxlint-disable-next-line no-await-in-loop -- the pull requests reach their workers one after the other, inside the paced budget of the poll
+        for (const inputId of await takeRead(worker, read, poll)) {
+          sentAndStillVisible.add(inputId)
         }
       }
     }
 
-    const watchedThreads = new Set(
-      workers.map(({ threadId }) => {
-        return threadId
-      })
-    )
-
     for (const threadId of pullRequestNumbers.keys()) {
-      if (!watchedThreads.has(threadId)) {
+      if (
+        !workers.some((worker) => {
+          return worker.threadId === threadId
+        })
+      ) {
         pullRequestNumbers.delete(threadId)
       }
     }
 
     sentInputIds = sentAndStillVisible
-    failedJobsByRedHead = redHeadsRead
+    failedJobsByRedHead = poll.redHeadsRead
   }
 
   const reads = pullRequestReads({

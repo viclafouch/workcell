@@ -12,7 +12,7 @@ function runningTestSandboxes(dockerLabel: string) {
   return ['ps', '--quiet', '--filter', `label=${dockerLabel}`]
 }
 
-export function toTestSandboxResult(
+function toTestSandboxResult(
   containerIds: string,
   { dockerLabel, sandboxName }: TestSandboxOptions
 ): CheckResult {

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { NetworkReadyState } from 'msw/experimental'
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
 import { z } from 'zod'
@@ -9,8 +10,7 @@ import {
   type WorkerTask
 } from '@workcell/core'
 import { TEST_STARTER } from '@workcell/core/testing'
-import { createLinearApi, LINEAR_GRAPHQL_URL } from '#/linear-api.ts'
-import { LINEAR_TOKEN_URL } from '#/linear-auth.ts'
+import { createLinearApi } from '#/linear-api.ts'
 import { createTicketPoller } from '#/ticket-poller.ts'
 
 export const LINEAR_API_KEY = 'lin_api_intake_test_key'
@@ -467,8 +467,8 @@ export function revokeAppToken() {
   fakeLinear.appTokens.clear()
 }
 
-export const linearHandlers = [
-  http.post(LINEAR_TOKEN_URL, async ({ request }) => {
+const linearHandlers = [
+  http.post('https://api.linear.app/oauth/token', async ({ request }) => {
     const form = tokenRequestSchema.safeParse(
       Object.fromEntries(new URLSearchParams(await request.text()))
     )
@@ -488,7 +488,7 @@ export const linearHandlers = [
       scope: form.data.scope.split(',').join(' ')
     })
   }),
-  http.post(LINEAR_GRAPHQL_URL, async ({ request }) => {
+  http.post('https://api.linear.app/graphql', async ({ request }) => {
     fakeLinear.requests += 1
 
     if (!matchIsAuthorized(request.headers.get('authorization'))) {
@@ -531,6 +531,12 @@ export const linearHandlers = [
 ]
 
 export const network = setupServer(...linearHandlers)
+
+export function listenToFakeLinear() {
+  if (network.readyState === NetworkReadyState.DISABLED) {
+    network.listen({ onUnhandledFrame: 'error' })
+  }
+}
 
 export function stateOf(identifier: string | undefined) {
   return findTicket(uuidOf(identifier))?.state.id

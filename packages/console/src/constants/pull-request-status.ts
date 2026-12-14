@@ -22,7 +22,7 @@ import { formatCount } from '#/lib/count-words.ts'
 
 export type Signal = 'success' | 'danger' | 'attention' | 'done' | 'neutral'
 
-export type PullRequestStateKey = PullRequestDetails['state'] | 'queued'
+type PullRequestStateKey = PullRequestDetails['state'] | 'queued'
 
 type StateLook = {
   label: string

@@ -31,7 +31,7 @@ import {
   successWithAPullRequestRefusal,
   workerIdentityPrompt
 } from '#/prompts/worker.ts'
-import type { ListSandboxes } from '#/sandbox/sandboxes-under-keys.ts'
+import type { ListSandboxes } from '#/sandbox/library-sandbox.ts'
 import {
   workerMetadataSchema,
   type TaskEnd,

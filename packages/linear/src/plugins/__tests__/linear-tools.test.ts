@@ -1,5 +1,4 @@
 import { http, HttpResponse } from 'msw/http'
-import { setupServer } from 'msw/node'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { toolDefinition, type TextOptions } from '@tanstack/ai'
@@ -31,7 +30,8 @@ import {
   APP_CREDENTIALS,
   fakeLinear,
   isAppAuthorization,
-  linearHandlers,
+  listenToFakeLinear,
+  network,
   resetFakeLinear,
   revokeAppToken
 } from '#/__tests__/fake-linear.ts'
@@ -39,7 +39,7 @@ import {
   createLinearAppApi,
   type LinearAppApi
 } from '#/delegation/agent-session-api.ts'
-import { LINEAR_MCP_URL, linearServer } from '#/plugins/linear-tools.ts'
+import { linearServer } from '#/plugins/linear-tools.ts'
 
 const LINEAR_API_KEY = 'lin_api_test_key_value'
 
@@ -222,26 +222,24 @@ function comment(input: Record<string, unknown>, mode?: PermissionMode) {
 
 function useLinearNetwork() {
   const mcpAuthorizations: string[] = []
-  const network = setupServer(
-    ...linearHandlers,
-    http.all(LINEAR_MCP_URL, ({ request }) => {
-      const authorization = request.headers.get('authorization')
-      mcpAuthorizations.push(authorization ?? '')
+  const mcpHandler = http.all('https://mcp.linear.app/mcp', ({ request }) => {
+    const authorization = request.headers.get('authorization')
+    mcpAuthorizations.push(authorization ?? '')
 
-      if (!isMcpAuthorization(authorization)) {
-        return new HttpResponse(null, { status: 401 })
-      }
+    if (!isMcpAuthorization(authorization)) {
+      return new HttpResponse(null, { status: 401 })
+    }
 
-      return fakeLinearServer.fetch(request)
-    })
-  )
+    return fakeLinearServer.fetch(request)
+  })
 
   beforeAll(async () => {
-    network.listen({ onUnhandledFrame: 'error' })
+    listenToFakeLinear()
+    network.use(mcpHandler)
     hostFree = await createHostFreeSandbox()
 
     return async () => {
-      network.close()
+      network.resetHandlers()
       await hostFree.destroy()
     }
   })

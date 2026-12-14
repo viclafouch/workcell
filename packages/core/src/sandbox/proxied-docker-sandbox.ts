@@ -21,21 +21,18 @@ import {
   removeRelay,
   trustEgressAuthority
 } from './egress/sandbox-relay.ts'
+import {
+  SANDBOX_LABEL,
+  sandboxContainerDefinition,
+  toMounts,
+  WORKDIR,
+  type CacheVolume
+} from './sandbox-container.ts'
 
-const WORKDIR = '/workspace'
 const AGENT_HOME = '/home/agent'
-const SANDBOX_LABEL = 'workcell.sandbox'
 const UNNAMED_SANDBOX = 'unnamed'
-const BYTES_PER_GIBIBYTE = 1_073_741_824
-const SANDBOX_MEMORY_GIBIBYTES = 6
-const SANDBOX_MEMORY_BYTES = SANDBOX_MEMORY_GIBIBYTES * BYTES_PER_GIBIBYTE
 
 const DEFAULT_KEEP_ALIVE_COMMAND = ['tail', '-f', '/dev/null']
-
-const GIT_STALL_ENV = {
-  GIT_HTTP_LOW_SPEED_LIMIT: '1000',
-  GIT_HTTP_LOW_SPEED_TIME: '60'
-}
 
 const CAPABILITIES: SandboxCapabilities = {
   ...DOCKER_CAPS,
@@ -46,8 +43,6 @@ const CAPABILITIES: SandboxCapabilities = {
 type LogLine = (details: Record<string, unknown>, message: string) => void
 
 type ListedSandbox = { id: string; key: string }
-
-type CacheVolume = { name: string; mountPath: string }
 
 export type ProxiedDockerSandboxParams = {
   image: string
@@ -64,53 +59,6 @@ export type ProxiedDockerSandboxParams = {
   sandboxEnv?: Readonly<Record<string, string>>
   labels?: Readonly<Record<string, string>>
   cacheVolumes?: readonly CacheVolume[]
-}
-
-type SandboxContainerDefinitionParams = Required<
-  Pick<
-    ProxiedDockerSandboxParams,
-    'image' | 'keepAliveCommand' | 'sandboxEnv' | 'labels' | 'cacheVolumes'
-  >
-> & { key: string; egressName: string; dnsAddress: string }
-
-function toMounts(
-  cacheVolumes: readonly CacheVolume[]
-): Dockerode.MountSettings[] {
-  return cacheVolumes.map(({ name, mountPath }) => {
-    return { Type: 'volume', Source: name, Target: mountPath }
-  })
-}
-
-export function sandboxContainerDefinition({
-  key,
-  image,
-  keepAliveCommand,
-  sandboxEnv,
-  labels,
-  cacheVolumes,
-  egressName,
-  dnsAddress
-}: SandboxContainerDefinitionParams): Dockerode.ContainerCreateOptions {
-  return {
-    Image: image,
-    Cmd: keepAliveCommand,
-    WorkingDir: WORKDIR,
-    Env: Object.entries({
-      ...GIT_STALL_ENV,
-      ...sandboxEnv,
-      NODE_USE_SYSTEM_CA: '1'
-    }).map(([name, value]) => {
-      return `${name}=${value}`
-    }),
-    Labels: { ...labels, [SANDBOX_LABEL]: key, [EGRESS_LABEL]: egressName },
-    HostConfig: {
-      NetworkMode: egressName,
-      Dns: [dnsAddress],
-      Memory: SANDBOX_MEMORY_BYTES,
-      MemorySwap: SANDBOX_MEMORY_BYTES,
-      Mounts: toMounts(cacheVolumes)
-    }
-  }
 }
 
 async function seedCacheVolumes(

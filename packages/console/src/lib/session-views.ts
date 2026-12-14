@@ -4,7 +4,7 @@ import { createReadOnlySource } from './harness.ts'
 
 const MOST_KEPT_VIEWS = 6
 
-export type KeptSessionView = {
+type KeptSessionView = {
   view: SessionView
   isClosed: boolean
   isReady: boolean

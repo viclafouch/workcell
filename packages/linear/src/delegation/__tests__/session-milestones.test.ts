@@ -4,7 +4,7 @@ import { activities } from '#/__tests__/fake-delegation.ts'
 import {
   APP_CREDENTIALS,
   fakeLinear,
-  network,
+  listenToFakeLinear,
   resetFakeLinear,
   revokeAppToken
 } from '#/__tests__/fake-linear.ts'
@@ -73,13 +73,7 @@ function openMilestones(
 }
 
 describe('the milestones of a delegated worker', () => {
-  beforeAll(() => {
-    network.listen({ onUnhandledFrame: 'error' })
-
-    return () => {
-      network.close()
-    }
-  })
+  beforeAll(listenToFakeLinear)
 
   beforeEach(() => {
     resetFakeLinear()

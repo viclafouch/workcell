@@ -1,9 +1,4 @@
-import {
-  ExternalLinkIcon,
-  SignalHighIcon,
-  TagIcon,
-  UserCheckIcon
-} from 'lucide-react'
+import { ExternalLinkIcon, SignalHighIcon, TagIcon } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import type { TicketDetails } from '@workcell/core'
 import { Fact, FactList } from '#/components/facts/fact-list.tsx'
@@ -11,7 +6,7 @@ import { DescriptionDisclosure } from '#/components/markdown/description-disclos
 import { Skeleton } from '#/components/ui/skeleton.tsx'
 import { getTicketQueryOpts } from '#/queries/tickets.ts'
 import type { TicketRead as TicketReadResult } from '#/server/tickets.functions.ts'
-import { PersonLine } from './person-line.tsx'
+import { AssigneesFact } from './person-line.tsx'
 import { TicketLabelChip } from './ticket-label.tsx'
 import { TicketStateBadge } from './ticket-state-badge.tsx'
 
@@ -58,16 +53,7 @@ const TicketArticle = ({ ticket }: TicketArticleProps) => {
         >
           {priority}
         </Fact>
-        <Fact
-          title="Assignees"
-          icon={UserCheckIcon}
-          isEmpty={assignees.length === 0}
-          empty="No one"
-        >
-          {assignees.map(({ name, avatarUrl }) => {
-            return <PersonLine key={name} name={name} avatarUrl={avatarUrl} />
-          })}
-        </Fact>
+        <AssigneesFact assignees={assignees} />
         <Fact
           title="Labels"
           icon={TagIcon}
@@ -141,12 +127,7 @@ type TicketReadProps = {
 }
 
 const TicketRead = ({ ticketKey, workerActiveAt }: TicketReadProps) => {
-  const ticketQuery = useQuery({
-    ...getTicketQueryOpts(ticketKey, workerActiveAt),
-    placeholderData: (previous) => {
-      return previous
-    }
-  })
+  const ticketQuery = useQuery(getTicketQueryOpts(ticketKey, workerActiveAt))
 
   if (ticketQuery.isError) {
     return (

@@ -11,9 +11,9 @@ import type { SentFileStore } from '#/store/sent-file-store.ts'
 
 const SEND_FILES_PLUGIN = 'workcell/send-files'
 
-export const SEND_FILE_TOOL = 'send_file'
+const SEND_FILE_TOOL = 'send_file'
 
-export const SENT_FILE_MAX_BYTES = 52_428_800
+const SENT_FILE_MAX_BYTES = 52_428_800
 
 const FILE_NAME = /^[^/\\]+\.[A-Za-z0-9]+$/u
 

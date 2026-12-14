@@ -53,7 +53,12 @@
       "dependsOn": ["^build"]
     },
     "//#lint:root": {
-      "inputs": ["*.ts", "scripts/**", "package.json"]
+      "inputs": [
+        "*.ts",
+        "scripts/**",
+        "package.json",
+        "packages/oxlint-config/**"
+      ]
     },
     "//#lint:fix:root": {
       "cache": false

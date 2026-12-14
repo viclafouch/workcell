@@ -96,7 +96,7 @@ type FakeWorkflowRun = {
   jobs: FakeJob[]
 }
 
-export type MergeAnswer = {
+type MergeAnswer = {
   status: number
   body: JsonBodyType
   headers?: Record<string, string>

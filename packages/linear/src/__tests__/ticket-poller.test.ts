@@ -27,19 +27,13 @@ import {
   type StartedWorker,
   stateOf,
   TODO,
-  network,
+  listenToFakeLinear,
   resetFakeLinear,
   uuidOf
 } from './fake-linear.ts'
 
 describe('the ticket poller', () => {
-  beforeAll(() => {
-    network.listen({ onUnhandledFrame: 'error' })
-
-    return () => {
-      network.close()
-    }
-  })
+  beforeAll(listenToFakeLinear)
 
   beforeEach(resetFakeLinear)
 
@@ -262,13 +256,7 @@ describe('the ticket poller', () => {
 })
 
 describe('the Linear API of the intake', () => {
-  beforeAll(() => {
-    network.listen({ onUnhandledFrame: 'error' })
-
-    return () => {
-      network.close()
-    }
-  })
+  beforeAll(listenToFakeLinear)
 
   beforeEach(resetFakeLinear)
 

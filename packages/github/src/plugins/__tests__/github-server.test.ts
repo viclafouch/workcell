@@ -16,7 +16,7 @@ import {
   testOctokit
 } from '#/api/__tests__/test-octokit.ts'
 import { createGithubReader } from '#/api/github-reader.ts'
-import { GITHUB_MCP_URL, githubServer } from '#/plugins/github-server.ts'
+import { githubServer } from '#/plugins/github-server.ts'
 import { pullRequestMergeGate } from '#/plugins/merge-gate.ts'
 
 const GITHUB_TOKEN = 'github_pat_server_test_token'
@@ -132,7 +132,7 @@ const fakeGithub = createMCPServer({
 })
 
 const network = setupServer(
-  http.all(GITHUB_MCP_URL, ({ request }) => {
+  http.all('https://api.githubcopilot.com/mcp/', ({ request }) => {
     if (request.headers.get('authorization') !== `Bearer ${GITHUB_TOKEN}`) {
       return new HttpResponse(null, { status: 401 })
     }

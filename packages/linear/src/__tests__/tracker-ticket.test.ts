@@ -3,20 +3,14 @@ import {
   APP_TICKET,
   fakeLinear,
   IN_PROGRESS,
-  network,
+  listenToFakeLinear,
   openPoller,
   recordStarts,
   resetFakeLinear
 } from './fake-linear.ts'
 
 describe('the ticket a worker carries', () => {
-  beforeAll(() => {
-    network.listen({ onUnhandledFrame: 'error' })
-
-    return () => {
-      network.close()
-    }
-  })
+  beforeAll(listenToFakeLinear)
 
   beforeEach(resetFakeLinear)
 

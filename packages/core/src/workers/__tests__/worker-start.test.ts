@@ -53,7 +53,7 @@ describe('the start of a Workcell', () => {
 
     assert.instanceOf(refusal, SchemaBehindError)
     expect(refusal.message).toContain(MIGRATE_COMMAND)
-    expect(refusal.pendingMigrations).toContain(
+    expect(refusal.details.pendingMigrations).toContain(
       '1794503522675_sandbox-instances'
     )
   })
@@ -70,8 +70,8 @@ describe('the start of a Workcell', () => {
     assert.instanceOf(refusal, DuplicateSandboxPackageError)
     expect(refusal.message).toContain('another copy of @tanstack/ai-sandbox')
     expect(refusal.message).toContain('why --recursive @tanstack/ai-sandbox')
-    expect(refusal.sandboxIds).toStrictEqual(['worker-test'])
-    expect(refusal.coreCopy).toContain('ai-sandbox')
+    expect(refusal.details.sandboxIds).toStrictEqual(['worker-test'])
+    expect(refusal.details.coreCopy).toContain('ai-sandbox')
   })
 
   it('refuses a library sandbox whose secrets come from a second copy of the sandbox package', async () => {
@@ -84,7 +84,7 @@ describe('the start of a Workcell', () => {
     })
 
     assert.instanceOf(refusal, DuplicateSandboxPackageError)
-    expect(refusal.sandboxIds).toStrictEqual(['worker-test-library'])
+    expect(refusal.details.sandboxIds).toStrictEqual(['worker-test-library'])
   })
 
   it('refuses one skill prefix given to two different servers, and names the prefix', async () => {
@@ -101,7 +101,7 @@ describe('the start of a Workcell', () => {
 
     assert.instanceOf(refusal, SkillPrefixConflictError)
     expect(refusal.message).toContain('team')
-    expect(refusal.prefix).toBe('team')
+    expect(refusal.details.prefix).toBe('team')
   })
 
   it('opens with one skill prefix given twice to the same server at a URL', async () => {
@@ -116,7 +116,7 @@ describe('the start of a Workcell', () => {
       ]
     })
 
-    expect(agent.workers).toBeDefined()
+    await expect(agent.viewWorkers()).resolves.toStrictEqual([])
   })
 
   it('opens with no orchestrator and no library, and a worker still takes its task', async () => {

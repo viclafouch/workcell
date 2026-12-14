@@ -18,57 +18,51 @@ export const WaitsForPeople = ({
   approvals,
   questions
 }: WaitsForPeopleProps) => {
-  if (approvals.length === 0 && questions.length === 0) {
+  const waits = [
+    ...approvals.map(({ id, tool }) => {
+      return {
+        id,
+        Icon: HandIcon,
+        title: (
+          <>
+            Run <code>{tool}</code>?
+          </>
+        ),
+        description:
+          'The worker waits for a yes or a no. Answer it in the chat.'
+      }
+    }),
+    ...questions.map(({ id, message }) => {
+      return {
+        id,
+        Icon: CircleHelpIcon,
+        title: message,
+        description: 'Answer it in the chat.'
+      }
+    })
+  ]
+
+  if (waits.length === 0) {
     return null
   }
 
   return (
     <ul aria-label="It waits for a person" className="flex flex-col gap-2">
-      {approvals.map((approval) => {
+      {waits.map(({ id, Icon, title, description }) => {
         return (
           <Item
             render={<li />}
-            key={approval.id}
+            key={id}
             variant="outline"
             size="sm"
             data-status="waiting"
           >
             <ItemMedia variant="icon">
-              <HandIcon aria-hidden />
+              <Icon aria-hidden />
             </ItemMedia>
             <ItemContent>
-              <ItemTitle>
-                Run <code>{approval.tool}</code>?
-              </ItemTitle>
-              <ItemDescription>
-                The worker waits for a yes or a no. Answer it in the chat.
-              </ItemDescription>
-            </ItemContent>
-            <Badge
-              variant="outline"
-              data-status="waiting"
-              className="status-pill"
-            >
-              Waits for you
-            </Badge>
-          </Item>
-        )
-      })}
-      {questions.map((question) => {
-        return (
-          <Item
-            render={<li />}
-            key={question.id}
-            variant="outline"
-            size="sm"
-            data-status="waiting"
-          >
-            <ItemMedia variant="icon">
-              <CircleHelpIcon aria-hidden />
-            </ItemMedia>
-            <ItemContent>
-              <ItemTitle>{question.message}</ItemTitle>
-              <ItemDescription>Answer it in the chat.</ItemDescription>
+              <ItemTitle>{title}</ItemTitle>
+              <ItemDescription>{description}</ItemDescription>
             </ItemContent>
             <Badge
               variant="outline"

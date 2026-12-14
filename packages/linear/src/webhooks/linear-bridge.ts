@@ -8,7 +8,7 @@ import {
 } from '@linear/sdk/webhooks'
 import type { TakenEvent, WebhookBridge } from '@workcell/core'
 
-export const LINEAR_WEBHOOK_PATH = '/webhooks/linear'
+const LINEAR_WEBHOOK_PATH = '/webhooks/linear'
 
 export const LINEAR_EVENTS = {
   ticketLabelsChanged: 'linear.ticket.labels_changed',

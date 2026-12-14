@@ -21,7 +21,7 @@ export const SILENT_CHAT_LOGGER: ChatLogSource = {
   }
 }
 
-export const BOT_TOKEN = 'xoxb-test-bot-token'
+const BOT_TOKEN = 'xoxb-test-bot-token'
 
 export const BOT_USER = 'U_BOT'
 
@@ -148,8 +148,6 @@ export function useSlackApi() {
     }
   }
 }
-
-export type SlackApi = ReturnType<typeof useSlackApi>
 
 async function settleAll(tasks: Promise<unknown>[]) {
   let settled = 0

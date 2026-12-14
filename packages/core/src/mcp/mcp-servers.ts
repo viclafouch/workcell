@@ -57,21 +57,12 @@ function mountedToolOf(
 type ServerSecretName = { server: string; secretName: string }
 
 export class McpSecretMissingError extends StartRefusalError {
-  readonly server: string
-
-  readonly secretName: string
-
   constructor({ server, secretName }: ServerSecretName) {
     super(
-      `The MCP server ${server} names the secret ${secretName}, and the host holds no secret of that name. Store it in the secret store of the host, then start again.`
+      `The MCP server ${server} names the secret ${secretName}, and the host holds no secret of that name. Store it in the secret store of the host, then start again.`,
+      { server, secretName }
     )
     this.name = 'McpSecretMissingError'
-    this.server = server
-    this.secretName = secretName
-  }
-
-  get details() {
-    return { server: this.server, secretName: this.secretName }
   }
 }
 

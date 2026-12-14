@@ -68,15 +68,22 @@ jobs:
             echo "::error file=$file,title=Not formatted::Run pnpm format, then commit the result."
           done
 
-  knip:
-    name: Unused code (knip)
+  fallow:
+    name: Unused code and copies (fallow)
     runs-on: *runner
     timeout-minutes: 10
     steps:
-      - *checkout
+      - *full-checkout
       - *setup
-      - name: Find unused files, exports and dependencies
-        run: pnpm knip --reporter github-actions
+      - name: Find unused code, copies, complex functions and leaked secrets
+        run: pnpm run fallow
+      - name: Audit the change for weakened tests, rules and suppressions
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: |
+          if git ls-tree --name-only "$BASE" | grep -qxF .fallowrc.json; then
+            pnpm exec fallow audit --base "$BASE" --fail-on-weakening all
+          fi
 
   boundaries:
     name: Package boundaries (turbo)

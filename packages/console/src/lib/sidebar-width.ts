@@ -1,8 +1,8 @@
 import { SIDEBAR_STATE_COOKIE } from '#/constants/navigation.ts'
 
-export const SIDEBAR_WIDTH_STORAGE_KEY = 'workcell-sidebar-width'
+const SIDEBAR_WIDTH_STORAGE_KEY = 'workcell-sidebar-width'
 
-export const SIDEBAR_WIDTH_PROPERTY = '--sidebar-width-chosen'
+const SIDEBAR_WIDTH_PROPERTY = '--sidebar-width-chosen'
 
 export const SIDEBAR_WIDTH_SCRIPT = `try{const r=document.documentElement;const w=Number(localStorage.getItem('${SIDEBAR_WIDTH_STORAGE_KEY}'));if(w>0)r.style.setProperty('${SIDEBAR_WIDTH_PROPERTY}',w+'px');if(document.cookie.split('; ').includes('${SIDEBAR_STATE_COOKIE}=false'))r.dataset.sidebarFolded=''}catch{}`
 

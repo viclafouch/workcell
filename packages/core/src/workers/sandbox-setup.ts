@@ -29,7 +29,7 @@ export type WorkerSandboxStep =
   | { step: 'restore' }
   | { step: 'bind' }
 
-export type SandboxStepName = WorkerSandboxStep['step']
+type SandboxStepName = WorkerSandboxStep['step']
 
 export const SANDBOX_STEP_NAMES = [
   'prebuild',

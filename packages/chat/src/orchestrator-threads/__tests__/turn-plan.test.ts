@@ -1,10 +1,7 @@
 import type { StreamChunk } from 'chat'
 import { describe, expect, it } from 'vitest'
 import { EventType } from '@tanstack/ai'
-import {
-  createTurnPlan,
-  thoughtStepOf
-} from '#/orchestrator-threads/turn-plan.ts'
+import { createTurnPlan } from '#/orchestrator-threads/turn-plan.ts'
 
 const LONG_THOUGHTS = 8
 
@@ -47,16 +44,22 @@ function openPlan() {
 
 describe('the plan of a turn', () => {
   it('titles a thought with its first sentence, and keeps the rest as its details', () => {
-    expect(
-      thoughtStepOf(' I need the package list. Then I read each manifest. ')
-    ).toStrictEqual({
-      title: 'I need the package list.',
-      details: 'Then I read each manifest.'
-    })
-    expect(thoughtStepOf('Checking the changelog')).toStrictEqual({
-      title: 'Checking the changelog',
-      details: ''
-    })
+    const { chunks, think } = openPlan()
+
+    think('thought-1', ' I need the package list. Then I read each manifest. ')
+    think('thought-2', 'Checking the changelog')
+
+    expect(chunks).toMatchObject([
+      { type: 'plan_update', title: 'I need the package list.' },
+      {
+        type: 'task_update',
+        title: 'I need the package list.',
+        details: 'Then I read each manifest.'
+      },
+      { type: 'plan_update', title: 'Checking the changelog' },
+      { type: 'task_update', title: 'Checking the changelog' }
+    ])
+    expect(chunks[3]).not.toHaveProperty('details')
   })
 
   it('shows each thought of the model as a step once it ends, and titles the plan with it', () => {

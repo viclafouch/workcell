@@ -23,3 +23,5 @@ lefthook-local.yml
 /.artifacts
 packages/console/e2e/evidence.spec.ts
 packages/console/e2e/evidence.mobile.spec.ts
+
+.fallow

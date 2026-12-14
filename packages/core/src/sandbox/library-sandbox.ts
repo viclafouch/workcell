@@ -11,7 +11,8 @@ import { startLoop } from '#/host/loop.ts'
 import type { LogLine } from '#/host/mcp-server-log.ts'
 import { followCurrent } from './follow-current.ts'
 import { WORKSPACE_ROOT } from './sandbox-facts.ts'
-import type { ListSandboxes } from './sandboxes-under-keys.ts'
+
+export type ListSandboxes = () => Promise<{ id: string; key: string }[]>
 
 const LIBRARY_THREAD = 'workcell/library'
 

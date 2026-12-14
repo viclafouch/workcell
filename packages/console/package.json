@@ -68,6 +68,7 @@
     "@viclafouch/oxc-config": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "@workcell/core": "workspace:*",
+    "@workcell/oxlint-config": "workspace:*",
     "eslint-plugin-playwright": "catalog:",
     "eslint-plugin-turbo": "catalog:",
     "oxc-transform-react": "catalog:",

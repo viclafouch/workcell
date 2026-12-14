@@ -12,7 +12,7 @@ const FIRST_SENTENCE = /^(?<sentence>.+?[.!?:])(?:\s|$)/su
 
 type ChunkSink = { push: (chunk: StreamChunk) => void }
 
-export function thoughtStepOf(thought: string) {
+function thoughtStepOf(thought: string) {
   const text = thought.trim()
   const sentence =
     FIRST_SENTENCE.exec(text)?.groups?.sentence ?? text.split('\n')[0] ?? ''

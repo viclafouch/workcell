@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 
-export type GitIdentity = { name: string; email: string }
+type GitIdentity = { name: string; email: string }
 
 export type WorkerIdentityEnvParams = GitIdentity & { coAuthorEmail: string }
 

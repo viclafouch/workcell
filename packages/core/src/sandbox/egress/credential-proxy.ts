@@ -77,7 +77,7 @@ export type SandboxRegistration = {
   }
 }
 
-export type RegisterSandboxParams = { id: string; egress: SandboxEgress }
+type RegisterSandboxParams = { id: string; egress: SandboxEgress }
 
 export type CredentialProxy = {
   port: number

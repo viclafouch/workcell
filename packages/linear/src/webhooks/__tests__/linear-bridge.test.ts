@@ -13,7 +13,7 @@ import {
   APP_TICKET,
   APP_USER_ID,
   fakeLinear,
-  network,
+  listenToFakeLinear,
   openPoller,
   recordStarts,
   resetFakeLinear,
@@ -156,13 +156,7 @@ function openBridge(triggers: EventTriggers) {
 }
 
 describe('the Linear bridge', () => {
-  beforeAll(() => {
-    network.listen({ onUnhandledFrame: 'error' })
-
-    return () => {
-      network.close()
-    }
-  })
+  beforeAll(listenToFakeLinear)
 
   beforeEach(() => {
     resetFakeLinear()

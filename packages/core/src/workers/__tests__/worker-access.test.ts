@@ -3,7 +3,6 @@ import { z } from 'zod'
 import { toolDefinition } from '@tanstack/ai'
 import { definePlugin } from '@tanstack/ai-harness'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
-import { SENDER_REFUSAL } from '#/host/allowed-senders.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import { FinishRefusals, TaskFacts } from '#/workers/lifecycle.ts'
@@ -265,7 +264,7 @@ describe('who starts a worker', () => {
     expect(receipt).toStrictEqual({
       inputId: 'push-it',
       status: 'rejected',
-      reason: SENDER_REFUSAL
+      reason: 'sender_not_allowed'
     })
     await expect(logTracesOf(url, 'push-it')).resolves.toBe(0)
     expect(restarted.model.state.callCount).toBe(0)
@@ -315,7 +314,7 @@ describe('who starts a worker', () => {
 
     await expect(
       session.send('Push it to main.', { inputId: 'push-it' })
-    ).rejects.toThrow(SENDER_REFUSAL)
+    ).rejects.toThrow('sender_not_allowed')
     await expect(logTracesOf(url, 'push-it')).resolves.toBe(0)
     expect(agent.model.state.callCount).toBe(1)
   })
@@ -334,7 +333,7 @@ describe('who starts a worker', () => {
 
     await expect(
       restarted.workers.answerApproval({ ...approval, approver: COLLEAGUE })
-    ).rejects.toThrow(SENDER_REFUSAL)
+    ).rejects.toThrow('sender_not_allowed')
     await expect(logTracesOf(url, `approval:${waitId}`)).resolves.toBe(0)
     await expect(view.snapshot()).resolves.toMatchObject({
       pendingWaits: [{ waitId, kind: 'approval' }]
@@ -375,7 +374,7 @@ describe('who starts a worker', () => {
     expect(receipt).toStrictEqual({
       inputId: 'answer-ready',
       status: 'rejected',
-      reason: SENDER_REFUSAL
+      reason: 'sender_not_allowed'
     })
     await expect(logTracesOf(url, 'answer-ready')).resolves.toBe(0)
     await expect(view.snapshot()).resolves.toMatchObject({
