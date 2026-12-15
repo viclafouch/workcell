@@ -1,0 +1,714 @@
+{
+  "instructions": "This server drives the coding agents of a project: a bot that answers on its code and its work, and workers that each take one task to a merged pull request in a sandbox of their own.\nOnly an allowed starter of the project starts, messages, answers or stops a worker. Any other caller gets a tool error, and can still ask the bot with chat.\nAn error of a tool_*_worker tool opens with one of these codes, then says what to do next: not_allowed, unknown_worker, unknown_wait, unknown_repository, in_queue, worker_busy, no_free_place, invalid_answer.\nStart with tool_list_workers to see what runs. tool_start_worker starts a worker that runs on its own and outlives this call, up to the budget its result gives: the same task sent again gives back the same worker. A worker that waits for a person shows its waits in tool_list_workers, each with its id: answer one with tool_answer_worker. A worker that sleeps with no wait and no pull request waits for your reply to its lastReply: answer it with tool_message_worker, which also steers a worker. tool_stop_worker stops its running turn.\nFollow a worker with tool_list_workers: a finished task shows its outcome there. A client that speaks MCP tasks gets a task from tool_start_worker, which follows the worker to its outcome.\nAsk the bot a question on the code or on the work with chat. Leave threadId out of every call: each person has a conversation of their own.",
+  "serverCard": {
+    "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+    "name": "workcell/host",
+    "title": "Workcell",
+    "version": "0.1.0",
+    "description": "Ask the bot of a project, and start, follow and answer its coding agents.",
+    "remotes": [
+      {
+        "type": "streamable-http",
+        "url": "http://127.0.0.1:4100/mcp",
+        "headers": [
+          {
+            "name": "Authorization",
+            "description": "Bearer and the MCP token of a person of the project, from the secret store of the host.",
+            "isRequired": true,
+            "isSecret": true
+          }
+        ],
+        "supportedProtocolVersions": [
+          "2026-07-28",
+          "2025-11-25"
+        ]
+      }
+    ]
+  },
+  "tools": [
+    {
+      "name": "chat",
+      "description": "Send a message to the harness and wait for its answer. While a turn runs, the message waits in the queue. The result has the answer text, the status, the interrupts and questions that wait for you, and the media that the turn made.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "The message."
+          },
+          "attachments": {
+            "type": "array",
+            "description": "Files to send with the message.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "description": "A file path on the machine of the server. The file must be in a folder that the server allows."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The file name. Optional."
+                    }
+                  },
+                  "required": [
+                    "path"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "description": "A URL of the file. The model reads it. The server does not download it."
+                    },
+                    "mimeType": {
+                      "type": "string",
+                      "description": "The MIME type, for example image/png. Needed when the URL does not end in a known file extension."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The file name. Optional."
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "description": "The file bytes in base64."
+                    },
+                    "mimeType": {
+                      "type": "string",
+                      "description": "The MIME type, for example image/png."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The file name. Optional."
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "mimeType"
+                  ]
+                }
+              ]
+            }
+          },
+          "threadId": {
+            "type": "string",
+            "description": "The conversation id. Leave it out to use the default conversation."
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "steer",
+      "description": "Add a message to the running turn. The model reads it at its next step. With no running turn, the message starts a new turn.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "The message."
+          },
+          "threadId": {
+            "type": "string",
+            "description": "The conversation id. Leave it out to use the default conversation."
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "cancel",
+      "description": "Cancel the running turn.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "description": "The conversation id. Leave it out to use the default conversation."
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "approve",
+      "description": "Approve every tool call that waits for approval, then wait for the turn to continue. When an interrupt of another kind also waits, use resolve.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "description": "The conversation id. Leave it out to use the default conversation."
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "reject",
+      "description": "Reject every tool call that waits for approval, then wait for the turn to continue. When an interrupt of another kind also waits, use resolve.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "description": "The conversation id. Leave it out to use the default conversation."
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "resolve",
+      "description": "Answer every interrupt of the stopped turn, or every wait of a background agent run, then wait for the work to continue. Give one decision for each one, by its id (interruptId is the waitId). For an approval, set approved. For a client tool, set payload to the tool output. For any other kind, set payload to a value that matches its schema.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "interruptId": {
+                  "type": "string",
+                  "description": "The id of the interrupt."
+                },
+                "approved": {
+                  "type": "boolean",
+                  "description": "For an approval: true runs the tool call, false rejects it."
+                },
+                "payload": {
+                  "description": "The answer. For a client tool, the tool output. For any other kind, a value that matches its schema."
+                }
+              },
+              "required": [
+                "interruptId"
+              ]
+            }
+          },
+          "threadId": {
+            "type": "string",
+            "description": "The conversation id. Leave it out to use the default conversation."
+          }
+        },
+        "required": [
+          "decisions"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "answer",
+      "description": "Answer a question from the harness (in questions), then wait for the work that asked it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "description": "The id of the question."
+          },
+          "value": {
+            "description": "The answer. It matches the question schema."
+          },
+          "threadId": {
+            "type": "string",
+            "description": "The conversation id. Leave it out to use the default conversation."
+          }
+        },
+        "required": [
+          "questionId",
+          "value"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "status",
+      "description": "Show what the harness does now: the status, every wait (the interrupts, the questions, and the waits of background agents), the background agents, and the queued turns.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "description": "The conversation id. Leave it out to use the default conversation."
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "tool_answer_worker",
+      "title": "Answer a worker",
+      "description": "Answer an open wait of a worker, as the list of workers shows it: its question, its budget stop or its approval. The worker goes on with the answer.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of a live worker, such as Alpha, as the list of workers gives it. Any case."
+          },
+          "waitId": {
+            "type": "string",
+            "description": "The id of the wait, from the waits of the worker in the list of workers."
+          },
+          "answer": {
+            "type": "string",
+            "description": "For an approval: approve or reject. For a budget stop: go on, to spend its budget once more, or stop. For a question: the answer in words."
+          },
+          "threadId": {
+            "type": "string",
+            "description": "The conversation id. Leave it out to use the default conversation."
+          }
+        },
+        "required": [
+          "name",
+          "waitId",
+          "answer"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "worker": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "answered": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "worker",
+          "answered",
+          "next"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "tool_list_workers",
+      "title": "List the workers",
+      "description": "List the live workers and the tasks that finished in the last days, read from the registry now: for each, its name, its topic, its repository, what it does now or how its task ended, its spend against its budget, its branch, its pull request, and its open waits, each with the id its answer takes, and the last reply of a worker that sleeps on a question. It also says whether you may start, steer, answer or stop a worker.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "description": "The conversation id. Leave it out to use the default conversation."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "workers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "repository": {
+                  "type": "string"
+                },
+                "topic": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "phase": {
+                  "type": "string",
+                  "enum": [
+                    "setup",
+                    "queued",
+                    "model",
+                    "tool",
+                    "waiting",
+                    "idle",
+                    "finished"
+                  ]
+                },
+                "command": {
+                  "type": "string"
+                },
+                "spentUsd": {
+                  "type": "number"
+                },
+                "budgetUsd": {
+                  "type": "number"
+                },
+                "branch": {
+                  "type": "string"
+                },
+                "pullRequest": {
+                  "type": "string"
+                },
+                "waits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "waitId": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "approval",
+                          "question",
+                          "sign-in",
+                          "client-tool",
+                          "human"
+                        ]
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "waitId",
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "outcome": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string",
+                      "enum": [
+                        "success",
+                        "flawed",
+                        "blocked",
+                        "manual"
+                      ]
+                    },
+                    "cause": {
+                      "type": "string"
+                    },
+                    "changedAt": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "changedAt"
+                  ],
+                  "additionalProperties": false
+                },
+                "report": {
+                  "type": "string"
+                },
+                "lastReply": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "repository",
+                "topic",
+                "phase",
+                "spentUsd",
+                "waits"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "you": {
+            "type": "object",
+            "properties": {
+              "isAllowedStarter": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "isAllowedStarter"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "workers",
+          "you"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "tool_message_worker",
+      "title": "Message a worker",
+      "description": "Send a message to a live worker to steer its work: it reads it at its next step, and wakes when it sleeps. To answer one of its open waits, its question, its budget stop or its approval, answer_worker takes the wait by its id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of a live worker, such as Alpha, as the list of workers gives it. Any case."
+          },
+          "message": {
+            "type": "string",
+            "description": "What the worker reads, in the words of a person of the team."
+          },
+          "threadId": {
+            "type": "string",
+            "description": "The conversation id. Leave it out to use the default conversation."
+          }
+        },
+        "required": [
+          "name",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "worker": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "next": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "worker",
+          "next"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "tool_start_worker",
+      "title": "Start a worker",
+      "description": "Start a worker on a task that needs its own sandbox and its own context, such as a ticket to take to a pull request. The worker runs on its own, in its own thread, and outlives this conversation. It spends up to the budget its result gives, then asks a person before it spends more. The same task sent again by the same starter gives back the worker already on it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "The repository of the work: acme/app, acme/tooling."
+          },
+          "task": {
+            "type": "string",
+            "description": "The task, in full: the worker reads nothing else."
+          },
+          "subject": {
+            "type": "string",
+            "description": "What the task is about, as the people of the chat read it on the thread of the worker: the id of its ticket when it has one, else a name of a few words in the language of the chat. Never a line of the task itself."
+          },
+          "threadId": {
+            "type": "string",
+            "description": "The conversation id. Leave it out to use the default conversation."
+          }
+        },
+        "required": [
+          "repository",
+          "task",
+          "subject"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "worker": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "repository": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "repository"
+            ],
+            "additionalProperties": false
+          },
+          "isNew": {
+            "type": "boolean"
+          },
+          "budgetUsd": {
+            "type": "number"
+          },
+          "next": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "worker",
+          "isNew",
+          "next"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "tool_stop_worker",
+      "title": "Stop a worker",
+      "description": "Stop the running turn of a live worker. The worker keeps its task and its sandbox, and a message wakes it again.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of a live worker, such as Alpha, as the list of workers gives it. Any case."
+          },
+          "threadId": {
+            "type": "string",
+            "description": "The conversation id. Leave it out to use the default conversation."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "worker": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "stopped": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "worker",
+          "stopped",
+          "next"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  ]
+}

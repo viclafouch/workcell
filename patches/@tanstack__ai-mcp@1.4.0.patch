@@ -89,7 +89,7 @@ index a53615f55977d4b57dedf7d400900d186abe4bd3..172616553696796c60ad9beb0f43593f
  	}
  	const chat = toolDefinition({
  		name: "chat",
-+		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } },
++		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
  		description: "Send a message to the harness and wait for its answer. While a turn runs, the message waits in the queue. The result has the answer text, the status, the interrupts and questions that wait for you, and the media that the turn made.",
  		inputSchema: withThreadId({
  			type: "object",
@@ -97,7 +97,7 @@ index a53615f55977d4b57dedf7d400900d186abe4bd3..172616553696796c60ad9beb0f43593f
  	}));
  	const steer = toolDefinition({
  		name: "steer",
-+		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } },
++		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
  		description: "Add a message to the running turn. The model reads it at its next step. With no running turn, the message starts a new turn.",
  		inputSchema: withThreadId({
  			type: "object",
@@ -111,19 +111,19 @@ index a53615f55977d4b57dedf7d400900d186abe4bd3..172616553696796c60ad9beb0f43593f
  	}).server(onSession(async (session) => session.cancel()));
  	const approve = toolDefinition({
  		name: "approve",
-+		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
++		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
  		description: "Approve every tool call that waits for approval, then wait for the turn to continue. When an interrupt of another kind also waits, use resolve.",
  		inputSchema: withThreadId(void 0)
  	}).server(onSession(async (session, _args, context) => decideAll(session, true, context)));
  	const reject = toolDefinition({
  		name: "reject",
-+		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
++		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
  		description: "Reject every tool call that waits for approval, then wait for the turn to continue. When an interrupt of another kind also waits, use resolve.",
  		inputSchema: withThreadId(void 0)
  	}).server(onSession(async (session, _args, context) => decideAll(session, false, context)));
  	const resolve = toolDefinition({
  		name: "resolve",
-+		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
++		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
  		description: "Answer every interrupt of the stopped turn, or every wait of a background agent run, then wait for the work to continue. Give one decision for each one, by its id (interruptId is the waitId). For an approval, set approved. For a client tool, set payload to the tool output. For any other kind, set payload to a value that matches its schema.",
  		inputSchema: withThreadId({
  			type: "object",
@@ -131,7 +131,7 @@ index a53615f55977d4b57dedf7d400900d186abe4bd3..172616553696796c60ad9beb0f43593f
  	}));
  	const answer = toolDefinition({
  		name: "answer",
-+		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
++		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
  		description: "Answer a question from the harness (in questions), then wait for the work that asked it.",
  		inputSchema: withThreadId({
  			type: "object",

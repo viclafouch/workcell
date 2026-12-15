@@ -3,7 +3,7 @@
   "ui": "tui",
   "agentGuidance": true,
   "globalDependencies": [".nvmrc", "tsconfig.base.json"],
-  "globalPassThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*"],
+  "globalPassThroughEnv": ["CI", "DOCKER_*", "TESTCONTAINERS_*"],
   "cacheMaxAge": "7d",
   "futureFlags": {
     "affectedUsingTaskInputs": true,

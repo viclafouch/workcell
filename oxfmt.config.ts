@@ -6,6 +6,7 @@ export default defineConfig({
   ignorePatterns: [
     '**/*.md',
     '**/routeTree.gen.ts',
+    '**/mcp-surface.json',
     '**/cn-tables.ts',
     '**/dist/**',
     '**/.tanstack/**'
