@@ -5,15 +5,18 @@ import {
   WorkerBusyError
 } from '#/workers/workers.ts'
 
-type ToolErrorCode =
-  | 'not_allowed'
-  | 'unknown_worker'
-  | 'unknown_wait'
-  | 'unknown_repository'
-  | 'in_queue'
-  | 'worker_busy'
-  | 'no_free_place'
-  | 'invalid_answer'
+export const TOOL_ERROR_CODES = [
+  'not_allowed',
+  'unknown_worker',
+  'unknown_wait',
+  'unknown_repository',
+  'in_queue',
+  'worker_busy',
+  'no_free_place',
+  'invalid_answer'
+] as const
+
+type ToolErrorCode = (typeof TOOL_ERROR_CODES)[number]
 
 export function toolError(code: ToolErrorCode, message: string) {
   return new Error(`${code}: ${message}`)

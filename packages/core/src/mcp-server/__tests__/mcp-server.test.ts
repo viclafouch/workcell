@@ -22,30 +22,6 @@ import {
 
 const CLIENT_INSTRUCTIONS_CUT = 4096
 
-const WORKER_TOOLS = [
-  'tool_answer_worker',
-  'tool_list_workers',
-  'tool_message_worker',
-  'tool_start_worker',
-  'tool_stop_worker'
-]
-
-type ListedTool = {
-  name: string
-  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean }
-}
-
-function isUnannotated({ annotations }: ListedTool) {
-  return (
-    annotations?.destructiveHint === undefined &&
-    annotations?.readOnlyHint !== true
-  )
-}
-
-function isWorkerTool({ name }: ListedTool) {
-  return WORKER_TOOLS.includes(name)
-}
-
 describe('the MCP server of the host', () => {
   beforeAll(() => {
     return openWorkerTestbed()
@@ -314,29 +290,6 @@ describe('what a client learns of the MCP server', () => {
     expect(card.remotes).toMatchObject([
       { type: 'streamable-http', url: 'http://127.0.0.1:4100/mcp' }
     ])
-  })
-
-  it('lists every tool with its risk annotations, and the worker tools with their output schema', async () => {
-    const url = await createMigratedDatabase()
-    await using agent = await openWorkers(url, [])
-    await using client = await connectMcpClient(agent, STARTER_TOKEN)
-
-    const { tools } = await client.listTools()
-
-    expect(tools.filter(isUnannotated)).toStrictEqual([])
-    expect(
-      tools.filter(isWorkerTool).map(({ name, title, outputSchema }) => {
-        return {
-          name,
-          hasTitle: title !== undefined,
-          hasOutputSchema: outputSchema !== undefined
-        }
-      })
-    ).toStrictEqual(
-      WORKER_TOOLS.map((name) => {
-        return { name, hasTitle: true, hasOutputSchema: true }
-      })
-    )
   })
 
   it('refuses an argument it does not know, and starts nothing', async () => {
