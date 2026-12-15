@@ -57,12 +57,13 @@ const workerHandleSchema = workerSummarySchema.pick({ name: true })
 function writeAnnotations(effect: {
   destructive: boolean
   idempotent: boolean
+  openWorld: boolean
 }) {
   return {
     readOnlyHint: false,
     destructiveHint: effect.destructive,
     idempotentHint: effect.idempotent,
-    openWorldHint: false
+    openWorldHint: effect.openWorld
   }
 }
 
@@ -138,7 +139,7 @@ function listWorkersTool({
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
-        openWorldHint: false
+        openWorldHint: true
       }
     }
   }).server<HarnessRunContext>(async (_input, { context }) => {
@@ -187,7 +188,11 @@ function startWorkerTool({
     }),
     metadata: {
       title: 'Start a worker',
-      annotations: writeAnnotations({ destructive: false, idempotent: false })
+      annotations: writeAnnotations({
+        destructive: false,
+        idempotent: false,
+        openWorld: true
+      })
     }
   }).server<HarnessRunContext>(
     async ({ repository, task, subject }, { context, toolCallId }) => {
@@ -248,7 +253,11 @@ function messageWorkerTool({ workers, isStarter }: WorkerToolsParams) {
     outputSchema: z.object({ worker: workerHandleSchema, next: z.string() }),
     metadata: {
       title: 'Message a worker',
-      annotations: writeAnnotations({ destructive: false, idempotent: false })
+      annotations: writeAnnotations({
+        destructive: false,
+        idempotent: false,
+        openWorld: true
+      })
     }
   }).server<HarnessRunContext>(
     async ({ name, message }, { context, toolCallId }) => {
@@ -286,7 +295,11 @@ function stopWorkerTool({ workers, isStarter }: WorkerToolsParams) {
     }),
     metadata: {
       title: 'Stop a worker',
-      annotations: writeAnnotations({ destructive: true, idempotent: true })
+      annotations: writeAnnotations({
+        destructive: true,
+        idempotent: true,
+        openWorld: false
+      })
     }
   }).server<HarnessRunContext>(async ({ name }, { context }) => {
     const { user } = context.run
@@ -329,7 +342,11 @@ function answerWorkerTool({
     }),
     metadata: {
       title: 'Answer a worker',
-      annotations: writeAnnotations({ destructive: false, idempotent: true })
+      annotations: writeAnnotations({
+        destructive: false,
+        idempotent: true,
+        openWorld: true
+      })
     }
   }).server<HarnessRunContext>(
     async ({ name, waitId, answer }, { context }) => {
