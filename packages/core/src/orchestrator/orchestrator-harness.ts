@@ -39,6 +39,7 @@ import type { Workers } from '#/workers/workers.ts'
 import { orchestratorTools } from './orchestrator-tools.ts'
 import { starterOnlyGuard } from './starter-only-tools.ts'
 import type { WaysIn } from './ways-in.ts'
+import { WORKER_TOOL_NAMES, workerTools } from './worker-tools.ts'
 
 const ORCHESTRATOR_HARNESS_NAME = 'workcell/orchestrator'
 
@@ -123,6 +124,14 @@ export function defineOrchestratorHarness({
     ],
     durability: AGENT_DURABILITY,
     lazyToolsConfig: { catalog: 'search' },
+    tools: workerTools({
+      workers,
+      waysIn,
+      viewWorkers,
+      isStarter,
+      repositories
+    }),
+    expose: { tools: [...WORKER_TOOL_NAMES] },
     plugins: () => {
       return [
         durableCompaction(compactionAdapter),
@@ -131,13 +140,7 @@ export function defineOrchestratorHarness({
         workspaceTools({ workspace: library.workspace }),
         boundToolOutput(),
         libraryMap(library.map),
-        orchestratorTools({
-          workers,
-          waysIn,
-          viewWorkers,
-          isStarter,
-          repositories
-        }),
+        orchestratorTools({ workers, waysIn, isStarter }),
         starterOnlyGuard(isStarter),
         orchestratorSkills,
         usage({ model: pricing.modelCost }),

@@ -4,6 +4,7 @@ import type {
   HarnessSession,
   HarnessUser
 } from '@tanstack/ai-harness'
+import { HOST_USER } from '#/host/access.ts'
 import { logMcpServerChanges, type ServerLog } from '#/host/mcp-server-log.ts'
 import type { MessageFile, MessageReader } from '#/inputs/message-files.ts'
 import type { OrchestratorHarness } from './orchestrator-harness.ts'
@@ -96,25 +97,26 @@ export function createOrchestrator({
   }
 
   const stop = async ({ threadId, user }: StopOrchestratorParams) => {
-    const view = await host.observe(harness, { threadId })
-    const { status } = await view.snapshot()
+    const view = await host.observe(harness, { user: HOST_USER, threadId })
+    const { status, activeOperations } = await view.snapshot()
 
     if (status !== 'running') {
       return false
     }
 
+    const [operation] = activeOperations
     const receipt = await host.submit({
       harness,
       threadId,
       user,
-      input: { op: 'cancel' }
+      input: { op: 'cancel', operationId: operation?.id }
     })
 
     return receipt.status !== 'rejected'
   }
 
   const holds = async (threadId: string) => {
-    const entry = await host.sessions.get({ threadId })
+    const entry = await host.sessions.get({ user: HOST_USER, threadId })
 
     return entry !== undefined
   }

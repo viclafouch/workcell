@@ -5,6 +5,7 @@ import {
   createHarnessHost,
   type AnyHarness,
   type HarnessHost,
+  type HarnessHostOptions,
   type HarnessPlugin,
   type PermissionMode
 } from '@tanstack/ai-harness'
@@ -19,6 +20,7 @@ import type { BudgetLimits } from './budget/limits.ts'
 import { feedbackReportsOf, type FeedbackOptions } from './feedback/feedback.ts'
 import { createRecentFeedback } from './feedback/recent-feedback.ts'
 import { sendFiles, type ReadAgentFile } from './files/send-files.ts'
+import { HOST_USER, workcellAccess } from './host/access.ts'
 import {
   acceptAllowedSenders,
   isStarterIn,
@@ -32,6 +34,11 @@ import {
   createMessageReader,
   type MessageFileOptions
 } from './inputs/message-files.ts'
+import {
+  mcpPeople,
+  openMcpServer,
+  type McpServerOptions
+} from './mcp-server/mcp-server.ts'
 import { mcpServers, type McpServers } from './mcp/mcp-servers.ts'
 import { defineOrchestratorHarness } from './orchestrator/orchestrator-harness.ts'
 import { createOrchestrator } from './orchestrator/orchestrator.ts'
@@ -133,6 +140,7 @@ type OpenWorkcellParams = {
   sentFiles?: SentFileStore
   feedback?: FeedbackOptions
   orchestrator?: OrchestratorOptions
+  mcp?: McpServerOptions
 }
 
 export class SchemaBehindError extends StartRefusalError {
@@ -360,6 +368,7 @@ async function feedbackOfRecentSessions(
   harnesses: readonly (AnyHarness | undefined)[]
 ) {
   const { entries } = await host.sessions.list({
+    user: HOST_USER,
     limit: SESSIONS_READ_FOR_FEEDBACK
   })
   const reports = await Promise.all(
@@ -372,7 +381,10 @@ async function feedbackOfRecentSessions(
         return []
       }
 
-      const observed = await host.observe(owner, { threadId: entry.threadId })
+      const observed = await host.observe(owner, {
+        user: HOST_USER,
+        threadId: entry.threadId
+      })
       const snapshot = await observed.snapshot()
 
       return feedbackReportsOf(snapshot.plugins)
@@ -380,6 +392,37 @@ async function feedbackOfRecentSessions(
   )
 
   return reports.flat()
+}
+
+type CreateWorkcellHostParams = Pick<
+  OpenWorkcellParams,
+  'senders' | 'mcp' | 'secrets' | 'database' | 'logger'
+> & {
+  observability: HarnessHostOptions['observability']
+}
+
+function createWorkcellHost({
+  senders,
+  mcp,
+  secrets,
+  database,
+  logger,
+  observability
+}: CreateWorkcellHostParams) {
+  return createHarnessHost({
+    access: workcellAccess({
+      ...senders,
+      personOfToken: mcp === undefined ? undefined : mcpPeople(mcp, secrets)
+    }),
+    acceptInput: acceptAllowedSenders(senders),
+    observability,
+    persistence: createHarnessPersistence({
+      database,
+      logger: logger.child({ module: 'store' })
+    }),
+    credentials: readOnlyCredentials(secrets),
+    logger: toTanStackLogger(logger.child({ module: 'harness' }))
+  })
 }
 
 export async function openWorkcell({
@@ -408,7 +451,8 @@ export async function openWorkcell({
   onWorkerStart,
   messageFiles,
   sentFiles,
-  feedback
+  feedback,
+  mcp
 }: OpenWorkcellParams) {
   const { skillServers, workerMcp, orchestratorMcp } = checkStartConfig({
     sandboxes,
@@ -457,21 +501,16 @@ export async function openWorkcell({
     logger.child({ module: 'skills' })
   )
   const tracer = workcellTracer(observability)
-  const host = createHarnessHost({
-    acceptInput: acceptAllowedSenders(senders),
-    observability: {
-      tracer,
-      onOperation: activity.onOperation
-    },
-    persistence: createHarnessPersistence({
-      database,
-      logger: logger.child({ module: 'store' })
-    }),
-    credentials: readOnlyCredentials(secrets),
-    logger: toTanStackLogger(logger.child({ module: 'harness' }))
+  const host = createWorkcellHost({
+    senders,
+    mcp,
+    secrets,
+    database,
+    logger,
+    observability: { tracer, onOperation: activity.onOperation }
   })
   const repositoryOf = async (threadId: string) => {
-    const entry = await host.sessions.get({ threadId })
+    const entry = await host.sessions.get({ user: HOST_USER, threadId })
 
     return workerMetadataSchema.parse(entry?.metadata).repository
   }
@@ -612,6 +651,13 @@ export async function openWorkcell({
     waysIn,
     library,
     orchestrator,
+    mcpServer: await openMcpServer({
+      mcp,
+      orchestrator,
+      host,
+      workers,
+      viewWorkers
+    }),
     viewWorkers,
     viewWorker,
     viewFinishedWorkers,

@@ -36,6 +36,7 @@ export {
   type ConsoleOptions,
   type ConsoleWorkcell
 } from './service/console.ts'
+export { mcpRoute } from './service/mcp-route.ts'
 export { checkCommand } from './machine-check/check-command.ts'
 export { checkDatabaseSchema } from './machine-check/check-database-schema.ts'
 export { checkDockerMemory } from './machine-check/check-docker-memory.ts'

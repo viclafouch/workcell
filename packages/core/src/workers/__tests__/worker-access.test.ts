@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, it, onTestFinished } from 'vitest'
 import { z } from 'zod'
 import { toolDefinition } from '@tanstack/ai'
-import { definePlugin } from '@tanstack/ai-harness'
+import { AccessDeniedError, definePlugin } from '@tanstack/ai-harness'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
+import { HOST_USER } from '#/host/access.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import { FinishRefusals, TaskFacts } from '#/workers/lifecycle.ts'
@@ -138,6 +139,7 @@ describe('the identity of a worker', () => {
     )
     await using agent = await openWorkers(url, [])
     const view = await agent.host.observe(agent.harness, {
+      user: HOST_USER,
       threadId: worker.threadId
     })
 
@@ -166,6 +168,7 @@ describe('the identity of a worker', () => {
     })
     await worker.firstTurn
     const view = await agent.host.observe(agent.harness, {
+      user: HOST_USER,
       threadId: worker.threadId
     })
 
@@ -307,14 +310,25 @@ describe('who starts a worker', () => {
       task: 'Fix the login.'
     })
     await worker.firstTurn
-    await using session = await agent.host.open(agent.harness, {
-      user: COLLEAGUE,
-      threadId: worker.threadId
-    })
 
     await expect(
-      session.send('Push it to main.', { inputId: 'push-it' })
-    ).rejects.toThrow('sender_not_allowed')
+      agent.host.submit({
+        user: COLLEAGUE,
+        harness: agent.harness,
+        threadId: worker.threadId,
+        input: { op: 'prompt', message: 'Push it to main.' },
+        inputId: 'push-it'
+      })
+    ).resolves.toMatchObject({
+      status: 'rejected',
+      reason: 'sender_not_allowed'
+    })
+    await expect(
+      agent.host.open(agent.harness, {
+        user: COLLEAGUE,
+        threadId: worker.threadId
+      })
+    ).rejects.toThrow(AccessDeniedError)
     await expect(logTracesOf(url, 'push-it')).resolves.toBe(0)
     expect(agent.model.state.callCount).toBe(1)
   })
@@ -326,14 +340,17 @@ describe('who starts a worker', () => {
       task: 'Merge it.'
     })
     await using restarted = await openWorkers(url, [{ text: 'Merged.' }])
-    const view = await restarted.host.observe(restarted.harness, { threadId })
+    const view = await restarted.host.observe(restarted.harness, {
+      user: HOST_USER,
+      threadId
+    })
     const { pendingWaits } = await view.snapshot()
     const waitId = firstWaitId(pendingWaits)
     const approval = { threadId, waitId, answer: 'once' } as const
 
     await expect(
       restarted.workers.answerApproval({ ...approval, approver: COLLEAGUE })
-    ).rejects.toThrow('sender_not_allowed')
+    ).rejects.toThrow(AccessDeniedError)
     await expect(logTracesOf(url, `approval:${waitId}`)).resolves.toBe(0)
     await expect(view.snapshot()).resolves.toMatchObject({
       pendingWaits: [{ waitId, kind: 'approval' }]
@@ -356,26 +373,27 @@ describe('who starts a worker', () => {
       task: 'Ask first.'
     })
     await using restarted = await openWorkers(url, [{ text: 'Ready.' }])
-    const view = await restarted.host.observe(restarted.harness, { threadId })
+    const view = await restarted.host.observe(restarted.harness, {
+      user: HOST_USER,
+      threadId
+    })
     const { pendingWaits } = await view.snapshot()
     const waitId = firstWaitId(pendingWaits)
 
-    const receipt = await restarted.host.submit({
-      user: COLLEAGUE,
-      harness: restarted.harness,
-      threadId,
-      input: {
-        op: 'resolve',
-        resume: [{ interruptId: waitId, status: 'resolved', payload: 'Ready' }]
-      },
-      inputId: 'answer-ready'
-    })
-
-    expect(receipt).toStrictEqual({
-      inputId: 'answer-ready',
-      status: 'rejected',
-      reason: 'sender_not_allowed'
-    })
+    await expect(
+      restarted.host.submit({
+        user: COLLEAGUE,
+        harness: restarted.harness,
+        threadId,
+        input: {
+          op: 'resolve',
+          resume: [
+            { interruptId: waitId, status: 'resolved', payload: 'Ready' }
+          ]
+        },
+        inputId: 'answer-ready'
+      })
+    ).rejects.toThrow(AccessDeniedError)
     await expect(logTracesOf(url, 'answer-ready')).resolves.toBe(0)
     await expect(view.snapshot()).resolves.toMatchObject({
       pendingWaits: [{ waitId, kind: 'question' }]

@@ -5,7 +5,11 @@ import type {
   PermissionMode
 } from '@tanstack/ai-harness'
 import type { SandboxConfig } from '@tanstack/ai-sandbox'
-import type { openWorkcell, RepositorySandboxes } from '@workcell/core'
+import {
+  HOST_USER,
+  type openWorkcell,
+  type RepositorySandboxes
+} from '@workcell/core'
 import type { EvalCase } from '#/cases/eval-case.ts'
 import { CASE_ARTIFACT } from './case-artifact.ts'
 import type { Grade } from './grade.ts'
@@ -59,7 +63,10 @@ async function trialResultOf(
   { name, input, threadId }: { name: string; input: EvalCase; threadId: string }
 ) {
   const grade = await sandbox.grade(threadId)
-  const view = await workcell.host.observe(workcell.harness, { threadId })
+  const view = await workcell.host.observe(workcell.harness, {
+    user: HOST_USER,
+    threadId
+  })
   const { usage } = await view.snapshot()
   const workers = await workcell.viewWorkers()
   const spentUsd = workers.find((worker) => {
@@ -120,7 +127,7 @@ export function workerHarness({
             timings: { totalMs: performance.now() - startedAt }
           }
         } finally {
-          await workcell.host.sessions.delete({ threadId })
+          await workcell.host.sessions.delete({ user: HOST_USER, threadId })
         }
       } catch (error) {
         throw matchIsInfrastructureError(error)

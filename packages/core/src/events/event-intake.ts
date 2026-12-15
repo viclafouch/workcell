@@ -8,6 +8,7 @@ import {
   type HarnessHost
 } from '@tanstack/ai-harness'
 import type { MCPEventOccurrence } from '@tanstack/ai-mcp/events'
+import { HOST_USER } from '#/host/access.ts'
 
 export type McpEvent = MCPEventOccurrence
 
@@ -100,7 +101,7 @@ export function createEventIntake({
   const harness = eventHarnessOf(triggers, logger)
 
   const openThread = async () => {
-    return host.open(harness, { threadId: EVENT_THREAD })
+    return host.open(harness, { user: HOST_USER, threadId: EVENT_THREAD })
   }
 
   const runInThread = async ({ eventId, name, data }: TakenEvent) => {

@@ -10,6 +10,14 @@ import { SANDBOX_STEP_NAMES } from './sandbox-setup.ts'
 import type { TurnActivity } from './worker-activity.ts'
 import type { SandboxInSetup, SandboxReady } from './worker-sandbox.ts'
 
+const WAIT_KINDS = [
+  'approval',
+  'question',
+  'sign-in',
+  'client-tool',
+  'human'
+] as const satisfies readonly WaitKind[]
+
 export const workerViewSchema = z.object({
   threadId: z.string(),
   name: z.string(),
@@ -38,8 +46,10 @@ export const workerViewSchema = z.object({
   pullRequest: z.string().optional(),
   pullRequestRevision: z.string().optional(),
   waits: z.array(
-    z.custom<WaitKind>((value) => {
-      return typeof value === 'string'
+    z.object({
+      waitId: z.string(),
+      kind: z.enum(WAIT_KINDS),
+      message: z.string().optional()
     })
   ),
   startupMs: z.number().optional(),
@@ -53,6 +63,7 @@ export const workerViewSchema = z.object({
   outcome: taskOutcomeSchema
     .omit({ costUsd: true, budgetUsd: true })
     .optional(),
+  report: z.string().optional(),
   interventions: z.array(interventionSchema),
   sandbox: z
     .discriminatedUnion('state', [
@@ -84,7 +95,10 @@ type WorkerFacts = {
   activity: TurnActivity | undefined
   isQueued: boolean
   isInSetup: boolean
-  pendingWaits: readonly Pick<PendingWait, 'turn' | 'kind'>[]
+  pendingWaits: readonly Pick<
+    PendingWait,
+    'turn' | 'kind' | 'waitId' | 'message'
+  >[]
   spentUsd: number
   budgetUsd: number
   sandboxFailure: WorkerView['sandboxFailure']
@@ -92,7 +106,7 @@ type WorkerFacts = {
 
 export type FinishedWorkerViewParams = ListedWorker & { outcome: TaskOutcome }
 
-export function firstLine(text: string) {
+function firstLine(text: string) {
   return text.split('\n')[0] ?? text
 }
 
@@ -183,8 +197,8 @@ export function workerViewOf(facts: WorkerFacts): WorkerView {
     turnUsd: activity?.turnUsd,
     spentUsd,
     budgetUsd,
-    waits: pendingWaits.map(({ kind }) => {
-      return kind
+    waits: pendingWaits.map(({ waitId, kind, message }) => {
+      return { waitId, kind, message }
     }),
     sandboxFailure
   }
@@ -200,7 +214,8 @@ export function finishedWorkerViewOf({
     spentUsd: costUsd,
     budgetUsd,
     waits: [],
-    outcome
+    outcome,
+    report: worker.report
   }
 }
 

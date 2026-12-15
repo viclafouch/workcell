@@ -3,6 +3,7 @@ import type {
   PendingWait,
   SubmitInput
 } from '@tanstack/ai-harness'
+import { HOST_USER } from '#/host/access.ts'
 import type { MessageFile, MessageReader } from '#/inputs/message-files.ts'
 import { FILES_ANSWER } from '#/prompts/worker.ts'
 import {
@@ -137,7 +138,10 @@ export async function sendWorkerMessage(
   params: MessageWorkerParams
 ) {
   const { threadId, sender, inputId, message, files = [] } = params
-  const view = await options.host.observe(options.harness, { threadId })
+  const view = await options.host.observe(options.harness, {
+    user: HOST_USER,
+    threadId
+  })
   const { pendingWaits } = await view.snapshot()
   await recordIntervention(options, {
     threadId,
@@ -182,11 +186,70 @@ export async function sendWorkerMessage(
   }
 }
 
+export class InvalidAnswerError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'InvalidAnswerError'
+  }
+}
+
+export type AnswerWaitParams = {
+  threadId: string
+  waitId: string
+  person: HarnessUser
+  answer: string
+}
+
+export async function answerWorkerWait(
+  options: WorkerMessageOptions,
+  { threadId, waitId, person, answer }: AnswerWaitParams
+) {
+  const view = await options.host.observe(options.harness, {
+    user: HOST_USER,
+    threadId
+  })
+  const { pendingWaits } = await view.snapshot()
+  const wait = pendingWaits.find((candidate) => {
+    return candidate.waitId === waitId
+  })
+
+  if (wait === undefined) {
+    return false
+  }
+
+  if (wait.kind !== 'approval') {
+    await sendWorkerMessage(options, {
+      threadId,
+      sender: person,
+      inputId: `answer:${waitId}`,
+      message: answer
+    })
+
+    return true
+  }
+
+  if (answer !== 'approve' && answer !== 'reject') {
+    throw new InvalidAnswerError(
+      `The wait ${waitId} is an approval: answer approve or reject.`
+    )
+  }
+
+  return answerWorkerApproval(options, {
+    threadId,
+    waitId,
+    approver: person,
+    answer: answer === 'approve' ? 'once' : 'reject'
+  })
+}
+
 export async function answerWorkerApproval(
   workerHost: WorkerHost,
   { threadId, waitId, approver, answer }: WorkerApproval
 ) {
-  const view = await workerHost.host.observe(workerHost.harness, { threadId })
+  const view = await workerHost.host.observe(workerHost.harness, {
+    user: HOST_USER,
+    threadId
+  })
   const { pendingWaits } = await view.snapshot()
   const resume = approvalAnswers(pendingWaits, waitId, answer)
   const askedWait = pendingWaits.find((wait) => {
@@ -219,7 +282,7 @@ export async function stopWorkerTurn(
   { host, harness }: WorkerHost,
   { threadId, user }: StopWorkerParams
 ) {
-  const view = await host.observe(harness, { threadId })
+  const view = await host.observe(harness, { user: HOST_USER, threadId })
   const { status, pendingWaits, activeOperations } = await view.snapshot()
   const recordStop = async (stopped: string, cause?: string) => {
     await recordIntervention(
@@ -247,7 +310,7 @@ export async function stopWorkerTurn(
       harness,
       threadId,
       user,
-      input: { op: 'cancel' }
+      input: { op: 'cancel', operationId: operation?.id }
     })
 
     return receipt.status !== 'rejected'

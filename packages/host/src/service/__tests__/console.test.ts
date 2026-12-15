@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { createHarnessHost, defineHarness } from '@tanstack/ai-harness'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { fakeText } from '@tanstack/ai/testing'
-import type { FeedbackReport, WorkerView } from '@workcell/core'
+import {
+  workcellAccess,
+  type FeedbackReport,
+  type WorkerView
+} from '@workcell/core'
 import { createLogger } from '#/logger.ts'
 import { consoleRoute, type ConsoleOptions } from '#/service/console.ts'
 import { openHttpLayer } from '#/service/http-layer.ts'
@@ -46,7 +50,10 @@ async function openServedConsole({
   feedback = [],
   brand
 }: OpenConsoleParams = {}) {
-  const host = createHarnessHost({ persistence: memoryPersistence() })
+  const host = createHarnessHost({
+    persistence: memoryPersistence(),
+    access: workcellAccess({ starterIds: [] })
+  })
   const harness = defineHarness({ name: 'test/bot', adapter: fakeText() })
   const route = await consoleRoute({
     logger: silentLogger,

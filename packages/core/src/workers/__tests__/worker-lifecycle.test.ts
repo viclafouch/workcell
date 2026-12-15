@@ -8,6 +8,7 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
+import { HOST_USER } from '#/host/access.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import type { WorkerChange } from '#/workers/live-workers.ts'
@@ -221,7 +222,10 @@ describe('the worker lifecycle', () => {
     await worker.firstTurn
     await tellToStop(agent, worker.threadId)
     await waitForArchive(agent, worker.threadId)
-    const entry = await agent.host.sessions.get({ threadId: worker.threadId })
+    const entry = await agent.host.sessions.get({
+      user: HOST_USER,
+      threadId: worker.threadId
+    })
 
     expect(entry).toMatchObject({ archived: true })
     expect(entry?.metadata).not.toHaveProperty('report')
@@ -372,6 +376,7 @@ describe('the worker lifecycle', () => {
     await expect
       .poll(async () => {
         const view = await restarted.host.observe(restarted.harness, {
+          user: HOST_USER,
           threadId
         })
 
@@ -493,6 +498,7 @@ describe('a sleeping worker', () => {
     })
     await worker.firstTurn
     const view = await agent.host.observe(agent.harness, {
+      user: HOST_USER,
       threadId: worker.threadId
     })
 

@@ -31,6 +31,8 @@
   },
   "dependencies": {
     "@modelcontextprotocol/client": "catalog:",
+    "@modelcontextprotocol/ext-tasks": "catalog:",
+    "@modelcontextprotocol/server": "catalog:",
     "@peculiar/x509": "catalog:",
     "@tanstack/pacer": "catalog:",
     "dockerode": "catalog:",
@@ -41,7 +43,6 @@
     "undici": "catalog:"
   },
   "devDependencies": {
-    "@modelcontextprotocol/server": "catalog:",
     "@opentelemetry/api": "catalog:",
     "@opentelemetry/sdk-trace": "catalog:",
     "@tanstack/ai": "catalog:",

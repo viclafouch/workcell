@@ -17,6 +17,12 @@ export {
   SkillPrefixConflictError
 } from './workcell.ts'
 export { StartRefusalError } from './host/start-refusal.ts'
+export { HOST_USER, workcellAccess } from './host/access.ts'
+export { mcpServerCard } from './mcp-server/server-card.ts'
+export {
+  McpTokenMissingError,
+  type McpServerOptions
+} from './mcp-server/mcp-server.ts'
 export { WorkerBranch } from './workers/worker-branch.ts'
 export {
   McpSecretMissingError,

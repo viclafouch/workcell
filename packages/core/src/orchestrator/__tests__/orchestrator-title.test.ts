@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { title } from '@tanstack/ai-harness/plugins'
+import { HOST_USER } from '#/host/access.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import {
   alwaysTitled,
@@ -15,7 +16,10 @@ const OWN_TITLE = 'Named by the project'
 type OpenedWorkers = Awaited<ReturnType<typeof openWorkers>>
 
 async function titleOfThread(agent: OpenedWorkers) {
-  const entry = await agent.host.sessions.get({ threadId: ORCHESTRATOR_THREAD })
+  const entry = await agent.host.sessions.get({
+    user: HOST_USER,
+    threadId: ORCHESTRATOR_THREAD
+  })
 
   return entry?.title
 }

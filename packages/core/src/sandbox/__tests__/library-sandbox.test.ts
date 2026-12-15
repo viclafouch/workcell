@@ -10,6 +10,7 @@ import {
   InMemorySandboxInstanceStore,
   type SandboxInstanceStore
 } from '@tanstack/ai-sandbox'
+import { HOST_USER } from '#/host/access.ts'
 import {
   createLibrarySandbox,
   type LibraryRepositories
@@ -283,7 +284,10 @@ describe('the library sandbox', () => {
       host
     })
 
-    await host.sessions.delete({ threadId: 'library-question' })
+    await host.sessions.delete({
+      user: HOST_USER,
+      threadId: 'library-question'
+    })
     await host.close()
 
     await expect(hostFree.list()).resolves.toContainEqual(

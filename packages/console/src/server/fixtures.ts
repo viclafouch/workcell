@@ -94,7 +94,7 @@ export const FIXTURE_WORKERS: WorkerView[] = [
     spentUsd: 3.9,
     budgetUsd: 4,
     branch: 'bravo/flaky-upload',
-    waits: ['approval'],
+    waits: [{ waitId: 'wait-merge', kind: 'approval' }],
     interventions: [],
     startupMs: 38_000
   },

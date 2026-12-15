@@ -1,8 +1,6 @@
 import type { HarnessUser } from '@tanstack/ai-harness'
-import { dollars } from '#/budget/budget.ts'
 import type { IsStarter } from '#/host/allowed-senders.ts'
 import type { QueuedOnAWay } from '#/orchestrator/ways-in.ts'
-import { firstLine, type WorkerView } from '#/workers/worker-view.ts'
 
 type OrchestratorPromptParams = {
   name: string
@@ -14,7 +12,7 @@ type OrchestratorPromptParams = {
 const SENDER_LINE_START = 'This message comes from'
 
 export const STARTER_RULE =
-  'Only an allowed starter can start, steer or stop a worker.'
+  'Only an allowed starter can start, steer, answer or stop a worker.'
 
 export function starterOnlyActionRefusal(action: string) {
   return `The user of this message may not ${action}: only an allowed starter can.`
@@ -67,66 +65,52 @@ export const ORCHESTRATOR_TOOLS_TEXT = {
   listQueue:
     'List the tickets that wait in the queue of each way in, in the order their workers start, with the cause of each one that cannot start, and the free places for a worker now.',
   listWorkers:
-    'List the live workers and the tasks that finished in the last days, read from the registry now: one line each, with the name, the topic, the repository, what it does now or how its task ended, its spend against its budget, its branch, its pull request and its open waits.',
+    'List the live workers and the tasks that finished in the last days, read from the registry now: for each, its name, its topic, its repository, what it does now or how its task ended, its spend against its budget, its branch, its pull request, and its open waits, each with the id its answer takes, and the last reply of a worker that sleeps on a question. It also says whether you may start, steer, answer or stop a worker.',
   startWorker:
-    'Start a worker on a task that needs its own sandbox and its own context, such as a ticket to take to a pull request. The worker runs on its own, in its own thread, and outlives this conversation.',
+    'Start a worker on a task that needs its own sandbox and its own context, such as a ticket to take to a pull request. The worker runs on its own, in its own thread, and outlives this conversation. It spends up to the budget its result gives, then asks a person before it spends more. The same task sent again by the same starter gives back the worker already on it.',
   task: 'The task, in full: the worker reads nothing else.',
   subject:
     'What the task is about, as the people of the chat read it on the thread of the worker: the id of its ticket when it has one, else a name of a few words in the language of the chat. Never a line of the task itself.',
   messageWorker:
-    'Send a message to a live worker: it answers its open question, or steers its work, and wakes it when it sleeps.',
+    'Send a message to a live worker to steer its work: it reads it at its next step, and wakes when it sleeps. To answer one of its open waits, its question, its budget stop or its approval, answer_worker takes the wait by its id.',
   stopWorker:
     'Stop the running turn of a live worker. The worker keeps its task and its sandbox, and a message wakes it again.',
-  name: 'The worker name of the worker.'
+  answerWorker:
+    'Answer an open wait of a worker, as the list of workers shows it: its question, its budget stop or its approval. The worker goes on with the answer.',
+  waitId:
+    'The id of the wait, from the waits of the worker in the list of workers.',
+  answer:
+    'For an approval: approve or reject. For a budget stop: go on, to spend its budget once more, or stop. For a question: the answer in words.',
+  name: 'The name of a live worker, such as Alpha, as the list of workers gives it. Any case.',
+  message: 'What the worker reads, in the words of a person of the team.'
+}
+
+const FOLLOW_IN_LIST = 'Follow it in the list of workers'
+
+export const WORKER_NEXT = {
+  started: (name: string) => {
+    return `${name} runs on its own. ${FOLLOW_IN_LIST}: its waits, its last reply and its outcome show there.`
+  },
+  messaged: (name: string) => {
+    return `${name} reads it at its next step. Its answer shows as its lastReply in the list of workers.`
+  },
+  stopped: (name: string) => {
+    return `${name} keeps its task and its sandbox. A message wakes it.`
+  },
+  notRunning: (name: string) => {
+    return `${name} runs no turn now. A message steers it when it wakes.`
+  },
+  answered: (name: string) => {
+    return `${name} goes on with your answer. ${FOLLOW_IN_LIST}.`
+  },
+  notAnswered: (name: string) => {
+    return `${name} took no answer: the list of workers shows its open waits.`
+  }
 }
 
 export function repositoryChoice(repositories: readonly string[]) {
   return `The repository of the work: ${repositories.join(', ')}.`
 }
-
-const PHASE_LINES: Record<WorkerView['phase'], string> = {
-  setup: 'sets up its sandbox',
-  queued: 'waits for a free turn',
-  model: 'thinks',
-  tool: 'runs a tool',
-  waiting: 'waits for a person',
-  idle: 'sleeps',
-  finished: 'finished'
-}
-
-export function workerLine({
-  name,
-  topic,
-  repository,
-  phase,
-  command,
-  spentUsd,
-  budgetUsd,
-  branch,
-  pullRequest,
-  waits,
-  outcome
-}: WorkerView) {
-  const doing =
-    phase === 'tool' && command !== undefined
-      ? `runs ${firstLine(command)}`
-      : PHASE_LINES[phase]
-  const ended =
-    outcome === undefined
-      ? ''
-      : ` ${outcome.value}${outcome.cause === undefined ? '' : ` (${outcome.cause})`}`
-  const budget = budgetUsd === undefined ? '' : ` of ${dollars(budgetUsd)}`
-
-  return [
-    `${name} on ${topic} in ${repository}: ${doing}${ended}`,
-    `spent ${dollars(spentUsd)}${budget}`,
-    ...(branch === undefined ? [] : [`branch ${branch}`]),
-    ...(pullRequest === undefined ? [] : [`pull request ${pullRequest}`]),
-    ...(waits.length === 0 ? [] : [`open waits: ${waits.join(', ')}`])
-  ].join(', ')
-}
-
-export const NO_LIVE_WORKER = 'No worker runs now.'
 
 const MS_PER_SECOND = 1000
 

@@ -21,6 +21,8 @@ import {
 import type { ModelPricing } from '#/budget/budget.ts'
 import type { BudgetLimits } from '#/budget/limits.ts'
 import type { FeedbackOptions } from '#/feedback/feedback.ts'
+import { HOST_USER } from '#/host/access.ts'
+import { MCP_TOKENS } from '#/mcp-server/__tests__/mcp-client.ts'
 import { workerMetadataSchema } from '#/session/metadata.ts'
 import type { McpSkillServer } from '#/skills/mcp-skill-source.ts'
 import type { Database } from '#/store/database.ts'
@@ -175,10 +177,13 @@ export function tellToStop(agent: OpenedWorkers, threadId: string) {
 }
 
 export async function waitForArchive(agent: OpenedWorkers, threadId: string) {
-  const view = await agent.host.observe(agent.harness, { threadId })
+  const view = await agent.host.observe(agent.harness, {
+    user: HOST_USER,
+    threadId
+  })
   await expect
     .poll(() => {
-      return agent.host.sessions.get({ threadId })
+      return agent.host.sessions.get({ user: HOST_USER, threadId })
     })
     .toMatchObject({ archived: true })
   await expect
@@ -389,7 +394,14 @@ export async function openWorkers(
         title: titleModel
       },
       pricing,
-      secrets: SANDBOX_SECRETS,
+      secrets: {
+        ...SANDBOX_SECRETS,
+        ...Object.fromEntries(
+          MCP_TOKENS.map(({ secretName, value }) => {
+            return [secretName, value]
+          })
+        )
+      },
       sandboxes: {
         [REPOSITORY]: { sandbox, stepLimitsMs, prebuild },
         [SECOND_REPOSITORY]: { sandbox: secondSandbox }
@@ -427,7 +439,14 @@ export async function openWorkers(
       idleSandboxMs,
       observability,
       onWorkerStart,
-      feedback
+      feedback,
+      mcp: {
+        tokens: Object.fromEntries(
+          MCP_TOKENS.map(({ secretName, personId }) => {
+            return [secretName, personId]
+          })
+        )
+      }
     })
 
     return {
@@ -565,7 +584,7 @@ export async function workOnABranch(
 }
 
 export async function endStateOf(agent: OpenedWorkers, threadId: string) {
-  const entry = await agent.host.sessions.get({ threadId })
+  const entry = await agent.host.sessions.get({ user: HOST_USER, threadId })
   const sandboxKeys = await liveSandboxKeys()
   const savedChanges = await agent.changes.load(threadId)
   const sandboxRecord = await agent.sandboxInstances.get(
@@ -582,7 +601,7 @@ export async function endStateOf(agent: OpenedWorkers, threadId: string) {
 }
 
 export async function outcomeOf(agent: OpenedWorkers, threadId: string) {
-  const entry = await agent.host.sessions.get({ threadId })
+  const entry = await agent.host.sessions.get({ user: HOST_USER, threadId })
 
   return workerMetadataSchema.parse(entry?.metadata).outcome
 }

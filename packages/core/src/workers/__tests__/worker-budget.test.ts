@@ -3,6 +3,7 @@ import { definePlugin } from '@tanstack/ai-harness'
 import { fakeText } from '@tanstack/ai/testing'
 import { EntrySkillLimits } from '#/budget/limits.ts'
 import { createModelPricing } from '#/budget/pricing.ts'
+import { HOST_USER } from '#/host/access.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
@@ -76,6 +77,7 @@ describe('the budget of a worker', () => {
     })
     await worker.firstTurn
     const view = await agent.host.observe(agent.harness, {
+      user: HOST_USER,
       threadId: worker.threadId
     })
 
@@ -317,6 +319,7 @@ describe('a worker stopped at its budget', () => {
       delivery: 'followUp'
     })
     const view = await agent.host.observe(agent.harness, {
+      user: HOST_USER,
       threadId: worker.threadId
     })
     await expect
@@ -357,6 +360,7 @@ describe('a worker stopped at its budget', () => {
       })
     ).resolves.toBe(true)
     const view = await agent.host.observe(agent.harness, {
+      user: HOST_USER,
       threadId: worker.threadId
     })
     await expect
@@ -397,6 +401,7 @@ describe('a worker stopped at its budget', () => {
       message: 'non, on verra demain'
     })
     const view = await agent.host.observe(agent.harness, {
+      user: HOST_USER,
       threadId: worker.threadId
     })
     await expect

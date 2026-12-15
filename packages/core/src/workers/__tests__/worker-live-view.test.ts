@@ -313,8 +313,8 @@ describe('the live view of a worker', () => {
       waits: []
     })
     expect(live).toMatchObject(shared)
-    expect(toolResultsOf(answer.events).join('\n')).toContain(
-      `Alpha on TASK-7 in ${REPOSITORY}: sleeps, spent $0.00 of $100.00, pull request ${PULL_REQUEST}`
+    expect(toolResultsOf(answer.events).join('')).toContain(
+      `"pullRequest":"${PULL_REQUEST}","waits":[]`
     )
   })
 
@@ -375,8 +375,8 @@ describe('the live view of a worker', () => {
       }
     ])
     expect(live).toStrictEqual(views)
-    expect(toolResultsOf(answer.events).join('\n')).toContain(
-      `${recent.name} on TASK-7 in ${REPOSITORY}: finished flawed, spent $0.00`
+    expect(toolResultsOf(answer.events).join('')).toContain(
+      `"phase":"finished","spentUsd":${outcome?.costUsd}`
     )
   })
 })
