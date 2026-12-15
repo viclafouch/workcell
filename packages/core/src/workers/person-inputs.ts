@@ -186,6 +186,13 @@ export async function sendWorkerMessage(
   }
 }
 
+export class InvalidAnswerError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'InvalidAnswerError'
+  }
+}
+
 export type AnswerWaitParams = {
   threadId: string
   waitId: string
@@ -222,7 +229,7 @@ export async function answerWorkerWait(
   }
 
   if (answer !== 'approve' && answer !== 'reject') {
-    throw new Error(
+    throw new InvalidAnswerError(
       `The wait ${waitId} is an approval: answer approve or reject.`
     )
   }

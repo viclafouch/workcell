@@ -36,13 +36,10 @@ import {
 import { WEB_FETCH_RULE } from '#/workers/permission-rules.ts'
 import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
 import type { Workers } from '#/workers/workers.ts'
-import {
-  orchestratorTools,
-  WORKER_TOOL_NAMES,
-  workerTools
-} from './orchestrator-tools.ts'
+import { orchestratorTools } from './orchestrator-tools.ts'
 import { starterOnlyGuard } from './starter-only-tools.ts'
 import type { WaysIn } from './ways-in.ts'
+import { WORKER_TOOL_NAMES, workerTools } from './worker-tools.ts'
 
 const ORCHESTRATOR_HARNESS_NAME = 'workcell/orchestrator'
 

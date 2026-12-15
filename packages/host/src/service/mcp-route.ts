@@ -12,6 +12,10 @@ const NOT_MODIFIED = 304
 
 const UNAUTHORIZED = 401
 
+const FORBIDDEN = 403
+
+const JSON_RPC_INVALID_REQUEST = -32600
+
 type McpRouteParams = {
   mcpServer: { fetch: (request: Request) => Promise<Response> }
 }
@@ -35,12 +39,36 @@ function serverCardResponse(request: Request) {
       })
 }
 
+function isForeignOrigin(request: Request) {
+  const origin = request.headers.get('origin')
+
+  return origin !== null && origin !== new URL(request.url).origin
+}
+
+function foreignOriginResponse() {
+  return Response.json(
+    {
+      jsonrpc: '2.0',
+      error: {
+        code: JSON_RPC_INVALID_REQUEST,
+        message:
+          'This MCP server takes no request from a web page of another origin. Call it from an MCP client.'
+      }
+    },
+    { status: FORBIDDEN }
+  )
+}
+
 export function mcpRoute({ mcpServer }: McpRouteParams): HttpRoute {
   return {
     path: MCP_PATH,
     fetch: (request) => {
       if (new URL(request.url).pathname === SERVER_CARD_PATH) {
         return serverCardResponse(request)
+      }
+
+      if (isForeignOrigin(request)) {
+        return foreignOriginResponse()
       }
 
       if (!request.headers.has('authorization')) {

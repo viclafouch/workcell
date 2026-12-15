@@ -1,0 +1,385 @@
+import { z } from 'zod'
+import { toolDefinition } from '@tanstack/ai'
+import type { HarnessRunContext, HarnessUser } from '@tanstack/ai-harness'
+import type { IsStarter } from '#/host/allowed-senders.ts'
+import {
+  inLineRefusal,
+  ORCHESTRATOR_TOOLS_TEXT,
+  repositoryChoice,
+  STARTER_RULE,
+  WORKER_NEXT
+} from '#/prompts/orchestrator.ts'
+import { sleepsOnAReply } from '#/workers/worker-reply.ts'
+import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
+import { workerViewSchema } from '#/workers/worker-view.ts'
+import type { Workers } from '#/workers/workers.ts'
+import { toolError, withToolErrors } from './tool-errors.ts'
+import type { WaysIn } from './ways-in.ts'
+
+export const LIST_WORKERS = 'list_workers'
+
+export const WORKER_TOOL_NAMES = [
+  LIST_WORKERS,
+  'start_worker',
+  'message_worker',
+  'stop_worker',
+  'answer_worker'
+] as const
+
+type WorkerToolsParams = {
+  workers: Workers
+  waysIn: WaysIn
+  viewWorkers: ViewWorkers
+  isStarter: IsStarter
+  repositories: readonly string[]
+}
+
+type LiveWorkers = Awaited<ReturnType<Workers['listWorkers']>>
+
+const workerSummarySchema = workerViewSchema.pick({
+  name: true,
+  repository: true,
+  topic: true,
+  subject: true,
+  phase: true,
+  command: true,
+  spentUsd: true,
+  budgetUsd: true,
+  branch: true,
+  pullRequest: true,
+  waits: true,
+  outcome: true,
+  report: true
+})
+
+const workerHandleSchema = workerSummarySchema.pick({ name: true })
+
+function writeAnnotations(effect: {
+  destructive: boolean
+  idempotent: boolean
+}) {
+  return {
+    readOnlyHint: false,
+    destructiveHint: effect.destructive,
+    idempotentHint: effect.idempotent,
+    openWorldHint: false
+  }
+}
+
+function busyLine(workers: LiveWorkers, subject: string | undefined) {
+  const busy = workers.find((worker) => {
+    return subject !== undefined && worker.subject === subject
+  })
+
+  return busy === undefined || subject === undefined
+    ? ''
+    : ` ${busy.name} already works on ${subject}: follow it in its thread.`
+}
+
+function starterOnlyRefusal(action: string, more = '') {
+  return toolError(
+    'not_allowed',
+    `The user of this message may not ${action}. ${STARTER_RULE} Ask an allowed starter to do it.${more}`
+  )
+}
+
+function requireStarter(
+  isStarter: IsStarter,
+  user: HarnessUser | undefined,
+  action: string
+): asserts user is HarnessUser {
+  if (!isStarter(user)) {
+    throw starterOnlyRefusal(action)
+  }
+}
+
+function liveWorkerFinder(workers: Workers) {
+  return async (name: string) => {
+    const live = await workers.listWorkers()
+    const worker = live.find((candidate) => {
+      return candidate.name.toLowerCase() === name.toLowerCase()
+    })
+
+    if (worker === undefined) {
+      const names = live.map((candidate) => {
+        return candidate.name
+      })
+
+      throw toolError(
+        'unknown_worker',
+        names.length === 0
+          ? `No live worker is named ${name}: no worker runs now.`
+          : `No live worker is named ${name}. The live workers: ${names.join(', ')}.`
+      )
+    }
+
+    return worker
+  }
+}
+
+function listWorkersTool({
+  workers,
+  viewWorkers,
+  isStarter
+}: WorkerToolsParams) {
+  return toolDefinition({
+    name: LIST_WORKERS,
+    description: ORCHESTRATOR_TOOLS_TEXT.listWorkers,
+    replay: 'safe',
+    inputSchema: z.strictObject({}),
+    outputSchema: z.object({
+      workers: z.array(
+        workerSummarySchema.extend({ lastReply: z.string().optional() })
+      ),
+      you: z.object({ isAllowedStarter: z.boolean() })
+    }),
+    metadata: {
+      title: 'List the workers',
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      }
+    }
+  }).server<HarnessRunContext>(async (_input, { context }) => {
+    const views = await viewWorkers()
+
+    return {
+      workers: await Promise.all(
+        views.map(async (view) => {
+          return {
+            ...workerSummarySchema.parse(view),
+            lastReply: sleepsOnAReply(view)
+              ? await workers.lastReply(view.threadId)
+              : undefined
+          }
+        })
+      ),
+      you: { isAllowedStarter: isStarter(context.run.user) }
+    }
+  })
+}
+
+function startWorkerTool({
+  workers,
+  waysIn,
+  viewWorkers,
+  isStarter,
+  repositories
+}: WorkerToolsParams) {
+  return toolDefinition({
+    name: 'start_worker',
+    description: ORCHESTRATOR_TOOLS_TEXT.startWorker,
+    replay: 'safe',
+    inputSchema: z.strictObject({
+      repository: z.string().describe(repositoryChoice(repositories)),
+      task: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.task),
+      subject: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.subject)
+    }),
+    outputSchema: z.object({
+      worker: workerHandleSchema.extend({
+        repository: z.string(),
+        subject: z.string().optional()
+      }),
+      isNew: z.boolean(),
+      budgetUsd: z.number().optional(),
+      next: z.string()
+    }),
+    metadata: {
+      title: 'Start a worker',
+      annotations: writeAnnotations({ destructive: false, idempotent: false })
+    }
+  }).server<HarnessRunContext>(
+    async ({ repository, task, subject }, { context, toolCallId }) => {
+      const starter = context.run.user
+
+      if (!isStarter(starter)) {
+        throw starterOnlyRefusal(
+          'start work',
+          busyLine(await workers.listWorkers(), subject)
+        )
+      }
+
+      const queued = await waysIn.queued()
+      const inLine = queued.find(({ ticket }) => {
+        return ticket.key === subject
+      })
+
+      if (inLine !== undefined) {
+        throw toolError('in_queue', inLineRefusal(subject, inLine.tracker))
+      }
+
+      const { threadId, name, isNew } = await withToolErrors(() => {
+        return workers.startWorker({
+          starter,
+          repository,
+          task,
+          subject,
+          originThreadId: context.run.threadId,
+          inputId: context.run.idempotencyKey('start_worker', toolCallId)
+        })
+      })
+      const views = await viewWorkers()
+      const view = views.find((candidate) => {
+        return candidate.threadId === threadId
+      })
+
+      return {
+        worker: { name, repository, subject },
+        isNew,
+        budgetUsd: view?.budgetUsd,
+        next: WORKER_NEXT.started(name)
+      }
+    }
+  )
+}
+
+function messageWorkerTool({ workers, isStarter }: WorkerToolsParams) {
+  const liveWorkerNamed = liveWorkerFinder(workers)
+
+  return toolDefinition({
+    name: 'message_worker',
+    description: ORCHESTRATOR_TOOLS_TEXT.messageWorker,
+    replay: 'safe',
+    inputSchema: z.strictObject({
+      name: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.name),
+      message: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.message)
+    }),
+    outputSchema: z.object({ worker: workerHandleSchema, next: z.string() }),
+    metadata: {
+      title: 'Message a worker',
+      annotations: writeAnnotations({ destructive: false, idempotent: false })
+    }
+  }).server<HarnessRunContext>(
+    async ({ name, message }, { context, toolCallId }) => {
+      const sender = context.run.user
+      requireStarter(isStarter, sender, 'steer a worker')
+      const worker = await liveWorkerNamed(name)
+      await workers.messageWorker({
+        threadId: worker.threadId,
+        sender,
+        inputId: context.run.idempotencyKey('message_worker', toolCallId),
+        message
+      })
+
+      return {
+        worker: { name: worker.name },
+        next: WORKER_NEXT.messaged(worker.name)
+      }
+    }
+  )
+}
+
+function stopWorkerTool({ workers, isStarter }: WorkerToolsParams) {
+  const liveWorkerNamed = liveWorkerFinder(workers)
+
+  return toolDefinition({
+    name: 'stop_worker',
+    description: ORCHESTRATOR_TOOLS_TEXT.stopWorker,
+    inputSchema: z.strictObject({
+      name: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.name)
+    }),
+    outputSchema: z.object({
+      worker: workerHandleSchema,
+      stopped: z.boolean(),
+      next: z.string()
+    }),
+    metadata: {
+      title: 'Stop a worker',
+      annotations: writeAnnotations({ destructive: true, idempotent: true })
+    }
+  }).server<HarnessRunContext>(async ({ name }, { context }) => {
+    const { user } = context.run
+    requireStarter(isStarter, user, 'stop a worker')
+    const worker = await liveWorkerNamed(name)
+    const stopped = await workers.stopWorker({
+      threadId: worker.threadId,
+      user
+    })
+
+    return {
+      worker: { name: worker.name },
+      stopped,
+      next: stopped
+        ? WORKER_NEXT.stopped(worker.name)
+        : WORKER_NEXT.notRunning(worker.name)
+    }
+  })
+}
+
+function answerWorkerTool({
+  workers,
+  viewWorkers,
+  isStarter
+}: WorkerToolsParams) {
+  const liveWorkerNamed = liveWorkerFinder(workers)
+
+  return toolDefinition({
+    name: 'answer_worker',
+    description: ORCHESTRATOR_TOOLS_TEXT.answerWorker,
+    inputSchema: z.strictObject({
+      name: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.name),
+      waitId: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.waitId),
+      answer: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.answer)
+    }),
+    outputSchema: z.object({
+      worker: workerHandleSchema,
+      answered: z.boolean(),
+      next: z.string()
+    }),
+    metadata: {
+      title: 'Answer a worker',
+      annotations: writeAnnotations({ destructive: false, idempotent: true })
+    }
+  }).server<HarnessRunContext>(
+    async ({ name, waitId, answer }, { context }) => {
+      const { user } = context.run
+      requireStarter(isStarter, user, 'answer a worker')
+      const worker = await liveWorkerNamed(name)
+      const views = await viewWorkers()
+      const waitIds = (
+        views.find(({ threadId }) => {
+          return threadId === worker.threadId
+        })?.waits ?? []
+      ).map((wait) => {
+        return wait.waitId
+      })
+
+      if (!waitIds.includes(waitId)) {
+        throw toolError(
+          'unknown_wait',
+          waitIds.length === 0
+            ? `${worker.name} has no open wait: it waits for nobody now.`
+            : `${worker.name} has no open wait ${waitId}. Its open waits: ${waitIds.join(', ')}.`
+        )
+      }
+
+      const answered = await withToolErrors(() => {
+        return workers.answerWait({
+          threadId: worker.threadId,
+          waitId,
+          person: user,
+          answer
+        })
+      })
+
+      return {
+        worker: { name: worker.name },
+        answered,
+        next: answered
+          ? WORKER_NEXT.answered(worker.name)
+          : WORKER_NEXT.notAnswered(worker.name)
+      }
+    }
+  )
+}
+
+export function workerTools(params: WorkerToolsParams) {
+  return [
+    listWorkersTool(params),
+    startWorkerTool(params),
+    messageWorkerTool(params),
+    stopWorkerTool(params),
+    answerWorkerTool(params)
+  ]
+}

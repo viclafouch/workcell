@@ -85,6 +85,29 @@ export const ORCHESTRATOR_TOOLS_TEXT = {
   message: 'What the worker reads, in the words of a person of the team.'
 }
 
+const FOLLOW_IN_LIST = 'Follow it in the list of workers'
+
+export const WORKER_NEXT = {
+  started: (name: string) => {
+    return `${name} runs on its own. ${FOLLOW_IN_LIST}: its waits, its last reply and its outcome show there.`
+  },
+  messaged: (name: string) => {
+    return `${name} reads it at its next step. Its answer shows as its lastReply in the list of workers.`
+  },
+  stopped: (name: string) => {
+    return `${name} keeps its task and its sandbox. A message wakes it.`
+  },
+  notRunning: (name: string) => {
+    return `${name} runs no turn now. A message steers it when it wakes.`
+  },
+  answered: (name: string) => {
+    return `${name} goes on with your answer. ${FOLLOW_IN_LIST}.`
+  },
+  notAnswered: (name: string) => {
+    return `${name} took no answer: the list of workers shows its open waits.`
+  }
+}
+
 export function repositoryChoice(repositories: readonly string[]) {
   return `The repository of the work: ${repositories.join(', ')}.`
 }

@@ -136,6 +136,20 @@ export function cancelIdOf(threadId: string) {
   return `cancel:${threadId}`
 }
 
+export class WorkerBusyError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'WorkerBusyError'
+  }
+}
+
+export class UnknownRepositoryError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'UnknownRepositoryError'
+  }
+}
+
 function refuseSecondWorker(
   workers: ListedWorker[],
   { subject, branch }: WorkerTask
@@ -148,8 +162,8 @@ function refuseSecondWorker(
   })
 
   if (busy !== undefined) {
-    throw new Error(
-      `${busy.name} already works on ${busy.subject ?? busy.branch}: steer it in its thread ${busy.threadId}, or wait until it finishes.`
+    throw new WorkerBusyError(
+      `${busy.name} already works on ${busy.subject ?? busy.branch}: steer it with a message, or wait until it finishes.`
     )
   }
 }
@@ -433,7 +447,7 @@ export function createWorkers({
     const { repository, inputId } = workerTask
 
     if (!repositories.includes(repository)) {
-      throw new Error(
+      throw new UnknownRepositoryError(
         `No sandbox runs the repository ${repository}. The workers run ${repositories.join(', ')}.`
       )
     }

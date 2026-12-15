@@ -10,6 +10,8 @@ const NOT_MODIFIED = 304
 
 const UNAUTHORIZED = 401
 
+const FORBIDDEN = 403
+
 const silentLogger = createLogger({ level: 'silent' })
 
 const servedRequests: Request[] = []
@@ -82,6 +84,30 @@ describe('the MCP route of the host', () => {
     expect(anonymous.status).toBe(UNAUTHORIZED)
     expect(anonymous.headers.get('www-authenticate')).toContain('Bearer')
     await expect(withToken.json()).resolves.toStrictEqual({ served: true })
+    expect(servedRequests).toHaveLength(1)
+  })
+
+  it('refuses an MCP request from a web page of another origin, even with a token, and passes one from its own origin', async () => {
+    servedRequests.length = 0
+    await using layer = await openServedMcp()
+    const mcpUrl = new URL('/mcp', layer.operatorUrl)
+    const fromPage = (origin: string) => {
+      return fetch(mcpUrl, {
+        method: 'POST',
+        body: '{}',
+        headers: { authorization: 'Bearer some-token', origin }
+      })
+    }
+
+    const foreign = await fromPage('https://evil.example')
+    const own = await fromPage(mcpUrl.origin)
+    await own.body?.cancel()
+
+    expect(foreign.status).toBe(FORBIDDEN)
+    await expect(foreign.json()).resolves.toMatchObject({
+      jsonrpc: '2.0',
+      error: { code: -32600 }
+    })
     expect(servedRequests).toHaveLength(1)
   })
 })

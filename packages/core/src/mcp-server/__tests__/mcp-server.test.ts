@@ -123,7 +123,7 @@ describe('the MCP server of the host', () => {
     })
 
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain('Only an allowed starter')
+    expect(textOf(result)).toMatch(/^not_allowed: .*Only an allowed starter/u)
     await expect(agent.workers.listWorkers()).resolves.toStrictEqual([])
     expect(agent.model.state.callCount).toBe(0)
   })
@@ -149,6 +149,9 @@ describe('the MCP server of the host', () => {
       isNew: true,
       budgetUsd: 100
     })
+    expect(
+      z.object({ next: z.string() }).parse(first.structuredContent).next
+    ).toContain('list of workers')
     expect(again.structuredContent).toStrictEqual({
       ...z.looseObject({}).parse(first.structuredContent),
       isNew: false
@@ -193,15 +196,16 @@ describe('the MCP server of the host', () => {
 
     expect(unknown.isError).toBe(true)
     expect(textOf(unknown)).toContain(
-      'No live worker is named Zulu. The live workers: Alpha.'
+      'unknown_worker: No live worker is named Zulu. The live workers: Alpha.'
     )
-    expect(message.structuredContent).toStrictEqual({
+    expect(message.structuredContent).toMatchObject({
       worker: { name: 'Alpha' }
     })
-    expect(stop.structuredContent).toStrictEqual({
+    expect(stop.structuredContent).toMatchObject({
       worker: { name: 'Alpha' },
       stopped: false
     })
+    expect(JSON.stringify([message, stop])).toContain('"next"')
   })
 
   it('shows the budget stop of a worker in list_workers, and goes on after the answer of an allowed starter', async () => {
@@ -254,9 +258,10 @@ describe('the MCP server of the host', () => {
 
     expect(waits).toMatchObject([{ kind: 'human' }])
     expect(waits[0]?.message).toContain('Alpha used its budget')
-    expect(answer.structuredContent).toStrictEqual({
+    expect(answer.structuredContent).toMatchObject({
       worker: { name: 'Alpha' },
-      answered: true
+      answered: true,
+      next: 'Alpha goes on with your answer. Follow it in the list of workers.'
     })
   })
 })
@@ -320,12 +325,16 @@ describe('what a client learns of the MCP server', () => {
 
     expect(tools.filter(isUnannotated)).toStrictEqual([])
     expect(
-      tools.filter(isWorkerTool).map(({ name, outputSchema }) => {
-        return { name, hasOutputSchema: outputSchema !== undefined }
+      tools.filter(isWorkerTool).map(({ name, title, outputSchema }) => {
+        return {
+          name,
+          hasTitle: title !== undefined,
+          hasOutputSchema: outputSchema !== undefined
+        }
       })
     ).toStrictEqual(
       WORKER_TOOLS.map((name) => {
-        return { name, hasOutputSchema: true }
+        return { name, hasTitle: true, hasOutputSchema: true }
       })
     )
   })
@@ -370,7 +379,7 @@ describe('what a client learns of the MCP server', () => {
 
     expect(result.isError).toBe(true)
     expect(textOf(result)).toContain(
-      'Alpha has no open wait wait-gone. Its open waits: interrupt-'
+      'unknown_wait: Alpha has no open wait wait-gone. Its open waits: interrupt-'
     )
   })
 })
