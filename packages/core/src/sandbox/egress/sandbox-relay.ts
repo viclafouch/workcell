@@ -102,10 +102,18 @@ async function ensureRelayNetwork(docker: Dockerode) {
   }
 }
 
+type CreateRelayParams = {
+  egressName: string
+  relayImage: string
+  labels: Readonly<Record<string, string>>
+}
+
 export async function createRelay(
   docker: Dockerode,
-  { egressName, relayImage }: { egressName: string; relayImage: string }
+  { egressName, relayImage, labels }: CreateRelayParams
 ) {
+  const relayLabels = { ...labels, [EGRESS_LABEL]: egressName }
+
   await Promise.all([
     ensureRelayImage(docker, relayImage),
     ensureRelayNetwork(docker)
@@ -114,7 +122,7 @@ export async function createRelay(
     await docker.createNetwork({
       Name: egressName,
       Internal: true,
-      Labels: { [EGRESS_LABEL]: egressName }
+      Labels: relayLabels
     })
     const relay = await docker.createContainer({
       name: egressName,
@@ -125,7 +133,7 @@ export async function createRelay(
         '--eval',
         await readFile(RELAY_SOURCE_URL, 'utf8')
       ],
-      Labels: { [EGRESS_LABEL]: egressName },
+      Labels: relayLabels,
       HostConfig: {
         NetworkMode: RELAY_NETWORK,
         ExtraHosts: [`${HOST_GATEWAY_NAME}:host-gateway`],

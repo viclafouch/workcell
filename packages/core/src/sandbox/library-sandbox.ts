@@ -12,7 +12,9 @@ import type { LogLine } from '#/host/mcp-server-log.ts'
 import { followCurrent } from './follow-current.ts'
 import { WORKSPACE_ROOT } from './sandbox-facts.ts'
 
-export type ListSandboxes = () => Promise<{ id: string; key: string }[]>
+export type ListedSandbox = { id: string; key: string; isRunning: boolean }
+
+export type ListSandboxes = () => Promise<ListedSandbox[]>
 
 const LIBRARY_THREAD = 'workcell/library'
 
@@ -142,7 +144,7 @@ export function createLibrarySandbox({
 
     if (
       listed.some((candidate) => {
-        return candidate.id === id
+        return candidate.id === id && candidate.isRunning
       })
     ) {
       return current

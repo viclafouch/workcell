@@ -125,6 +125,7 @@ type OpenWorkcellParams = {
   skills: {
     dirs: readonly string[]
     servers?: readonly McpSkillServer[]
+    review?: string
   }
   defaultLimits: BudgetLimits
   plugins: readonly HarnessPlugin[]
@@ -565,7 +566,7 @@ export async function openWorkcell({
     subagentAdapter: subagentModel,
     workspace: workerSandbox.workspace,
     lifecycle: lifecycle.plugin,
-    skills: { dirs: skills.dirs, sources: skillSources.of(skills.servers) },
+    skills: { ...skills, sources: skillSources.of(skills.servers) },
     redactedSecretNames: Object.keys(secrets),
     pricing,
     defaultLimits,

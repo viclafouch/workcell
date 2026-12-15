@@ -48,6 +48,10 @@ export function successWithAPullRequestRefusal(pullRequest: string) {
   return `The pull request ${pullRequest} decides how this task ends: its merge ends it as a success, never finish_task. End your turn, and the merge or the answer of a person reaches you as a new message.`
 }
 
+export function reviewFirstRefusal(skill: string) {
+  return `The project requires its review before a pull request: load the skill ${skill} with load_skill, run it on your changes, apply its findings, then open the pull request.`
+}
+
 export function budgetAnswerPrompt(question: string, answer: string) {
   return `You stopped at your budget and asked: ${question}\nThe answer: ${answer}\nGo on only if the answer asks you to, and follow what it says. If it drops the task, call finish_task with the outcome blocked and your budget as its cause. Otherwise end your turn now, with no tool call.`
 }

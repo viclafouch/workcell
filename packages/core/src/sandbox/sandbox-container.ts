@@ -5,11 +5,9 @@ export const WORKDIR = '/workspace'
 
 export const SANDBOX_LABEL = 'workcell.sandbox'
 
+export const HOST_LABEL = 'workcell.host'
+
 const BYTES_PER_GIBIBYTE = 1_073_741_824
-
-const SANDBOX_MEMORY_GIBIBYTES = 6
-
-const SANDBOX_MEMORY_BYTES = SANDBOX_MEMORY_GIBIBYTES * BYTES_PER_GIBIBYTE
 
 const GIT_STALL_ENV = {
   GIT_HTTP_LOW_SPEED_LIMIT: '1000',
@@ -20,6 +18,8 @@ export type CacheVolume = { name: string; mountPath: string }
 
 type SandboxContainerDefinitionParams = {
   key: string
+  host: string
+  memoryGib: number
   image: string
   keepAliveCommand: string[]
   sandboxEnv: Readonly<Record<string, string>>
@@ -37,8 +37,14 @@ export function toMounts(
   })
 }
 
+export function hostLabelOf(host: string) {
+  return `${HOST_LABEL}=${host}`
+}
+
 export function sandboxContainerDefinition({
   key,
+  host,
+  memoryGib,
   image,
   keepAliveCommand,
   sandboxEnv,
@@ -47,6 +53,8 @@ export function sandboxContainerDefinition({
   egressName,
   dnsAddress
 }: SandboxContainerDefinitionParams): Dockerode.ContainerCreateOptions {
+  const memoryBytes = memoryGib * BYTES_PER_GIBIBYTE
+
   return {
     Image: image,
     Cmd: keepAliveCommand,
@@ -58,12 +66,17 @@ export function sandboxContainerDefinition({
     }).map(([name, value]) => {
       return `${name}=${value}`
     }),
-    Labels: { ...labels, [SANDBOX_LABEL]: key, [EGRESS_LABEL]: egressName },
+    Labels: {
+      ...labels,
+      [SANDBOX_LABEL]: key,
+      [HOST_LABEL]: host,
+      [EGRESS_LABEL]: egressName
+    },
     HostConfig: {
       NetworkMode: egressName,
       Dns: [dnsAddress],
-      Memory: SANDBOX_MEMORY_BYTES,
-      MemorySwap: SANDBOX_MEMORY_BYTES,
+      Memory: memoryBytes,
+      MemorySwap: memoryBytes,
       Mounts: toMounts(cacheVolumes)
     }
   }

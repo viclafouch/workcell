@@ -66,6 +66,7 @@ export async function createHostFreeProvider() {
   await mkdir(home)
   const local = localProcessSandbox({ baseDir: join(root, 'sandboxes') })
   const keysById = new Map<string, string>()
+  const stopped = new Set<string>()
   const provider: SandboxProvider = {
     name: local.name,
     capabilities: () => {
@@ -85,6 +86,7 @@ export async function createHostFreeProvider() {
         return null
       }
 
+      stopped.delete(sandbox.id)
       await sandbox.env.set({ HOME: home })
 
       return withWritableDestroy(sandbox)
@@ -100,11 +102,16 @@ export async function createHostFreeProvider() {
     list: async () => {
       const listed = await Promise.all(
         keysById.entries().map(async ([id, key]) => {
-          return (await exists(id)) ? [{ id, key }] : []
+          return (await exists(id))
+            ? [{ id, key, isRunning: !stopped.has(id) }]
+            : []
         })
       )
 
       return listed.flat()
+    },
+    stop: (id: string) => {
+      stopped.add(id)
     },
     destroy: async () => {
       await makeWritable(root)

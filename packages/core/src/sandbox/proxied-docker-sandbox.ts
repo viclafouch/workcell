@@ -21,7 +21,10 @@ import {
   removeRelay,
   trustEgressAuthority
 } from './egress/sandbox-relay.ts'
+import type { ListedSandbox } from './library-sandbox.ts'
 import {
+  HOST_LABEL,
+  hostLabelOf,
   SANDBOX_LABEL,
   sandboxContainerDefinition,
   toMounts,
@@ -34,6 +37,8 @@ const UNNAMED_SANDBOX = 'unnamed'
 
 const DEFAULT_KEEP_ALIVE_COMMAND = ['tail', '-f', '/dev/null']
 
+const MS_PER_SECOND = 1000
+
 const CAPABILITIES: SandboxCapabilities = {
   ...DOCKER_CAPS,
   snapshots: false,
@@ -42,9 +47,9 @@ const CAPABILITIES: SandboxCapabilities = {
 
 type LogLine = (details: Record<string, unknown>, message: string) => void
 
-type ListedSandbox = { id: string; key: string }
-
 export type ProxiedDockerSandboxParams = {
+  host: string
+  memoryGib: number
   image: string
   egress: SandboxEgress
   credentialProxy: Pick<
@@ -131,7 +136,12 @@ export async function destroyProxiedDockerSandbox(id: string) {
   }
 }
 
+function egressNameOfLabels(labels: Readonly<Record<string, string>>) {
+  return labels[EGRESS_LABEL] ?? null
+}
+
 export function proxiedDockerSandbox({
+  host,
   image,
   prebuildImage,
   egress,
@@ -142,11 +152,15 @@ export function proxiedDockerSandbox({
   keepAliveCommand = DEFAULT_KEEP_ALIVE_COMMAND,
   sandboxEnv = {},
   labels = {},
-  cacheVolumes = []
+  cacheVolumes = [],
+  memoryGib
 }: ProxiedDockerSandboxParams): SandboxProvider & {
   list: () => Promise<ListedSandbox[]>
+  prune: () => Promise<void>
 } {
   const docker = new Dockerode()
+  const startedAt = Temporal.Now.instant().epochMilliseconds
+  const hostLabel = hostLabelOf(host)
   let seeding: Promise<void> | null = null
 
   async function seedOnce() {
@@ -247,11 +261,17 @@ export function proxiedDockerSandbox({
 
   async function startSandbox(key: string, startImage: string) {
     const egressName = `workcell-egress-${randomUUID()}`
-    const relay = await createRelay(docker, { egressName, relayImage })
+    const relay = await createRelay(docker, {
+      egressName,
+      relayImage,
+      labels: { [HOST_LABEL]: host }
+    })
 
     const container = await docker.createContainer(
       sandboxContainerDefinition({
         key,
+        host,
+        memoryGib,
         image: startImage,
         keepAliveCommand,
         sandboxEnv,
@@ -271,6 +291,44 @@ export function proxiedDockerSandbox({
     }
 
     return container
+  }
+
+  async function strayEgressNames() {
+    const [containers, networks] = await Promise.all([
+      docker.listContainers({
+        all: true,
+        filters: { label: [EGRESS_LABEL, hostLabel] }
+      }),
+      docker.listNetworks({ filters: { label: [EGRESS_LABEL, hostLabel] } })
+    ])
+    const held = new Set(
+      containers.flatMap(({ Labels }) => {
+        const egressName = egressNameOfLabels(Labels)
+
+        return Labels[SANDBOX_LABEL] === undefined || egressName === null
+          ? []
+          : [egressName]
+      })
+    )
+    const relays = containers.flatMap(({ Labels, Created }) => {
+      const egressName = egressNameOfLabels(Labels)
+
+      return Labels[SANDBOX_LABEL] === undefined &&
+        egressName !== null &&
+        Created * MS_PER_SECOND < startedAt
+        ? [egressName]
+        : []
+    })
+    const relayNetworks = networks.flatMap(({ Labels = {}, Created }) => {
+      const egressName = egressNameOfLabels(Labels)
+
+      return egressName !== null &&
+        Temporal.Instant.from(Created).epochMilliseconds < startedAt
+        ? [egressName]
+        : []
+    })
+
+    return new Set([...relays, ...relayNetworks]).difference(held)
   }
 
   return {
@@ -327,12 +385,28 @@ export function proxiedDockerSandbox({
     list: async () => {
       const containers = await docker.listContainers({
         all: true,
-        filters: { label: [SANDBOX_LABEL] }
+        filters: { label: [SANDBOX_LABEL, hostLabel] }
       })
 
-      return containers.map(({ Id, Labels }) => {
-        return { id: Id, key: Labels[SANDBOX_LABEL] ?? UNNAMED_SANDBOX }
+      return containers.map(({ Id, Labels, State }) => {
+        return {
+          id: Id,
+          key: Labels[SANDBOX_LABEL] ?? UNNAMED_SANDBOX,
+          isRunning: State === 'running'
+        }
       })
+    },
+    prune: async () => {
+      const stray = await strayEgressNames()
+      await Promise.all(
+        [...stray].map((egressName) => {
+          return removeRelay(docker, egressName)
+        })
+      )
+
+      if (stray.size > 0) {
+        logger.info({ count: stray.size }, 'stray egress removed')
+      }
     },
     destroy: async ({ id }) => {
       credentialProxy.forgetSandbox(id)

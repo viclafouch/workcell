@@ -11,6 +11,7 @@ import {
   WorkerBranch,
   commandDenialItems,
   denyCommands,
+  PullRequestOpeners,
   type McpServerEntry
 } from '@workcell/core'
 import { splitRepository } from '#/api/github-octokit.ts'
@@ -265,6 +266,7 @@ function pullRequestRules(reader: GithubReader) {
           ...ownPullRequestRules(OWN_PULL_REQUEST_WRITES).map((rule) => {
             return PermissionRules.item(rule)
           }),
+          PullRequestOpeners.item(githubTool(CREATE_TOOL)),
           ...commandDenialItems(
             denyCommands(PULL_REQUEST_CREATION_DENIAL, [
               'gh pr create',

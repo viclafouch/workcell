@@ -289,6 +289,7 @@ export async function openWorkers(
     orchestratorSkillDirs,
     orchestratorSkillServers,
     skillServers,
+    review,
     workerNames = TEST_NAMES,
     maxRunningTurns = TEST_MAX_RUNNING_TURNS,
     observability,
@@ -329,6 +330,7 @@ export async function openWorkers(
     orchestratorSkillDirs?: readonly string[]
     orchestratorSkillServers?: readonly McpSkillServer[]
     skillServers?: readonly McpSkillServer[]
+    review?: string
     workerNames?: readonly string[]
     observability?: WorkerObservability
     onWorkerStart?: OnWorkerStart
@@ -431,7 +433,7 @@ export async function openWorkers(
         : undefined,
       gitIdentity: HOST_GIT_IDENTITY,
       workerNames,
-      skills: { dirs: [testbed.skillDir], servers: skillServers },
+      skills: { dirs: [testbed.skillDir], servers: skillServers, review },
       defaultLimits: limits,
       plugins: [holdSecondTurn, allowGit, ...plugins],
       capacity: workerNames.length,
