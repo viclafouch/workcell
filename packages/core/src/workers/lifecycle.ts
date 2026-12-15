@@ -58,6 +58,7 @@ const commandSchema = z.object({ command: z.string() })
 
 export type ListedSandboxProvider = Pick<SandboxProvider, 'destroy'> & {
   list: ListSandboxes
+  prune?: () => Promise<void>
 }
 
 export type RepositorySandbox = {
@@ -661,6 +662,7 @@ export function createWorkerLifecycle({
         idleTimers.start(worker, idleSandboxMs - idleMs)
       })
     )
+    await sandboxProvider.prune?.()
   }
 
   return {

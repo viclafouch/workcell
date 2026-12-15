@@ -17,7 +17,7 @@ The robot never writes on the issue itself. Its review page says it closes the i
 1. **Copies the project** into its own closed box, away from your computer.
 2. **Writes the change** on its own line of work.
 3. **Saves the change** under the name of the person who runs the agent, with a line that says a robot helped.
-4. **Opens a review page** (a pull request) through GitHub's own door for agents, its MCP server, and names itself in the summary of the page.
+4. **Opens a review page** (a pull request) through GitHub's own door for agents, its MCP server, and names itself in the summary of the page. When your team names its own review, the robot runs it first: it cannot open the page before.
 5. **Gets the page merged** once every check is green, then closes its box. For each project, your team picks who merges: the agent at once, or a person after a ping.
 
 ## Ask the lead robot about GitHub

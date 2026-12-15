@@ -46,6 +46,7 @@ import {
   SANDBOX_PERMISSION_RULES,
   WEB_FETCH_RULE
 } from './permission-rules.ts'
+import { requiredReview } from './required-review.ts'
 import { workerSubagent } from './subagent.ts'
 
 export const WORKER_HARNESS_NAME = 'workcell/worker'
@@ -56,7 +57,11 @@ type DefineWorkerHarnessParams = {
   subagentAdapter: AnyTextAdapter
   workspace: WorkspaceBinder
   lifecycle: WorkerLifecycle['plugin']
-  skills: { dirs: readonly string[]; sources: readonly SkillSource[] }
+  skills: {
+    dirs: readonly string[]
+    sources: readonly SkillSource[]
+    review?: string
+  }
   redactedSecretNames: readonly string[]
   pricing: ModelPricing
   defaultLimits: BudgetLimits
@@ -88,7 +93,7 @@ export function defineWorkerHarness({
   subagentAdapter,
   workspace,
   lifecycle,
-  skills: { dirs, sources },
+  skills: { dirs, sources, review },
   redactedSecretNames,
   pricing,
   defaultLimits,
@@ -129,6 +134,7 @@ export function defineWorkerHarness({
         usage({ model: pricing.modelCost }),
         workerBudget({ pricing, defaultLimits }),
         feedback({ ...feedbackOptions, harness: WORKER_HARNESS_NAME }),
+        ...(review === undefined ? [] : [requiredReview(review)]),
         ...plugins,
         workerSubagent({ adapter: subagentAdapter, pricing })
       ]

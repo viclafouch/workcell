@@ -101,6 +101,7 @@ export {
 } from './store/migrate-database.ts'
 export { commandDenialItems } from './workers/deny-guard.ts'
 export { readHostGitIdentity } from './workers/identity.ts'
+export { PullRequestOpeners } from './workers/required-review.ts'
 export {
   allowOnlyOn,
   denyCommands,

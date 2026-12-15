@@ -342,6 +342,26 @@ describe('the library sandbox', () => {
     expect(recreated.id).not.toBe(gone.id)
   })
 
+  it('restarts its stopped sandbox at the next pull, and answers from it', async () => {
+    const library = openLibrary('library-stopped')
+    const { ask } = await openLibraryQuestion({
+      workspace: library.workspace,
+      turns: [[READ_APP_README], [READ_APP_README]]
+    })
+    await ask()
+    const stopped = await liveSandboxOf(library.key)
+    hostFree.stop(stopped.id)
+
+    await library.pullOnce()
+    const results = await ask()
+
+    expect(results.join('\n')).toContain('The app repository.')
+    await expect(liveSandboxOf(library.key)).resolves.toStrictEqual({
+      ...stopped,
+      isRunning: true
+    })
+  })
+
   it('answers at once after a host restart, from the tree in place, with no pull before the question', async () => {
     const instances = new InMemorySandboxInstanceStore()
     const before = openLibrary('library-no-pull', { instances })

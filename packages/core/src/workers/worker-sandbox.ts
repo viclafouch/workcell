@@ -404,8 +404,8 @@ export function createWorkerSandbox({
   const liveSandboxOf = async (threadId: string) => {
     const current = opened.get(threadId)
     const listed = current === undefined ? [] : await listSandboxes()
-    const isLive = listed.some(({ id }) => {
-      return id === current?.handle.id
+    const isLive = listed.some(({ id, isRunning }) => {
+      return isRunning && id === current?.handle.id
     })
 
     return isLive ? (current ?? null) : null
