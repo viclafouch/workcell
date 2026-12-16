@@ -168,8 +168,10 @@ export const checksSummaryOf = (counts: PullRequestCheckCounts): SignalLook => {
   return { signal, label: CHECK_VERDICTS[signal] }
 }
 
-export type PullRequestVerdict = SignalLook & {
+export type PullRequestVerdict = {
   stateKey: PullRequestStateKey
+  signal: Signal
+  detail?: string
   hasRunningChecks: boolean
 }
 
@@ -183,17 +185,8 @@ export const pullRequestVerdictOf = (
   const { mergeQueueEntry, checkCounts } = pullRequest
   const hasRunningChecks = checkCounts.pending > 0
 
-  if (stateKey === 'merged') {
-    return { stateKey, hasRunningChecks, signal: 'done', label: 'Merged' }
-  }
-
-  if (stateKey === 'closed') {
-    return {
-      stateKey,
-      hasRunningChecks,
-      signal: 'neutral',
-      label: 'Closed without a merge'
-    }
+  if (stateKey === 'merged' || stateKey === 'closed') {
+    return { stateKey, hasRunningChecks, signal: 'done' }
   }
 
   if (stateKey === 'queued' && mergeQueueEntry !== undefined) {
@@ -203,9 +196,16 @@ export const pullRequestVerdictOf = (
       stateKey,
       hasRunningChecks,
       signal: signal === 'neutral' ? 'attention' : signal,
-      label: `Queued, ${formatOrdinal(mergeQueueEntry.position)} in line`
+      detail: `${formatOrdinal(mergeQueueEntry.position)} in line`
     }
   }
 
-  return { stateKey, hasRunningChecks, ...checksSummaryOf(checkCounts) }
+  const checks = checksSummaryOf(checkCounts)
+
+  return {
+    stateKey,
+    hasRunningChecks,
+    signal: checks.signal,
+    detail: checks.label
+  }
 }

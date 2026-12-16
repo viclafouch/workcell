@@ -27,7 +27,7 @@ describe('the verdict of a pull request on its card', () => {
       stateKey: 'open',
       hasRunningChecks: true,
       signal: 'danger',
-      label: 'Checks failed'
+      detail: 'Checks failed'
     })
   })
 
@@ -38,6 +38,6 @@ describe('the verdict of a pull request on its card', () => {
         mergeQueueEntry: QUEUED_ENTRY,
         checkCounts: { ...NO_CHECKS, success: 47 }
       })
-    ).toMatchObject({ stateKey: 'queued', label: 'Queued, 27th in line' })
+    ).toMatchObject({ stateKey: 'queued', detail: '27th in line' })
   })
 })

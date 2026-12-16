@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { WorkerView } from '@workcell/core'
 import { StatusDot } from '#/components/worker/status-dot.tsx'
 import {
+  PULL_REQUEST_STATES,
   pullRequestVerdictOf,
   type PullRequestVerdict,
   type Signal
@@ -35,11 +36,27 @@ type VerdictProps = {
 
 const Verdict = ({ pullRequestKey, verdict }: VerdictProps) => {
   const tone = TONES_OF_SIGNALS[verdict.signal]
+  const { label, icon: Icon } = PULL_REQUEST_STATES[verdict.stateKey]
 
   return (
-    <span data-status={tone} className="verdict">
-      <StatusDot tone={tone} />
-      <span className="text-status">{verdict.label}</span>
+    <span className="verdict">
+      <span
+        data-state={verdict.stateKey}
+        data-size="sm"
+        className="state-label"
+      >
+        <Icon aria-hidden />
+        {label}
+      </span>
+      {verdict.detail === undefined ? null : (
+        <span
+          data-status={tone}
+          className="inline-flex min-w-0 items-center gap-1.5"
+        >
+          <StatusDot tone={tone} />
+          <span className="truncate text-status">{verdict.detail}</span>
+        </span>
+      )}
       <span className="ml-auto font-mono text-label text-muted-foreground">
         {pullRequestKey}
       </span>
