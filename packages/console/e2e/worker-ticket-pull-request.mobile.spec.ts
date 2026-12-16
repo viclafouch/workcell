@@ -6,12 +6,12 @@ test.describe('the ticket and the pull request of a worker on a phone', () => {
   }) => {
     await page.goto('/workers/worker-alpha-login-redirect')
 
-    await page.getByRole('tab', { name: 'Ticket' }).click()
+    await page.getByRole('tab', { name: 'Ticket' }).tap()
     await expect(
       page.getByRole('article', { name: 'Ticket ENG-128' })
     ).toBeVisible()
 
-    await page.getByRole('tab', { name: 'Pull request' }).click()
+    await page.getByRole('tab', { name: 'Pull request' }).tap()
     await expect(
       page.getByRole('article', { name: 'Pull request #418' })
     ).toBeVisible()
