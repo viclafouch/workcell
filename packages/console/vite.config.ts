@@ -1,10 +1,10 @@
-import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { cn } from 'cn/vite'
 import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
+import { buildIdOf } from './scripts/build-id.ts'
 
 const BROWSER_FLOOR_TARGETS = [
   'chrome123',
@@ -30,7 +30,9 @@ const PACKAGES_SHARED_WITH_THE_HOST = [
 
 const DEV_PORT = 7418
 
-const BUILD_ID = randomUUID()
+const SOURCE_DIRECTORY = fileURLToPath(new URL('src/', import.meta.url))
+
+const BUILD_ID = buildIdOf(SOURCE_DIRECTORY)
 
 const THEME_AWARE_CLASS_MERGE = {
   find: /^cn$/u,
