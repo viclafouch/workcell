@@ -35,6 +35,7 @@
     "@modelcontextprotocol/server": "catalog:",
     "@peculiar/x509": "catalog:",
     "@tanstack/pacer": "catalog:",
+    "croner": "catalog:",
     "dockerode": "catalog:",
     "node-pg-migrate": "catalog:",
     "pg": "catalog:",

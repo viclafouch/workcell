@@ -13,7 +13,9 @@ Coding agents that take an issue to a merged pull request, each one in its own s
 - **A worker sleeps at no cost** while it waits, and wakes up on a reply or on a pull request event, also after a restart.
 - **A chat** carries the questions of the worker and the answers of a person, on any platform that [Chat SDK](https://chat-sdk.dev) adapts: Slack, Microsoft Teams, Discord, Telegram, WhatsApp and more.
 - **Every run is bounded**: each task has a cost budget, and every turn is traced with its cost.
-- **Agents report what got in their way**: the bot and the workers call `send_feedback` when a tool, a skill or a limit fails them. Each report lands in the session log, and the `feedback.deliver` option of `openWorkcell` also sends it to the people who run the project. The report goes one way: nobody answers the agent.
+- **Agents report what got in their way**: the bot and the workers call `submit_feedback` when a tool, a skill or a limit fails them. The host scrubs the credentials, emails and signed URLs out of each report, joins the code of the failure it is about, and keeps it in the session log. The `feedback.deliver` option of `openWorkcell` also sends it to the people who run the project, and a report on a tool of an MCP server goes to the team behind that server too, when its entry turns `feedback` on. The report goes one way: nobody answers the agent.
+- **A schedule starts a worker at a fixed time**: each entry of the `schedules` option names a cron rule, a starter, a repository and a task. A slot starts one worker, across a restart and across hosts on one database.
+- **A weekly retro learns from the week**: a schedule with the `retro` skill reads the outcomes, the interventions, the failures of each tool, the tool sequences that repeat and the reports of the agents, then proposes its few lessons as pull requests on the files the agents already read. A person merges each one or closes it.
 
 ## The clone of a worker
 
@@ -64,6 +66,7 @@ mcpServers: {
 - **`tools`** keeps only the tools a project uses. Without it, every tool of the server stays.
 - **`allow`** names the tools that run with no approval. A tool the server marks read-only always does. Any other tool asks the person in the chat when the bot calls it, and is refused with its cause when a worker calls it: a worker has nobody to ask.
 - **`headers`** carries the settings a server reads from a header, such as the toolsets of GitHub's server.
+- **`feedback`** names the feedback tool of the server, such as `submit_feedback`. A report on a tool of that server then reaches its team too, without the links, the paths and the names of your repositories. Without it, no report leaves your team.
 
 The model gets none of these tools up front: it finds each one by search when it needs it, so a project can mount many servers and pay for the tools it uses only. A read-only tool runs again after a host restart that cut its call. Any other tool never does: the model learns that it may or may not have run. A server that fails to connect leaves the others working, and its status reaches the log.
 
@@ -74,7 +77,7 @@ Each integration is its own package, and a project picks the ones it uses.
 | Package | What it brings |
 | --- | --- |
 | `@workcell/core` | The host, the worker engine, the budget, the Postgres stores, and the Docker sandbox behind an egress allowlist and a credential proxy |
-| `@workcell/github` | The pull request watcher, the pull requests the console shows, the entry of GitHub's MCP server with the rules that keep a worker on its own pull request, the finish refusal while a pull request is open, and the feedback destination that opens a labelled issue in a repository you name |
+| `@workcell/github` | The pull request watcher, the pull requests the console shows, the entry of GitHub's MCP server with the rules that keep a worker on its own pull request, the finish refusal while a pull request is open, and the feedback destination that opens a labelled issue in a repository you name, or comments on the open issue of the same problem |
 | `@workcell/linear` | Linear tickets as triggers, the tracker the console shows, and the entry of Linear's MCP server with its rules |
 | `@workcell/chat` | The chat of the workers and of the orchestrator bot on [Chat SDK](https://chat-sdk.dev), and `show_card`: tables, charts and key figures as native cards |
 | `@workcell/chat-slack` | What Slack adds on top of Chat SDK: the name and the picture of each worker, the session status, the card limits, the token checks and the Slack link of a thread in a feedback report |

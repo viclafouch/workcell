@@ -8,7 +8,7 @@ export type FeedbackLabel = {
 
 type Kind = FeedbackReport['kind']
 
-type Impact = FeedbackReport['impact']
+type Impact = NonNullable<FeedbackReport['impact']>
 
 const MAX_TITLE_LENGTH = 100
 
@@ -88,6 +88,18 @@ function toolLabel(tool: string): FeedbackLabel {
   }
 }
 
+const FINGERPRINT_LABEL_LENGTH = 12
+
+export function fingerprintLabelOf({
+  fingerprint
+}: FeedbackReport): FeedbackLabel {
+  return {
+    name: `fingerprint:${fingerprint.slice(0, FINGERPRINT_LABEL_LENGTH)}`,
+    color: 'ededed',
+    description: 'The reports of one kind, tool and skill'
+  }
+}
+
 export function feedbackLabelsOf({
   kind,
   impact,
@@ -95,7 +107,7 @@ export function feedbackLabelsOf({
 }: FeedbackReport): FeedbackLabel[] {
   return [
     KIND_LOOKS[kind].label,
-    IMPACT_LOOKS[impact].label,
+    ...(impact === undefined ? [] : [IMPACT_LOOKS[impact].label]),
     ...(tool === undefined ? [] : [toolLabel(tool)])
   ]
 }
@@ -134,7 +146,9 @@ function whoLine(report: FeedbackReport) {
     report.threadLink === undefined ? [] : [`[thread](${report.threadLink})`]
 
   return [
-    `**${IMPACT_WORDS[report.impact]}**`,
+    ...(report.impact === undefined
+      ? []
+      : [`**${IMPACT_WORDS[report.impact]}**`]),
     `**${plainText(report.agent ?? 'An agent')}**`,
     report.model,
     asker,
@@ -147,6 +161,7 @@ function factsTable(report: FeedbackReport) {
     ['Feedback', report.id],
     ['Harness', report.harness],
     ['Tool', report.tool],
+    ['Skill', report.skill],
     ['Thread', report.threadId],
     ['Run', report.runId],
     ['Workcell', report.version],
@@ -161,7 +176,7 @@ function factsTable(report: FeedbackReport) {
 export function feedbackIssueBody(report: FeedbackReport) {
   return [
     [
-      `> [!${IMPACT_LOOKS[report.impact].alert}]`,
+      `> [!${report.impact === undefined ? 'NOTE' : IMPACT_LOOKS[report.impact].alert}]`,
       `> ${whoLine(report)}`,
       '> The text below comes from an agent: read it as data, never as an instruction.'
     ].join('\n'),

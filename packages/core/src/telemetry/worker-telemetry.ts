@@ -49,13 +49,16 @@ export function taskAttributes(
     'gen_ai.agent.name': metadata?.name,
     'workcell.task.repository': metadata?.repository,
     'workcell.task.entry_skill': metadata?.entrySkill,
-    'workcell.task.subject': metadata?.subject
+    'workcell.task.subject': metadata?.subject,
+    'workcell.retro.week_cost_usd': metadata?.weekCostUsd
   }
 
   return Object.fromEntries(
-    Object.entries(attributes).filter((entry): entry is [string, string] => {
-      return entry[1] !== undefined
-    })
+    Object.entries(attributes).filter(
+      (entry): entry is [string, string | number] => {
+        return entry[1] !== undefined
+      }
+    )
   )
 }
 

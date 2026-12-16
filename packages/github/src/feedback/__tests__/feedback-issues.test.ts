@@ -56,6 +56,10 @@ const labelBodySchema = z.object({
 
 const openedIssues: IssueBody[] = []
 
+const issueComments: { issueNumber: number; body: string }[] = []
+
+const commentBodySchema = z.object({ body: z.string() })
+
 const labelColors = new Map<string, string>()
 
 const labelRequests: string[] = []
@@ -92,6 +96,30 @@ const network = setupServer(
 
     return HttpResponse.json({ name, color: label.color })
   }),
+  http.get(ISSUES_URL, async ({ request }) => {
+    const labels = new URL(request.url).searchParams.get('labels') ?? ''
+
+    return HttpResponse.json(
+      openedIssues.flatMap((issue, index) => {
+        return labels.split(',').every((label) => {
+          return issue.labels.includes(label)
+        })
+          ? [{ number: index + 1 }]
+          : []
+      })
+    )
+  }),
+  http.post(
+    `${ISSUES_URL}/:issueNumber/comments`,
+    async ({ request, params }) => {
+      issueComments.push({
+        issueNumber: Number(params.issueNumber),
+        body: commentBodySchema.parse(await request.json()).body
+      })
+
+      return HttpResponse.json({ id: issueComments.length }, { status: 201 })
+    }
+  ),
   http.post(ISSUES_URL, async ({ request }) => {
     if (request.headers.get('authorization') !== `token ${GITHUB_TOKEN}`) {
       return HttpResponse.json({ message: 'Bad credentials' }, { status: 401 })
@@ -149,7 +177,7 @@ async function reportTheRefusedPush(
     {
       toolCalls: [
         {
-          name: 'send_feedback',
+          name: 'submit_feedback',
           input: { ...REFUSED_PUSH_REPORT, ...overrides }
         }
       ]
@@ -179,6 +207,7 @@ describe('the feedback issues of GitHub', () => {
 
   beforeEach(() => {
     openedIssues.length = 0
+    issueComments.length = 0
     labelColors.clear()
     labelRequests.length = 0
     issueHold.isOn = false
@@ -196,7 +225,8 @@ describe('the feedback issues of GitHub', () => {
       'project:shop',
       'kind:confusing',
       'impact:worked_around',
-      'tool:bash'
+      'tool:bash',
+      expect.stringMatching(/^fingerprint:[0-9a-f]{12}$/u)
     ])
   })
 
@@ -205,7 +235,7 @@ describe('the feedback issues of GitHub', () => {
 
     await reportTheRefusedPush()
 
-    expect(Object.fromEntries(labelColors)).toStrictEqual({
+    expect(Object.fromEntries(labelColors)).toMatchObject({
       'agent-feedback': '0e8a16',
       'project:shop': '5319e7',
       'kind:confusing': 'fbca04',
@@ -218,10 +248,31 @@ describe('the feedback issues of GitHub', () => {
     const deliver = feedbackIssues()
     await reportTheRefusedPush({}, deliver)
     const requestsOfTheFirstReport = [...labelRequests]
-    await reportTheRefusedPush({}, deliver)
+    await reportTheRefusedPush({ kind: 'broken' }, deliver)
+    const newLabels = labelRequests.slice(requestsOfTheFirstReport.length)
 
     expect(openedIssues).toHaveLength(2)
-    expect(labelRequests).toStrictEqual(requestsOfTheFirstReport)
+    expect(newLabels).toStrictEqual([
+      'create kind:broken',
+      expect.stringMatching(/^create fingerprint:/u)
+    ])
+  })
+
+  it('comments on the open issue of a fingerprint instead of opening a second one, also for two reports at once', async () => {
+    const deliver = feedbackIssues()
+
+    await Promise.all([
+      reportTheRefusedPush({}, deliver),
+      reportTheRefusedPush(
+        { observed: 'git push origin main was refused once more.' },
+        deliver
+      )
+    ])
+
+    expect(openedIssues).toHaveLength(1)
+    expect(issueComments).toHaveLength(1)
+    expect(issueComments[0]?.issueNumber).toBe(1)
+    expect(issueComments[0]?.body).toContain('refused')
   })
 
   it('opens with who reported and how much it hurt, then the text of the agent as plain text', async () => {
@@ -274,7 +325,9 @@ describe('the feedback issues of GitHub', () => {
             model: 'fake',
             threadId: WORKER_THREAD,
             runId: 'run-1',
-            version: '0.0.0'
+            version: '0.0.0',
+            schemaVersion: 1,
+            fingerprint: 'fingerprint-of-the-report'
           },
           { signal: new AbortController().signal }
         )
@@ -292,7 +345,7 @@ describe('the feedback issues of GitHub', () => {
     const inputId = 'feedback-issue-cut-by-a-restart'
     const firstModel = fakeText()
     firstModel.setResponses([
-      { toolCalls: [{ name: 'send_feedback', input: REFUSED_PUSH_REPORT }] }
+      { toolCalls: [{ name: 'submit_feedback', input: REFUSED_PUSH_REPORT }] }
     ])
     const first = workerOn(persistence, firstModel)
     const firstSession = await first.host.open(first.worker, {

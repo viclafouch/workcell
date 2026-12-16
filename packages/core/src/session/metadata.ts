@@ -49,7 +49,8 @@ export const workerMetadataSchema = z.looseObject({
   report: z.string().optional(),
   startupMs: z.number().optional(),
   outcome: taskOutcomeSchema.optional(),
-  interventions: z.array(interventionSchema).optional()
+  interventions: z.array(interventionSchema).optional(),
+  weekCostUsd: z.number().optional()
 })
 
 export type WorkerMetadata = z.infer<typeof workerMetadataSchema>

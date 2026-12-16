@@ -27,7 +27,7 @@ describe('the feedback of the bot', () => {
     await using agent = await openWorkers(
       url,
       routedResponses([
-        callTool('send_feedback', {
+        callTool('submit_feedback', {
           kind: 'missing',
           impact: 'blocked',
           observed: 'No tool lists the open pull requests of a repository.',

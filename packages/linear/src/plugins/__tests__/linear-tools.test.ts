@@ -47,7 +47,7 @@ const LINEAR_SECRET = 'LINEAR_API_KEY'
 
 const OWN_TICKET = 'TASK-7'
 
-const RULE_DENIAL = 'A permission rule denies this tool.'
+const RULE_DENIAL = 'denied_by_rule: A permission rule denies this tool.'
 
 const PLAN_DENIAL = 'This tool is not allowed in plan mode.'
 

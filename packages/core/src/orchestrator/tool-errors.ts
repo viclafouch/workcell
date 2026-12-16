@@ -1,20 +1,10 @@
+import { TOOL_ERROR_CODES } from '#/host/failure-codes.ts'
 import { InvalidAnswerError } from '#/workers/person-inputs.ts'
 import {
   NoFreePlaceError,
   UnknownRepositoryError,
   WorkerBusyError
 } from '#/workers/workers.ts'
-
-export const TOOL_ERROR_CODES = [
-  'not_allowed',
-  'unknown_worker',
-  'unknown_wait',
-  'unknown_repository',
-  'in_queue',
-  'worker_busy',
-  'no_free_place',
-  'invalid_answer'
-] as const
 
 type ToolErrorCode = (typeof TOOL_ERROR_CODES)[number]
 

@@ -10,6 +10,7 @@ import {
   type PermissionRule,
   type ToolResources
 } from '@tanstack/ai-harness'
+import { DENIED_BY_RULE } from '#/host/failure-codes.ts'
 import type { CommandDenial } from './permission-rules.ts'
 
 const DENY_GUARD = 'workcell/deny-guard'
@@ -27,9 +28,13 @@ export function commandDenialItems(denial: CommandDenial) {
   ]
 }
 
-const RULE_DENIAL = 'A permission rule denies this tool.'
+const PERMISSION_DENIAL = 'A permission rule denies this tool.'
 
-const ruleDenialSchema = z.object({ error: z.literal(RULE_DENIAL) })
+const RULE_DENIAL = `${DENIED_BY_RULE}: ${PERMISSION_DENIAL}`
+
+const ruleDenialSchema = z.object({
+  error: z.enum([PERMISSION_DENIAL, RULE_DENIAL])
+})
 
 type DeclaredResources = Readonly<Record<string, ToolResources>>
 
@@ -144,23 +149,20 @@ export function denyGuard(denials: readonly CommandDenial[]) {
             : undefined
         },
         onAfterToolCall: async (_ctx, { toolName, toolCall, result }) => {
-          const commandCall = commandCallOf(toolCall)
-
-          if (
-            commandCall === null ||
-            !ruleDenialSchema.safeParse(result).success
-          ) {
+          if (!ruleDenialSchema.safeParse(result).success) {
             return
           }
 
-          const reason = await reasonOf(toolName, commandCall)
+          const commandCall = commandCallOf(toolCall)
+          const reason =
+            commandCall === null ? null : await reasonOf(toolName, commandCall)
 
-          return reason === null
-            ? undefined
-            : {
-                type: 'replaceResult',
-                result: { error: `${RULE_DENIAL} ${reason}` }
-              }
+          return {
+            type: 'replaceResult',
+            result: {
+              error: reason === null ? RULE_DENIAL : `${RULE_DENIAL} ${reason}`
+            }
+          }
         }
       }
 

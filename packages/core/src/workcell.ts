@@ -3,7 +3,6 @@ import { isDeepStrictEqual } from 'node:util'
 import type { AnyTextAdapter, ReasoningOption } from '@tanstack/ai'
 import {
   createHarnessHost,
-  type AnyHarness,
   type HarnessHost,
   type HarnessHostOptions,
   type HarnessPlugin,
@@ -17,8 +16,8 @@ import {
 } from '@tanstack/ai-sandbox'
 import type { ModelPricing } from './budget/budget.ts'
 import type { BudgetLimits } from './budget/limits.ts'
-import { feedbackReportsOf, type FeedbackOptions } from './feedback/feedback.ts'
-import { createRecentFeedback } from './feedback/recent-feedback.ts'
+import type { FeedbackOptions } from './feedback/feedback.ts'
+import { openWorkcellFeedback } from './feedback/workcell-feedback.ts'
 import { sendFiles, type ReadAgentFile } from './files/send-files.ts'
 import { HOST_USER, workcellAccess } from './host/access.ts'
 import {
@@ -47,6 +46,8 @@ import {
   createLibrarySandbox,
   type LibraryRepositories
 } from './sandbox/library-sandbox.ts'
+import { openScheduledWork } from './schedules/scheduled-work.ts'
+import type { Schedule } from './schedules/schedules.ts'
 import { workerMetadataSchema } from './session/metadata.ts'
 import {
   mcpSkillSources,
@@ -76,8 +77,6 @@ import { createWorkerView } from './workers/worker-view-reader.ts'
 import { createWorkers, type OnWorkerStart } from './workers/workers.ts'
 
 const FINISHED_TASK_DAYS = 7
-
-const SESSIONS_READ_FOR_FEEDBACK = 50
 
 type WorkcellLogger = {
   child: (bindings: Record<string, unknown>) => LeveledLog
@@ -142,6 +141,7 @@ type OpenWorkcellParams = {
   feedback?: FeedbackOptions
   orchestrator?: OrchestratorOptions
   mcp?: McpServerOptions
+  schedules?: readonly Schedule[]
 }
 
 export class SchemaBehindError extends StartRefusalError {
@@ -364,35 +364,32 @@ function openOrchestrator({
   return createOrchestrator({ host, harness, readMessage, logger })
 }
 
-async function feedbackOfRecentSessions(
-  host: HarnessHost,
-  harnesses: readonly (AnyHarness | undefined)[]
-) {
-  const { entries } = await host.sessions.list({
-    user: HOST_USER,
-    limit: SESSIONS_READ_FOR_FEEDBACK
-  })
-  const reports = await Promise.all(
-    entries.map(async (entry) => {
-      const owner = harnesses.find((candidate) => {
-        return candidate?.name === entry.harness
-      })
-
-      if (owner === undefined) {
-        return []
-      }
-
-      const observed = await host.observe(owner, {
-        user: HOST_USER,
-        threadId: entry.threadId
-      })
-      const snapshot = await observed.snapshot()
-
-      return feedbackReportsOf(snapshot.plugins)
+function prebuildsOf(sandboxes: RepositorySandboxes) {
+  return Object.fromEntries(
+    Object.entries(sandboxes).flatMap(([repository, { prebuild }]) => {
+      return prebuild === undefined ? [] : [[repository, prebuild]]
     })
   )
+}
 
-  return reports.flat()
+function requireModelPrices(
+  pricing: ModelPricing,
+  models: OpenWorkcellParams['models'],
+  orchestratorOptions: OrchestratorOptions | undefined
+) {
+  const subagentModel = models.subagent ?? models.worker
+  const titleModel = models.title ?? models.compaction
+  pricing.requirePrices([
+    models.worker.model,
+    models.compaction.model,
+    titleModel.model,
+    subagentModel.model
+  ])
+  if (orchestratorOptions !== undefined) {
+    pricing.requirePrices([orchestratorOptions.model.model])
+  }
+
+  return { subagentModel, titleModel }
 }
 
 type CreateWorkcellHostParams = Pick<
@@ -453,7 +450,8 @@ export async function openWorkcell({
   messageFiles,
   sentFiles,
   feedback,
-  mcp
+  mcp,
+  schedules = []
 }: OpenWorkcellParams) {
   const { skillServers, workerMcp, orchestratorMcp } = checkStartConfig({
     sandboxes,
@@ -462,24 +460,14 @@ export async function openWorkcell({
     workerMcpServers,
     secrets
   })
-  const recentFeedback = createRecentFeedback()
-  const feedbackOptions = {
-    ...feedback,
-    deliver: recentFeedback.deliverThrough(feedback?.deliver)
-  }
+  const workcellFeedback = openWorkcellFeedback({ feedback, sandboxes })
   const startLog = logger.child({ module: 'host' })
   await requireCurrentSchema(database, migrateCommand, startLog)
-  const subagentModel = models.subagent ?? models.worker
-  const titleModel = models.title ?? models.compaction
-  pricing.requirePrices([
-    models.worker.model,
-    models.compaction.model,
-    titleModel.model,
-    subagentModel.model
-  ])
-  if (orchestratorOptions !== undefined) {
-    pricing.requirePrices([orchestratorOptions.model.model])
-  }
+  const { subagentModel, titleModel } = requireModelPrices(
+    pricing,
+    models,
+    orchestratorOptions
+  )
 
   const isStarter = isStarterIn(senders.starterIds)
   const filesLog = logger.child({ module: 'files' })
@@ -517,11 +505,7 @@ export async function openWorkcell({
   }
   const instances = createSandboxInstanceStore(database)
   const prebuilds = createPrebuilds({
-    prebuilds: Object.fromEntries(
-      Object.entries(sandboxes).flatMap(([repository, { prebuild }]) => {
-        return prebuild === undefined ? [] : [[repository, prebuild]]
-      })
-    ),
+    prebuilds: prebuildsOf(sandboxes),
     logger
   })
   const workerSandbox = createWorkerSandbox({
@@ -559,6 +543,16 @@ export async function openWorkcell({
     tracer,
     idleSandboxMs
   })
+  const repositories = Object.keys(sandboxes)
+  const scheduledWork = openScheduledWork({
+    host,
+    adapter: subagentModel,
+    schedules,
+    isStarter,
+    repositories,
+    skillServers,
+    logger: logger.child({ module: 'schedules' })
+  })
   const harness = defineWorkerHarness({
     adapter: models.worker,
     reasoning: models.reasoning,
@@ -566,7 +560,10 @@ export async function openWorkcell({
     subagentAdapter: subagentModel,
     workspace: workerSandbox.workspace,
     lifecycle: lifecycle.plugin,
-    skills: { ...skills, sources: skillSources.of(skills.servers) },
+    skills: scheduledWork.withRetroSkill({
+      ...skills,
+      sources: skillSources.of(skills.servers)
+    }),
     redactedSecretNames: Object.keys(secrets),
     pricing,
     defaultLimits,
@@ -576,12 +573,12 @@ export async function openWorkcell({
       workerSandbox.branchPlugin,
       ...sendFilesFrom(workerSandbox.readFile),
       ...workerMcp,
+      scheduledWork.retroPlugin,
       ...plugins
     ],
-    feedback: feedbackOptions,
+    feedback: workcellFeedback.options,
     observability
   })
-  const repositories = Object.keys(sandboxes)
   const workers = createWorkers({
     host,
     harness,
@@ -629,7 +626,7 @@ export async function openWorkcell({
             isStarter,
             repositories,
             pricing,
-            feedback: feedbackOptions,
+            feedback: workcellFeedback.options,
             observability
           },
           host,
@@ -644,6 +641,8 @@ export async function openWorkcell({
   await waitUntilReady('sandbox provider', sandboxProvider.list, startLog)
   prebuilds.start()
   await workers.recover()
+  const agentHarnesses = [harness, orchestrator?.harness]
+  await scheduledWork.start(workers.startWorker, agentHarnesses)
 
   return {
     host,
@@ -665,12 +664,9 @@ export async function openWorkcell({
     inspectWorkers,
     readWorkerDiff,
     finishedTaskDays,
-    listRecentFeedback: async () => {
-      return recentFeedback.listRecentFeedback(async () => {
-        return feedbackOfRecentSessions(host, [harness, orchestrator?.harness])
-      })
-    },
+    listRecentFeedback: workcellFeedback.recentReader(host, agentHarnesses),
     [Symbol.asyncDispose]: async () => {
+      await scheduledWork[Symbol.asyncDispose]()
       await host.close({ recoverable: true })
       await prebuilds[Symbol.asyncDispose]()
       await skillSources[Symbol.asyncDispose]()
