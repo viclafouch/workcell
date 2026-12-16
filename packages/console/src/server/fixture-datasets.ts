@@ -1,5 +1,6 @@
 import type {
   PullRequestCheck,
+  PullRequestCheckCounts,
   PullRequestDetails,
   TicketDetails,
   WorkerView
@@ -85,6 +86,29 @@ const WORST_DESCRIPTION = [
   '',
   'Paramètres de confidentialité et de sécurité, Benachrichtigungseinstellungen, 王秀英, Đặng Thị Ngọc Hân, نور الهدى عبد الرحمن.'
 ].join('\n')
+
+const checkCountsOf = (
+  checks: readonly PullRequestCheck[],
+  unlisted: Partial<PullRequestCheckCounts> = {}
+): PullRequestCheckCounts => {
+  const countOf = (state: PullRequestCheck['state']) => {
+    return (
+      (unlisted[state] ?? 0) +
+      checks.filter((check) => {
+        return check.state === state
+      }).length
+    )
+  }
+
+  return {
+    pending: countOf('pending'),
+    success: countOf('success'),
+    failure: countOf('failure'),
+    cancelled: countOf('cancelled'),
+    skipped: countOf('skipped'),
+    neutral: countOf('neutral')
+  }
+}
 
 const checkStateOf = (index: number): PullRequestCheck['state'] => {
   if (index % FAILING_EVERY === 0) {
@@ -175,12 +199,19 @@ const WORST_OPEN_PULL_REQUEST: PullRequestDetails = {
   commitCount: 1284,
   commentCount: 1284,
   updatedAt: daysAgo(LAST_YEAR_DAYS),
-  isInMergeQueue: false,
+  mergeQueueEntry: {
+    enqueuedAt: daysAgo(LAST_YEAR_DAYS),
+    position: 1284,
+    state: 'unmergeable'
+  },
   mergeStatus: 'conflicts',
   additions: 128_734,
   deletions: 1_000_000,
   checks: worstChecks(),
-  hiddenChecks: 1284,
+  checkCounts: checkCountsOf(worstChecks(), {
+    pending: 1284,
+    skipped: 1284
+  }),
   files: Array.from({ length: 100 }, (_, index) => {
     return {
       path: `apps/storefront-checkout-experience-platform/src/features/checkout/keep-checkout-through-sign-in/sso-and-two-factor/__tests__/keep-checkout-through-sign-in-sso-and-two-factor-on-every-storefront.${index}.test.tsx`,
@@ -204,9 +235,10 @@ const WORST_MERGED: PullRequestDetails = {
   reviewers: [],
   commitCount: 1,
   commentCount: 0,
+  mergeQueueEntry: undefined,
   mergeStatus: undefined,
   checks: [],
-  hiddenChecks: 0,
+  checkCounts: checkCountsOf([]),
   files: [],
   fileCount: 0,
   additions: 0,
@@ -233,11 +265,12 @@ const EMPTY_PULL_REQUEST: PullRequestDetails = {
   commitCount: 0,
   commentCount: 0,
   updatedAt: Temporal.Now.instant().toString(),
+  mergeQueueEntry: undefined,
   mergeStatus: 'unknown',
   additions: 0,
   deletions: 0,
   checks: [],
-  hiddenChecks: 0,
+  checkCounts: checkCountsOf([]),
   files: [],
   fileCount: 0
 }
@@ -257,6 +290,7 @@ const ONE_PULL_REQUEST: PullRequestDetails = {
   additions: 1,
   deletions: 1,
   checks: [{ name: 'lint', state: 'success' }],
+  checkCounts: checkCountsOf([{ name: 'lint', state: 'success' }]),
   files: [
     { path: 'README.md', status: 'modified', additions: 1, deletions: 1 }
   ],

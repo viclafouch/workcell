@@ -13,7 +13,14 @@ const GITHUB_TOKEN = 'github_pat_details'
 
 const HEAD = 'a1b2c3d4e5f60000000000000000000000000000'
 
-const CHECK_RUN_COUNT = 5
+const CHECK_COUNTS = {
+  pending: 2,
+  success: 4,
+  failure: 1,
+  cancelled: 0,
+  skipped: 1,
+  neutral: 0
+}
 
 const MERGE_COMMIT = 'c0ffee0000000000000000000000000000000000'
 
@@ -67,7 +74,7 @@ const OPEN = {
     ]
   },
   mergeStateStatus: 'BLOCKED',
-  isInMergeQueue: false,
+  mergeQueueEntry: null,
   updatedAt: '2026-11-27T15:00:00Z',
   comments: { totalCount: 2 },
   commitCount: { totalCount: 3 },
@@ -107,7 +114,18 @@ const OPEN = {
               }
             ]
           },
-          statusCheckRollup: { contexts: { checkRunCount: CHECK_RUN_COUNT } }
+          statusCheckRollup: {
+            contexts: {
+              checkRunCountsByState: [
+                { state: 'SUCCESS', count: 3 },
+                { state: 'IN_PROGRESS', count: 1 },
+                { state: 'QUEUED', count: 1 },
+                { state: 'FAILURE', count: 1 },
+                { state: 'SKIPPED', count: 1 }
+              ],
+              statusContextCountsByState: [{ state: 'SUCCESS', count: 1 }]
+            }
+          }
         }
       }
     ]
@@ -128,6 +146,10 @@ const CLOSED_NUMBER = 10
 
 const QUEUED_NUMBER = 11
 
+const RUNNING_ELSEWHERE_NUMBER = 12
+
+const ENQUEUED_AT = '2026-11-27T10:42:00Z'
+
 const PULL_REQUESTS = new Map<number, unknown>([
   [OPEN_NUMBER, OPEN],
   [
@@ -135,8 +157,42 @@ const PULL_REQUESTS = new Map<number, unknown>([
     {
       ...OPEN,
       number: QUEUED_NUMBER,
-      isInMergeQueue: true,
-      mergeStateStatus: 'CLEAN'
+      mergeStateStatus: 'CLEAN',
+      mergeQueueEntry: {
+        enqueuedAt: ENQUEUED_AT,
+        position: 2,
+        state: 'AWAITING_CHECKS'
+      }
+    }
+  ],
+  [
+    RUNNING_ELSEWHERE_NUMBER,
+    {
+      ...OPEN,
+      number: RUNNING_ELSEWHERE_NUMBER,
+      headRefOid: 'f00d000000000000000000000000000000000000',
+      commits: {
+        nodes: [
+          {
+            commit: {
+              status: OPEN.commits.nodes[0]?.commit.status,
+              statusCheckRollup: {
+                contexts: {
+                  checkRunCountsByState: [
+                    { state: 'SUCCESS', count: 2 },
+                    { state: 'IN_PROGRESS', count: 3 },
+                    { state: 'WAITING', count: 1 }
+                  ],
+                  statusContextCountsByState: [
+                    { state: 'SUCCESS', count: 1 },
+                    { state: 'EXPECTED', count: 1 }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
     }
   ],
   [DRAFT_NUMBER, { ...OPEN, number: DRAFT_NUMBER, isDraft: true }],
@@ -318,7 +374,7 @@ describe('the pull request of a worker', () => {
     }
   })
 
-  it('reads an open pull request with its checks, its files and the checks its token cannot see', async () => {
+  it('reads an open pull request with its checks, their counts by state and its files', async () => {
     await expect(
       pullRequests().read('https://github.com/acme/app/pull/7')
     ).resolves.toStrictEqual({
@@ -353,7 +409,7 @@ describe('the pull request of a worker', () => {
       commitCount: 3,
       commentCount: 2,
       updatedAt: '2026-11-27T15:00:00Z',
-      isInMergeQueue: false,
+      mergeQueueEntry: undefined,
       mergeStatus: 'blocked',
       additions: 12,
       deletions: 3,
@@ -367,7 +423,7 @@ describe('the pull request of a worker', () => {
         { name: 'Lint', state: 'success', url: jobUrl('lint', 1) },
         { name: 'Test', state: 'pending', url: jobUrl('test', 0) }
       ],
-      hiddenChecks: 1,
+      checkCounts: CHECK_COUNTS,
       files: [
         {
           path: 'src/login.ts',
@@ -388,7 +444,7 @@ describe('the pull request of a worker', () => {
     })
   })
 
-  it('counts every check run as hidden when its token cannot read the Actions jobs', async () => {
+  it('counts every check run by state even when its token cannot read the Actions jobs', async () => {
     fakeActions.isRefused = true
     onTestFinished(() => {
       fakeActions.isRefused = false
@@ -402,18 +458,41 @@ describe('the pull request of a worker', () => {
       pullRequest?.checks.map(({ name }) => {
         return name
       }),
-      pullRequest?.hiddenChecks
-    ]).toStrictEqual([['deploy/preview'], CHECK_RUN_COUNT])
+      pullRequest?.checkCounts
+    ]).toStrictEqual([['deploy/preview'], CHECK_COUNTS])
   })
 
-  it('reads a pull request that waits in the merge queue', async () => {
+  it('counts the check runs and statuses still running outside the Actions jobs it lists', async () => {
+    const pullRequest = await pullRequests().read(
+      'https://github.com/acme/app/pull/12'
+    )
+
+    expect([
+      pullRequest?.checks.map(({ state }) => {
+        return state
+      }),
+      pullRequest?.checkCounts
+    ]).toStrictEqual([
+      ['success'],
+      {
+        pending: 5,
+        success: 3,
+        failure: 0,
+        cancelled: 0,
+        skipped: 0,
+        neutral: 0
+      }
+    ])
+  })
+
+  it('reads the entry of a pull request in the merge queue: since when, its place and its state', async () => {
     const pullRequest = await pullRequests().read(
       'https://github.com/acme/app/pull/11'
     )
 
-    expect([pullRequest?.state, pullRequest?.isInMergeQueue]).toStrictEqual([
+    expect([pullRequest?.state, pullRequest?.mergeQueueEntry]).toStrictEqual([
       'open',
-      true
+      { enqueuedAt: ENQUEUED_AT, position: 2, state: 'awaiting-checks' }
     ])
   })
 
@@ -458,8 +537,21 @@ describe('the pull request of a worker', () => {
       pullRequest?.closedAt,
       pullRequest?.merge,
       pullRequest?.checks,
-      pullRequest?.hiddenChecks
-    ]).toStrictEqual(['closed', '2026-11-26T10:00:00Z', undefined, [], 0])
+      pullRequest?.checkCounts
+    ]).toStrictEqual([
+      'closed',
+      '2026-11-26T10:00:00Z',
+      undefined,
+      [],
+      {
+        pending: 0,
+        success: 0,
+        failure: 0,
+        cancelled: 0,
+        skipped: 0,
+        neutral: 0
+      }
+    ])
   })
 
   it('answers no pull request for a number GitHub does not know, or a link to another host', async () => {

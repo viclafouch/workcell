@@ -4,12 +4,14 @@ import { StatusPill } from '#/components/status/status-pill.tsx'
 import { Elapsed } from '#/components/time/elapsed.tsx'
 import { TimeAgo } from '#/components/time/time-ago.tsx'
 import { WorkerAvatar } from '#/components/worker/worker-avatar.tsx'
-import { DONE_TASKS_SHOWN } from '#/constants/board.ts'
 import { statusOfWorker } from '#/constants/worker-status.ts'
 import { useWorkerTicket } from '#/hooks/use-worker-ticket.ts'
+import { useBoardWorker } from '#/hooks/use-workers.ts'
+import { threadIdsIn } from '#/lib/board-order.ts'
 import { formatUsd } from '#/lib/money.ts'
 import {
   BoardCard,
+  BoardCardMotion,
   BoardColumn,
   BoardColumnEmpty,
   BoardColumnLink
@@ -44,7 +46,7 @@ const DoneCard = ({ worker }: DoneCardProps) => {
         to="/workers/$threadId"
         params={{ threadId: worker.threadId }}
         dir="auto"
-        className={`line-clamp-2 text-sm ${STRETCHED_LINK}`}
+        className={`line-clamp-2 text-card-title ${STRETCHED_LINK}`}
       >
         {ticket?.title ?? worker.topic}
       </Link>
@@ -67,13 +69,25 @@ const DoneCard = ({ worker }: DoneCardProps) => {
   )
 }
 
+type DoneCardOfProps = {
+  threadId: string
+}
+
+const DoneCardOf = ({ threadId }: DoneCardOfProps) => {
+  const worker = useBoardWorker(threadId)
+
+  return worker === undefined ? null : <DoneCard worker={worker} />
+}
+
 type BoardDoneColumnProps = {
   workers: readonly BoardWorker[]
+  shownThreadIds: string
   finishedDays: number
 }
 
 export const BoardDoneColumn = ({
   workers,
+  shownThreadIds,
   finishedDays
 }: BoardDoneColumnProps) => {
   const spentUsd = workers.reduce((total, worker) => {
@@ -98,8 +112,12 @@ export const BoardDoneColumn = ({
         </BoardColumnEmpty>
       ) : (
         <ul aria-label="Tasks done lately" className="flex flex-col gap-2">
-          {workers.slice(0, DONE_TASKS_SHOWN).map((worker) => {
-            return <DoneCard key={worker.threadId} worker={worker} />
+          {threadIdsIn(shownThreadIds).map((threadId) => {
+            return (
+              <BoardCardMotion key={threadId} threadId={threadId}>
+                <DoneCardOf threadId={threadId} />
+              </BoardCardMotion>
+            )
           })}
         </ul>
       )}

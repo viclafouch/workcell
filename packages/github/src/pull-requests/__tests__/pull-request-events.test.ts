@@ -366,6 +366,7 @@ describe('the interventions of a person in a pull request', () => {
       {
         id: 'commit:person-1',
         kind: 'commit',
+        person: { name: 'host-developer' },
         by: 'host-developer',
         at: Temporal.Instant.from('2026-11-20T10:00:00Z').epochMilliseconds,
         cause: 'Tweak the copy: https://github.com/acme/app/commit/person-1'
@@ -462,6 +463,7 @@ describe('the interventions of a person in a pull request', () => {
       {
         id: 'comment:comment-1',
         kind: 'message',
+        person: { name: 'colleague' },
         by: 'colleague',
         at: Temporal.Instant.from('2026-11-20T10:30:00Z').epochMilliseconds,
         cause: `${PULL_REQUEST_URL}#issuecomment-1`

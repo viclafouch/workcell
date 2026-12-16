@@ -76,7 +76,7 @@ test.describe('the ticket and the pull request beside a worker', () => {
     await expect(pullRequest).toContainText(
       'Merge blocked: a required check or review is missing'
     )
-    await expect(pullRequest).toContainText('1 of 4 failing')
+    await expect(pullRequest).toContainText('1 failed, 3 running, 2 passed')
     await expect(pullRequest).toContainText(/Ada Lovelace\s*Changes requested/u)
 
     const pageOverflow = await page.evaluate(() => {
@@ -85,7 +85,7 @@ test.describe('the ticket and the pull request beside a worker', () => {
     expect(pageOverflow).toBeLessThanOrEqual(0)
   })
 
-  test('the checks of a pull request say which fail, and how many its token cannot read', async ({
+  test('the checks of a pull request count every job by state, and say how many show on the pull request page only', async ({
     page
   }) => {
     await page.goto('/workers/worker-alpha-login-redirect')
@@ -94,12 +94,12 @@ test.describe('the ticket and the pull request beside a worker', () => {
 
     await pullRequest.getByRole('tab', { name: /Checks/u }).click()
 
-    await expect(pullRequest).toContainText('1 failed, 1 running, 2 passed')
+    await expect(pullRequest).toContainText('1 failed, 3 running, 2 passed')
     await expect(
       pullRequest.getByRole('list', { name: 'Checks' }).getByRole('listitem')
     ).toHaveText([/deploy\/preview/u, /Unit tests/u, /Lint/u, /Typecheck/u])
     await expect(pullRequest).toContainText(
-      '2 more checks run on this pull request, but the token of this host cannot read them.'
+      '2 more checks show on the page of the pull request only.'
     )
   })
 
@@ -134,6 +134,19 @@ test.describe('the ticket and the pull request beside a worker', () => {
     await expect(pullRequest).toContainText('c0ffee1')
     await expect(pullRequest).toContainText('All checks passed')
     await expect(pullRequest).toContainText(/Grace Hopper\s*Approved/u)
+  })
+
+  test('a pull request in the merge queue says since when, its place and the state of its entry', async ({
+    page
+  }) => {
+    await page.goto('/workers/worker-foxtrot-readme')
+    await page.getByRole('tab', { name: 'Pull request' }).click()
+    const pullRequest = page.getByRole('article', { name: 'Pull request #77' })
+
+    await expect(pullRequest).toContainText('Queued')
+    await expect(pullRequest).toContainText(
+      /In the merge queue since .+, 2nd in line: waits its turn/u
+    )
   })
 
   test('a worker with no ticket and no pull request yet shows what it has', async ({

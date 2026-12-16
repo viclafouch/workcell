@@ -2,8 +2,14 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { HOST_USER } from '#/host/access.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
+import {
+  runningSetupStepOf,
+  sandboxSetupOf,
+  type SandboxSetupState
+} from '#/workers/sandbox-setup.ts'
 import type { WorkerView } from '#/workers/worker-view.ts'
 import {
   callTool,
@@ -83,6 +89,38 @@ async function holdSetup() {
 
 type HeldSetup = Awaited<ReturnType<typeof holdSetup>>
 
+async function setupStateOf(agent: OpenedWorkers, threadId: string) {
+  const observed = await agent.host.observe(agent.harness, {
+    user: HOST_USER,
+    threadId
+  })
+  const { plugins } = await observed.snapshot()
+
+  return sandboxSetupOf(plugins)
+}
+
+function doneStepsOf(setup: SandboxSetupState | undefined) {
+  return (setup?.steps ?? []).map(({ step, endedAt }) => {
+    return { step, isDone: endedAt !== undefined }
+  })
+}
+
+function startsOf(setup: SandboxSetupState | undefined) {
+  return (setup?.steps ?? []).map(({ step, startedAt }) => {
+    return { step, startedAt }
+  })
+}
+
+async function untilSetupRuns(agent: OpenedWorkers, threadId: string) {
+  await expect
+    .poll(async () => {
+      const setup = await setupOf(agent, threadId)
+
+      return setup?.step === 'setup' && setup.elapsedMs > SETUP_HOLD_MS
+    })
+    .toBe(true)
+}
+
 async function startWorkerInHeldSetup(agent: OpenedWorkers, held: HeldSetup) {
   const worker = await agent.workers.startWorker({
     starter: TEST_STARTER,
@@ -91,13 +129,7 @@ async function startWorkerInHeldSetup(agent: OpenedWorkers, held: HeldSetup) {
   })
 
   try {
-    await expect
-      .poll(async () => {
-        const setup = await setupOf(agent, worker.threadId)
-
-        return setup?.step === 'setup' && setup.elapsedMs > SETUP_HOLD_MS
-      })
-      .toBe(true)
+    await untilSetupRuns(agent, worker.threadId)
 
     return { worker, setupView: await viewOf(agent, worker.threadId) }
   } finally {
@@ -377,6 +409,99 @@ describe('the live view of a worker', () => {
     expect(live).toStrictEqual(views)
     expect(toolResultsOf(answer.events).join('')).toContain(
       `"phase":"finished","spentUsd":${outcome?.costUsd}`
+    )
+  })
+})
+
+describe('the setup steps of a worker', () => {
+  let origin: Awaited<ReturnType<typeof createOrigin>>
+
+  beforeAll(() => {
+    return openWorkerTestbed()
+  })
+
+  beforeEach(async () => {
+    origin = await createOrigin()
+
+    return async () => {
+      await origin.destroy()
+    }
+  })
+
+  it('keeps each step of a setup in the plugin state of its thread, each done one with its end and the running one with its start', async () => {
+    const url = await createMigratedDatabase()
+    await using held = await holdSetup()
+    await using agent = await openWorkers(url, [{ text: 'Done.' }], {
+      originUrl: origin.url,
+      setup: [held.command]
+    })
+    const worker = await agent.workers.startWorker({
+      starter: TEST_STARTER,
+      repository: REPOSITORY,
+      task: 'Say done.'
+    })
+
+    await untilSetupRuns(agent, worker.threadId)
+    const midSetup = await setupStateOf(agent, worker.threadId)
+    await held.release()
+    await worker.firstTurn
+    const afterSetup = await setupStateOf(agent, worker.threadId)
+
+    expect(doneStepsOf(midSetup)).toStrictEqual([
+      { step: 'create', isDone: true },
+      { step: 'clone', isDone: true },
+      { step: 'setup', isDone: false }
+    ])
+    expect(runningSetupStepOf(midSetup)).toMatchObject({
+      step: 'setup',
+      commands: [held.command]
+    })
+    expect(afterSetup?.endedAt).toBeTypeOf('number')
+    expect(
+      startsOf(afterSetup).slice(0, startsOf(midSetup).length)
+    ).toStrictEqual(startsOf(midSetup))
+    expect(doneStepsOf(afterSetup)).toStrictEqual([
+      { step: 'create', isDone: true },
+      { step: 'clone', isDone: true },
+      { step: 'setup', isDone: true },
+      { step: 'bind', isDone: true }
+    ])
+  })
+
+  it('keeps each step of a setup with its start time through a host restart', async () => {
+    const url = await createMigratedDatabase()
+    await using held = await holdSetup()
+    const firstHost = await openWorkers(url, [{ text: 'Done.' }], {
+      originUrl: origin.url,
+      setup: [held.command]
+    })
+    const worker = await firstHost.workers.startWorker({
+      starter: TEST_STARTER,
+      repository: REPOSITORY,
+      task: 'Say done.'
+    })
+    await untilSetupRuns(firstHost, worker.threadId)
+    const beforeRestart = startsOf(
+      await setupStateOf(firstHost, worker.threadId)
+    )
+    await firstHost.crash()
+
+    await using restarted = await openWorkers(url, [{ text: 'Done.' }], {
+      originUrl: origin.url,
+      setup: [held.command]
+    })
+    const afterRestart = startsOf(
+      await setupStateOf(restarted, worker.threadId)
+    )
+    await held.release()
+
+    expect(
+      beforeRestart.map(({ step }) => {
+        return step
+      })
+    ).toStrictEqual(['create', 'clone', 'setup'])
+    expect(afterRestart.slice(0, beforeRestart.length)).toStrictEqual(
+      beforeRestart
     )
   })
 })

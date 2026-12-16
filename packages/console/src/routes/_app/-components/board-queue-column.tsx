@@ -1,8 +1,7 @@
 import { CircleSlashIcon, InboxIcon } from 'lucide-react'
-import { useQuery } from '@tanstack/react-query'
 import type { QueuedTicket } from '@workcell/core'
 import { QUEUE_TICKETS_SHOWN } from '#/constants/board.ts'
-import { getQueueQueryOpts } from '#/queries/queue.ts'
+import { useQueueRead } from '#/hooks/use-queue.ts'
 import {
   BoardCard,
   BoardColumn,
@@ -55,7 +54,7 @@ const QueueCard = ({ ticket, rank }: QueueCardProps) => {
         target="_blank"
         rel="noreferrer"
         dir="auto"
-        className={`line-clamp-2 text-sm ${STRETCHED_LINK}`}
+        className={`line-clamp-2 text-card-title ${STRETCHED_LINK}`}
       >
         {ticket.title}
       </a>
@@ -69,22 +68,22 @@ const QueueCard = ({ ticket, rank }: QueueCardProps) => {
 }
 
 export const BoardQueueColumn = () => {
-  const queueQuery = useQuery(getQueueQueryOpts())
+  const queue = useQueueRead()
 
-  if (queueQuery.data === undefined || queueQuery.data === null) {
+  if (queue === undefined || queue === null) {
     return null
   }
 
-  if ('failure' in queueQuery.data) {
+  if ('failure' in queue) {
     return (
       <BoardColumn
         id="board-queue"
         icon={InboxIcon}
-        title={`Waiting in ${queueQuery.data.tracker}`}
+        title={`Waiting in ${queue.tracker}`}
         count="?"
       >
         <p data-status="failed" className="p-2 text-sm text-status">
-          {queueQuery.data.tracker} gave no queue: {queueQuery.data.failure}
+          {queue.tracker} gave no queue: {queue.failure}
         </p>
       </BoardColumn>
     )
@@ -94,20 +93,20 @@ export const BoardQueueColumn = () => {
     <BoardColumn
       id="board-queue"
       icon={InboxIcon}
-      title={`Waiting in ${queueQuery.data.tracker}`}
-      count={String(queueQuery.data.tickets.length)}
+      title={`Waiting in ${queue.tracker}`}
+      count={String(queue.tickets.length)}
       footer={<BoardColumnLink to="/queue">Whole queue</BoardColumnLink>}
     >
-      {queueQuery.data.tickets.length === 0 ? (
+      {queue.tickets.length === 0 ? (
         <BoardColumnEmpty>
-          {`No ticket waits. A ticket handed to the bot in ${queueQuery.data.tracker} shows here.`}
+          {`No ticket waits. A ticket handed to the bot in ${queue.tracker} shows here.`}
         </BoardColumnEmpty>
       ) : (
         <ol
-          aria-label={`Next tickets in ${queueQuery.data.tracker}`}
+          aria-label={`Next tickets in ${queue.tracker}`}
           className="flex flex-col gap-2"
         >
-          {withRanks(queueQuery.data.tickets.slice(0, QUEUE_TICKETS_SHOWN)).map(
+          {withRanks(queue.tickets.slice(0, QUEUE_TICKETS_SHOWN)).map(
             ({ ticket, rank }) => {
               return <QueueCard key={ticket.key} ticket={ticket} rank={rank} />
             }

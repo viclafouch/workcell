@@ -18,6 +18,17 @@ type PersonComment = {
   author: Author
 }
 
+function personOf(
+  user: { login: string; avatarUrl?: string } | null | undefined
+) {
+  return user === null || user === undefined
+    ? undefined
+    : {
+        name: user.login,
+        ...(user.avatarUrl === undefined ? {} : { avatarUrl: user.avatarUrl })
+      }
+}
+
 function timeOf(isoDate: string) {
   return Temporal.Instant.from(isoDate).epochMilliseconds
 }
@@ -45,6 +56,7 @@ export function personCommitEvents(
             id: `commit:${oid}`,
             kind: 'commit',
             by: author?.user?.login ?? author?.name ?? undefined,
+            person: personOf(author?.user),
             at: timeOf(committedDate),
             cause: `${messageHeadline}: ${url}`
           }
@@ -63,6 +75,7 @@ export function handMergeOf({
         id: `merge:${mergeId}`,
         kind: 'merge',
         by: mergedBy?.login,
+        person: personOf(mergedBy),
         at: mergedAt === null ? undefined : timeOf(mergedAt),
         cause: url
       }
@@ -78,6 +91,7 @@ export function personCommentOf(
         id: `comment:${id}`,
         kind: 'message',
         by: author?.login,
+        person: personOf(author),
         at: timeOf(createdAt),
         cause: url
       }

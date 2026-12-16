@@ -14,6 +14,10 @@ export const PERIOD_DAYS = {
   all: null
 } as const satisfies Record<Period, number | null>
 
+const SECOND_MS = 1000
+
+const SECONDS_PER_MINUTE = 60
+
 const MINUTE_MS = 60_000
 
 const HOUR_MS = 3_600_000
@@ -163,6 +167,18 @@ export const formatDuration = (ms: number) => {
   return hours > 0
     ? durationFormat.format({ hours, minutes })
     : durationFormat.format({ minutes: Math.max(1, minutes) })
+}
+
+const stepDurationFormat = new Intl.DurationFormat('en', { style: 'narrow' })
+
+export const formatStepDuration = (ms: number) => {
+  const totalSeconds = Math.max(0, Math.floor(ms / SECOND_MS))
+  const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE)
+  const seconds = totalSeconds % SECONDS_PER_MINUTE
+
+  return minutes === 0
+    ? stepDurationFormat.format({ seconds })
+    : stepDurationFormat.format({ minutes, seconds })
 }
 
 export const modelName = (model: string) => {

@@ -1,4 +1,4 @@
-import type React from 'react'
+import React from 'react'
 import { cn } from 'cn'
 import { ChevronRightIcon, type LucideIcon } from 'lucide-react'
 import { createLink, type LinkComponent } from '@tanstack/react-router'
@@ -55,6 +55,29 @@ export const BoardCard = ({ children, status }: BoardCardProps) => {
     >
       {children}
     </li>
+  )
+}
+
+type BoardCardMotionProps = {
+  threadId: string
+  children: React.ReactNode
+}
+
+export const BoardCardMotion = ({
+  threadId,
+  children
+}: BoardCardMotionProps) => {
+  return (
+    <React.ViewTransition
+      name={`board-worker-${threadId}`}
+      enter="board-card-enter"
+      exit="board-card-exit"
+      share="board-card-move"
+      update="board-card-move"
+      default="none"
+    >
+      {children}
+    </React.ViewTransition>
   )
 }
 

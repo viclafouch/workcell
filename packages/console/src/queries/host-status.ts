@@ -5,15 +5,15 @@ import {
   type QueryClient
 } from '@tanstack/react-query'
 import { createHostClient } from '#/lib/harness.ts'
+import type { HostConnectionAtom } from '#/lib/host-connection.ts'
 import type { HarnessName } from '#/server/console-context.ts'
 import { BOT_THREADS_QUERY_KEY } from './bot-threads.ts'
 import { CHAT_THREADS_QUERY_KEY } from './chat.ts'
 import { FEEDBACK_QUERY_KEY } from './feedback.ts'
-import { QUEUE_QUERY_KEY } from './queue.ts'
-import { WORKERS_QUERY_KEY } from './workers.ts'
+import { FINISHED_TASKS_QUERY_KEY } from './numbers.ts'
 
 const REFRESHED_LISTS = {
-  worker: [WORKERS_QUERY_KEY, FEEDBACK_QUERY_KEY, QUEUE_QUERY_KEY],
+  worker: [FINISHED_TASKS_QUERY_KEY, FEEDBACK_QUERY_KEY],
   bot: [BOT_THREADS_QUERY_KEY, FEEDBACK_QUERY_KEY, CHAT_THREADS_QUERY_KEY]
 } as const satisfies Record<HarnessName, readonly (readonly string[])[]>
 
@@ -31,42 +31,11 @@ type ThreadStatus = Extract<HostEvent, { type: 'status' }>['status']
 
 type HostStatus = ReadonlyMap<string, ThreadStatus>
 
-export type HostConnection = 'connecting' | 'open' | 'lost'
-
-const hostConnectionKey = (harness: HarnessName) => {
-  return ['host-connection', harness] as const
-}
-
-export const getHostConnectionQueryOpts = (harness: HarnessName) => {
-  return queryOptions({
-    queryKey: hostConnectionKey(harness),
-    queryFn: (): HostConnection => {
-      return 'connecting'
-    },
-    staleTime: Infinity,
-    gcTime: Infinity
-  })
-}
-
 class HostStreamClosedError extends Error {
   constructor() {
     super('The host closed its event stream.')
     this.name = 'HostStreamClosedError'
   }
-}
-
-type SetConnectionParams = {
-  client: QueryClient
-  harness: HarnessName
-  connection: HostConnection
-}
-
-const setConnection = ({
-  client,
-  harness,
-  connection
-}: SetConnectionParams) => {
-  client.setQueryData(hostConnectionKey(harness), connection)
 }
 
 const refreshLists = (client: QueryClient, harness: HarnessName) => {
@@ -94,20 +63,34 @@ type HostEventsParams = {
   harness: HarnessName
   signal: AbortSignal
   client: QueryClient
+  connection: HostConnectionAtom | null
+}
+
+const markLost = (
+  connection: HostConnectionAtom | null,
+  signal: AbortSignal
+) => {
+  if (connection !== null && !signal.aborted) {
+    connection.set(connection.get() === 'open' ? 'reconnecting' : 'lost')
+  }
+}
+
+const markOpen = (connection: HostConnectionAtom | null) => {
+  const isReconnect = connection !== null && connection.get() !== 'connecting'
+  connection?.set('open')
+
+  return isReconnect
 }
 
 async function* hostEventsWhileOpen({
   harness,
   signal,
-  client
+  client,
+  connection
 }: HostEventsParams) {
   const hostClient = createHostClient(harness, {
     onOpen: () => {
-      const isReconnect =
-        client.getQueryData(hostConnectionKey(harness)) === 'lost'
-      setConnection({ client, harness, connection: 'open' })
-
-      if (isReconnect) {
+      if (markOpen(connection)) {
         refreshLists(client, harness)
       }
     }
@@ -122,30 +105,27 @@ async function* hostEventsWhileOpen({
       yield event
     }
   } catch (error) {
-    setConnection({
-      client,
-      harness,
-      connection: signal.aborted ? 'connecting' : 'lost'
-    })
+    markLost(connection, signal)
     throw error
   }
 
   if (signal.aborted) {
-    setConnection({ client, harness, connection: 'connecting' })
-
     return
   }
 
-  setConnection({ client, harness, connection: 'lost' })
+  markLost(connection, signal)
   throw new HostStreamClosedError()
 }
 
-export const getHostStatusQueryOpts = (harness: HarnessName) => {
+export const getHostStatusQueryOpts = (
+  harness: HarnessName,
+  connection: HostConnectionAtom | null
+) => {
   return queryOptions({
     queryKey: ['host-status', harness],
     queryFn: streamedQuery({
       streamFn: ({ signal, client }) => {
-        return hostEventsWhileOpen({ harness, signal, client })
+        return hostEventsWhileOpen({ harness, signal, client, connection })
       },
       reducer: withEvent,
       initialValue: new Map<string, ThreadStatus>()

@@ -8,6 +8,7 @@ import {
   matchIsFixtureDataset,
   type FixtureDataset
 } from '#/server/fixture-datasets.ts'
+import { workersCollection } from '#/stores/board.ts'
 
 const DATASET_LABELS = {
   demo: 'Demo data',
@@ -50,8 +51,15 @@ export const FixtureDatasetToggle = () => {
   )
 
   React.useEffect(() => {
-    document.cookie = `${FIXTURE_DATASET_COOKIE}=${dataset}; path=/; samesite=lax`
+    const datasetCookie = `${FIXTURE_DATASET_COOKIE}=${dataset}`
+    const isNewDataset = !document.cookie.split('; ').includes(datasetCookie)
+    document.cookie = `${datasetCookie}; path=/; samesite=lax`
     void queryClient.resetQueries()
+
+    if (isNewDataset) {
+      void workersCollection.reload()
+    }
+
     void router.invalidate()
   }, [dataset, queryClient, router])
 

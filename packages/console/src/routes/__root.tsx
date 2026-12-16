@@ -12,6 +12,7 @@ import {
 import { FixtureDatasetToggle } from '#/components/dev/fixture-dataset-toggle.tsx'
 import { DEFAULT_BRAND_NAME, pageTitleOf } from '#/constants/brand.ts'
 import { COLOR_SCHEME_SCRIPT } from '#/lib/color-scheme.ts'
+import type { HostConnectionAtom } from '#/lib/host-connection.ts'
 import { SIDEBAR_WIDTH_SCRIPT } from '#/lib/sidebar-width.ts'
 import appCss from '#/styles.css?url'
 
@@ -57,32 +58,32 @@ const RootDocument = ({ children }: RootDocumentProps) => {
   )
 }
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
-  {
-    head: () => {
-      return {
-        meta: [
-          { charSet: 'utf8' },
-          {
-            name: 'viewport',
-            content: 'width=device-width, initial-scale=1, viewport-fit=cover'
-          },
-          { name: 'robots', content: 'noindex, nofollow' },
-          {
-            name: 'description',
-            content:
-              'What the workers and the bot of this project do right now.'
-          },
-          { title: pageTitleOf(DEFAULT_BRAND_NAME) }
-        ],
-        links: [
-          ...FONT_PRELOADS,
-          { rel: 'stylesheet', href: appCss },
-          { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }
-        ]
-      }
-    },
-    shellComponent: RootDocument,
-    component: Outlet
-  }
-)
+export const Route = createRootRouteWithContext<{
+  queryClient: QueryClient
+  hostConnection: HostConnectionAtom
+}>()({
+  head: () => {
+    return {
+      meta: [
+        { charSet: 'utf8' },
+        {
+          name: 'viewport',
+          content: 'width=device-width, initial-scale=1, viewport-fit=cover'
+        },
+        { name: 'robots', content: 'noindex, nofollow' },
+        {
+          name: 'description',
+          content: 'What the workers and the bot of this project do right now.'
+        },
+        { title: pageTitleOf(DEFAULT_BRAND_NAME) }
+      ],
+      links: [
+        ...FONT_PRELOADS,
+        { rel: 'stylesheet', href: appCss },
+        { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }
+      ]
+    }
+  },
+  shellComponent: RootDocument,
+  component: Outlet
+})

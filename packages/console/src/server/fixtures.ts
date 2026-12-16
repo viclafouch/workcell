@@ -5,6 +5,7 @@ import type {
   TicketDetails,
   WorkerView
 } from '@workcell/core'
+import type { ChatPerson, ConsoleChat } from './console-context.ts'
 
 export const LIVE_FIXTURE_THREAD = 'worker-alpha-login-redirect'
 
@@ -15,6 +16,12 @@ export const MERGED_FIXTURE_THREAD = 'worker-delta-dark-mode'
 const LIVE_FIXTURE_PULL_REQUEST = 'https://github.com/acme/web/pull/418'
 
 const MERGED_FIXTURE_PULL_REQUEST = 'https://github.com/acme/web/pull/412'
+
+const QUEUED_FIXTURE_PULL_REQUEST = 'https://github.com/acme/docs/pull/77'
+
+const ENQUEUED_AGE = Temporal.Duration.from({ minutes: 12 })
+
+const LIVE_FIXTURE_CHAT_THREAD = 'slack:C0WEB:1765000000.000100'
 
 const FEEDBACK_AGE = Temporal.Duration.from({ minutes: 20 })
 
@@ -33,6 +40,8 @@ const ANSWER_AGE = Temporal.Duration.from({ minutes: 50 })
 const STARTED_AGE = Temporal.Duration.from({ hours: 30 })
 
 const PERSON_COMMIT_AGE = Temporal.Duration.from({ minutes: 30 })
+
+const PERSON_MESSAGE_AGE = Temporal.Duration.from({ minutes: 40 })
 
 const agoInMs = (age: Temporal.Duration) => {
   return Temporal.Now.instant().subtract(age).epochMilliseconds
@@ -62,6 +71,7 @@ export const FIXTURE_WORKERS: WorkerView[] = [
     spentUsd: 1.42,
     budgetUsd: 5,
     branch: 'alpha/login-redirect',
+    chatThreadId: LIVE_FIXTURE_CHAT_THREAD,
     pullRequest: LIVE_FIXTURE_PULL_REQUEST,
     pullRequestRevision: 'revision-1',
     waits: [],
@@ -75,9 +85,20 @@ export const FIXTURE_WORKERS: WorkerView[] = [
         cause: 'Open the pull request as a draft or ready?'
       },
       {
+        id: 'person:slack:keep-the-query',
+        kind: 'message',
+        by: 'reviewer-grace',
+        at: agoInMs(PERSON_MESSAGE_AGE),
+        cause: 'Keep the query string of the page too.'
+      },
+      {
         id: 'commit:5f1c9e2',
         kind: 'commit',
         by: 'octo-reviewer',
+        person: {
+          name: 'octo-reviewer',
+          avatarUrl: 'https://github.com/octocat.png'
+        },
         at: agoInMs(PERSON_COMMIT_AGE),
         cause:
           'Rename the redirect helper: https://github.com/acme/web/commit/5f1c9e2a7d3b8e4f6a0c1d2e3f4a5b6c7d8e9f01'
@@ -124,6 +145,9 @@ export const FIXTURE_WORKERS: WorkerView[] = [
     phase: 'idle',
     spentUsd: 0.3,
     budgetUsd: 5,
+    branch: 'foxtrot/readme-typos',
+    pullRequest: QUEUED_FIXTURE_PULL_REQUEST,
+    pullRequestRevision: 'revision-4',
     waits: [],
     interventions: []
   },
@@ -248,6 +272,46 @@ const markOf = (path: string) => {
   return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${path}"/></svg>`)}`
 }
 
+const faceOf = (color: string) => {
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="${color}"/><circle cx="12" cy="9.5" r="4.5" fill="#fff"/><path d="M3 24a9 9 0 0 1 18 0Z" fill="#fff"/></svg>`)}`
+}
+
+const ADA: ChatPerson = {
+  userId: 'starter-ada',
+  name: 'Ada Lovelace',
+  avatarUrl: faceOf('#7c3aed')
+}
+
+const GRACE: ChatPerson = {
+  userId: 'reviewer-grace',
+  name: 'Grace Hopper',
+  avatarUrl: faceOf('#0891b2')
+}
+
+const FIXTURE_CHAT_PEOPLE = new Map(
+  [ADA, GRACE].map((person) => {
+    return [person.userId, person]
+  })
+)
+
+export const FIXTURE_CHAT: ConsoleChat = {
+  adapter: 'slack',
+  name: 'Slack',
+  iconUrl: markOf(
+    'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z'
+  ),
+  describe: async () => {
+    return {
+      place: { name: 'web-team', isDM: false, isPrivate: false },
+      people: [ADA],
+      messages: []
+    }
+  },
+  person: async (userId) => {
+    return FIXTURE_CHAT_PEOPLE.get(userId) ?? null
+  }
+}
+
 export const FIXTURE_TRACKER_MARK = {
   name: 'Linear',
   color: '#5E6AD2',
@@ -369,7 +433,6 @@ export const FIXTURE_PULL_REQUESTS = new Map<string, PullRequestDetails>(
       commitCount: 3,
       commentCount: 2,
       updatedAt: agoAsText(FEEDBACK_AGE),
-      isInMergeQueue: false,
       mergeStatus: 'blocked',
       additions: 6,
       deletions: 2,
@@ -396,7 +459,14 @@ export const FIXTURE_PULL_REQUESTS = new Map<string, PullRequestDetails>(
           description: 'The preview build ran out of memory'
         }
       ],
-      hiddenChecks: 2,
+      checkCounts: {
+        pending: 3,
+        success: 2,
+        failure: 1,
+        cancelled: 0,
+        skipped: 0,
+        neutral: 0
+      },
       files: [
         {
           path: 'src/auth/redirect.ts',
@@ -423,7 +493,6 @@ export const FIXTURE_PULL_REQUESTS = new Map<string, PullRequestDetails>(
       commitCount: 5,
       commentCount: 0,
       updatedAt: agoAsText(PULL_REQUEST_AGE),
-      isInMergeQueue: false,
       additions: 41,
       deletions: 12,
       checks: [
@@ -438,7 +507,14 @@ export const FIXTURE_PULL_REQUESTS = new Map<string, PullRequestDetails>(
           url: 'https://github.com/acme/web/actions/runs/2/job/2'
         }
       ],
-      hiddenChecks: 0,
+      checkCounts: {
+        pending: 0,
+        success: 2,
+        failure: 0,
+        cancelled: 0,
+        skipped: 0,
+        neutral: 0
+      },
       files: [
         {
           path: 'src/settings/colour-scheme.ts',
@@ -459,6 +535,60 @@ export const FIXTURE_PULL_REQUESTS = new Map<string, PullRequestDetails>(
         mergedBy: { name: 'delta-bot' },
         commit: 'c0ffee1234567890c0ffee1234567890c0ffee12'
       }
+    },
+    [QUEUED_FIXTURE_PULL_REQUEST]: {
+      key: '#77',
+      title: 'docs: fix the typos of the package READMEs',
+      url: QUEUED_FIXTURE_PULL_REQUEST,
+      description: 'Fixes eleven typos across the READMEs of the packages.',
+      state: 'open',
+      author: { name: 'foxtrot-bot' },
+      assignees: [{ name: 'foxtrot-bot' }],
+      labels: [{ name: 'docs', color: '#0075ca' }],
+      reviewers: [{ name: 'Grace Hopper', state: 'approved' }],
+      base: 'main',
+      head: 'foxtrot/readme-typos',
+      headCommit: 'd4e5f60718293a4b5c6d7e8f9012345678901234',
+      commitCount: 1,
+      commentCount: 0,
+      updatedAt: agoAsText(ENQUEUED_AGE),
+      mergeQueueEntry: {
+        enqueuedAt: agoAsText(ENQUEUED_AGE),
+        position: 2,
+        state: 'queued'
+      },
+      mergeStatus: 'ready',
+      additions: 11,
+      deletions: 11,
+      checks: [
+        {
+          name: 'Lint',
+          state: 'success',
+          url: 'https://github.com/acme/docs/actions/runs/4/job/1'
+        },
+        {
+          name: 'Links',
+          state: 'success',
+          url: 'https://github.com/acme/docs/actions/runs/4/job/2'
+        }
+      ],
+      checkCounts: {
+        pending: 0,
+        success: 2,
+        failure: 0,
+        cancelled: 0,
+        skipped: 0,
+        neutral: 0
+      },
+      files: [
+        {
+          path: 'packages/core/README.md',
+          status: 'modified',
+          additions: 11,
+          deletions: 11
+        }
+      ],
+      fileCount: 1
     }
   })
 )

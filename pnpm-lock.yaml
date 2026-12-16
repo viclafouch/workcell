@@ -296,6 +296,9 @@ catalogs:
     '@tanstack/charts':
       specifier: 1.5.0
       version: 1.5.0
+    '@tanstack/db':
+      specifier: 1.0.0-rc.1.8
+      version: 1.0.0-rc.1.8
     '@tanstack/eslint-plugin-query':
       specifier: 5.108.7
       version: 5.108.7
@@ -305,6 +308,9 @@ catalogs:
     '@tanstack/pacer':
       specifier: 0.23.1
       version: 0.23.1
+    '@tanstack/react-db':
+      specifier: 1.0.0-rc.1.8
+      version: 1.0.0-rc.1.8
     '@tanstack/react-query':
       specifier: 5.108.7
       version: 5.108.7
@@ -320,6 +326,9 @@ catalogs:
     '@tanstack/react-table':
       specifier: 9.3.1
       version: 9.3.1
+    '@tanstack/store':
+      specifier: 0.11.3
+      version: 0.11.3
     '@testcontainers/postgresql':
       specifier: ^12.2.1
       version: 12.2.1
@@ -661,6 +670,12 @@ importers:
       '@tanstack/charts':
         specifier: 'catalog:'
         version: 1.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tanstack/pacer':
+        specifier: 'catalog:'
+        version: 0.23.1
+      '@tanstack/react-db':
+        specifier: 'catalog:'
+        version: 1.0.0-rc.1.8(react@19.3.1)(typescript@7.0.2)
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.108.7(@types/react@19.3.0)(react@19.3.1)
@@ -867,6 +882,12 @@ importers:
       '@tanstack/ai-skills':
         specifier: 'catalog:'
         version: 1.0.7(patch_hash=b47fac19452956e6c4b8b60dde1c4d59fb48371efdf9cd9e498732626034f841)(dacb4b01cf311aa347bdaed4eefc7cfc)
+      '@tanstack/db':
+        specifier: 'catalog:'
+        version: 1.0.0-rc.1.8(typescript@7.0.2)
+      '@tanstack/store':
+        specifier: 'catalog:'
+        version: 0.11.3
       '@testcontainers/postgresql':
         specifier: 'catalog:'
         version: 12.2.1(bare-buffer@3.7.1)
@@ -1074,6 +1095,9 @@ importers:
       '@tanstack/ai-persistence':
         specifier: 'catalog:'
         version: 1.2.0(@tanstack/ai@1.13.1(patch_hash=d8ecec1a20228fae1b4915d2d44ed29eb133ef0851e236ef627bc8e59f2021b0)(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))
+      '@tanstack/db':
+        specifier: 'catalog:'
+        version: 1.0.0-rc.1.8(typescript@7.0.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -3040,6 +3064,22 @@ packages:
       vue:
         optional: true
 
+  '@tanstack/db-ivm@1.0.0-rc.1.6':
+    resolution: {integrity: sha512-dMuXUsama1Cr1l2oC7Vyhzd6kxF3GUO6Cgz/Ur8KJ/ekX8M3UWSp8LsSpGes6N7HgGGqElbQigxAoHWFhSZasg==}
+    peerDependencies:
+      typescript: '>=4.7'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@tanstack/db@1.0.0-rc.1.8':
+    resolution: {integrity: sha512-DvYb2YwXb8/O+tNR7GTtyaRmxPil3xYHxEdcTx8xYJR87jqBbdL76ahjdjswlJXUyFDo/eByQuW/QIrNIPxj8w==}
+    peerDependencies:
+      typescript: '>=4.7'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
   '@tanstack/devtools-event-client@0.4.4':
     resolution: {integrity: sha512-6T5Yop/793YI+H+5J8Hsyj4kCih9sl4t3ElLgKioW5hk3ocn+ZdSJ94tT7vL7uabxSugWYBZlOTMPzEw2puvQw==}
     engines: {node: '>=18'}
@@ -3072,12 +3112,21 @@ packages:
     peerDependencies:
       '@tanstack/ai': ^1.14.0
 
+  '@tanstack/pacer-lite@0.3.0':
+    resolution: {integrity: sha512-+YeHKWX5Zd1Irga2smwAolGtzOcf8VVYhM2QI5XEA5TN58iKKufTjhvrbTCEgLLglR1ynHMGVT/l4m5PkwOdaw==}
+    engines: {node: '>=20'}
+
   '@tanstack/pacer@0.23.1':
     resolution: {integrity: sha512-ROZj19aPPGYebeRPhFZNRlqNaR2e4vkcLbgiXfbi5uJu8WiW/etsYmkcAcoSQRGOwGZbbioWRX7xssewDRVRhw==}
     engines: {node: '>=20'}
 
   '@tanstack/query-core@5.108.7':
     resolution: {integrity: sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA==}
+
+  '@tanstack/react-db@1.0.0-rc.1.8':
+    resolution: {integrity: sha512-YzjVC335bCogHIU1oZOmAjolbe3asswJ8SLFn1aFX6yd82j8MigiPfPXV03UwFjvjk1hEes9kdSxuvihKlvGkA==}
+    peerDependencies:
+      react: '>=18.0.0'
 
   '@tanstack/react-query@5.108.7':
     resolution: {integrity: sha512-vM3UWn7Q+0GYWrYl3ijwJMr6M77tbZfxNZjnsgT2yYAbr3D5jL7JqfLS/yWCICeAc3TWLCIvshTxH0i3+vqL5A==}
@@ -3219,9 +3268,6 @@ packages:
   '@tanstack/start-storage-context@1.167.42':
     resolution: {integrity: sha512-GhIj5Ynq/svMCEtKkHtrW/z3HlzJvGfm8ZHPRg3l6aXZ7vjFbRNCvS5o/LhuZdK9TvbtLs70e1A6fuSH5uu2Zg==}
     engines: {node: '>=22.12.0'}
-
-  '@tanstack/store@0.11.2':
-    resolution: {integrity: sha512-sJ4mjol8uQsHV0gOJzzjwXfh2Fwm+Sz0+8deqiTm4jGbMdjzNSW+xZCFm0kUa870uhd8yi+DpKnZb5Kc4apa0Q==}
 
   '@tanstack/store@0.11.3':
     resolution: {integrity: sha512-/Mt3h2Qe67HmRMc5SJ+8jM2Fp7O4fBbwOlS0ujUvx34KgAvkvdLSHrJatv0PJG5fbvlDsACTawMMY4ptCpVI8w==}
@@ -8212,6 +8258,18 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
+  '@tanstack/db-ivm@1.0.0-rc.1.6(typescript@7.0.2)':
+    optionalDependencies:
+      typescript: 7.0.2
+
+  '@tanstack/db@1.0.0-rc.1.8(typescript@7.0.2)':
+    dependencies:
+      '@standard-schema/spec': 1.1.0
+      '@tanstack/db-ivm': 1.0.0-rc.1.6(typescript@7.0.2)
+      '@tanstack/pacer-lite': 0.3.0
+    optionalDependencies:
+      typescript: 7.0.2
+
   '@tanstack/devtools-event-client@0.4.4': {}
 
   '@tanstack/devtools-event-client@0.5.1': {}
@@ -8251,12 +8309,21 @@ snapshots:
       - ws
       - zod
 
+  '@tanstack/pacer-lite@0.3.0': {}
+
   '@tanstack/pacer@0.23.1':
     dependencies:
       '@tanstack/devtools-event-client': 0.5.1
-      '@tanstack/store': 0.11.2
+      '@tanstack/store': 0.11.3
 
   '@tanstack/query-core@5.108.7': {}
+
+  '@tanstack/react-db@1.0.0-rc.1.8(react@19.3.1)(typescript@7.0.2)':
+    dependencies:
+      '@tanstack/db': 1.0.0-rc.1.8(typescript@7.0.2)
+      react: 19.3.1
+    transitivePeerDependencies:
+      - typescript
 
   '@tanstack/react-query@5.108.7(@types/react@19.3.0)(react@19.3.1)':
     dependencies:
@@ -8486,8 +8553,6 @@ snapshots:
   '@tanstack/start-storage-context@1.167.42':
     dependencies:
       '@tanstack/router-core': 1.172.0
-
-  '@tanstack/store@0.11.2': {}
 
   '@tanstack/store@0.11.3': {}
 

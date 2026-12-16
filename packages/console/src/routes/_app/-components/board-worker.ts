@@ -1,3 +1,1 @@
-import type { listWorkers } from '#/server/workers.functions.ts'
-
-export type BoardWorker = Awaited<ReturnType<typeof listWorkers>>[number]
+export type { WorkerWithLinks as BoardWorker } from '#/server/workers.functions.ts'

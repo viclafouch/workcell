@@ -1,10 +1,9 @@
 import { ExternalLinkIcon, SignalHighIcon, TagIcon } from 'lucide-react'
-import { useQuery } from '@tanstack/react-query'
 import type { TicketDetails } from '@workcell/core'
 import { Fact, FactList } from '#/components/facts/fact-list.tsx'
 import { DescriptionDisclosure } from '#/components/markdown/description-disclosure.tsx'
 import { Skeleton } from '#/components/ui/skeleton.tsx'
-import { getTicketQueryOpts } from '#/queries/tickets.ts'
+import { useTrackerTicket } from '#/hooks/use-tracker-ticket.ts'
 import type { TicketRead as TicketReadResult } from '#/server/tickets.functions.ts'
 import { AssigneesFact } from './person-line.tsx'
 import { TicketLabelChip } from './ticket-label.tsx'
@@ -123,13 +122,12 @@ const TicketReadView = ({ ticketKey, read }: TicketReadViewProps) => {
 
 type TicketReadProps = {
   ticketKey: string
-  workerActiveAt: number | undefined
 }
 
-const TicketRead = ({ ticketKey, workerActiveAt }: TicketReadProps) => {
-  const ticketQuery = useQuery(getTicketQueryOpts(ticketKey, workerActiveAt))
+const TicketRead = ({ ticketKey }: TicketReadProps) => {
+  const { read, isError } = useTrackerTicket(ticketKey)
 
-  if (ticketQuery.isError) {
+  if (isError) {
     return (
       <p role="alert" className="text-sm text-destructive">
         The host did not answer. The ticket reads again when the pull request of
@@ -138,15 +136,14 @@ const TicketRead = ({ ticketKey, workerActiveAt }: TicketReadProps) => {
     )
   }
 
-  return <TicketReadView ticketKey={ticketKey} read={ticketQuery.data} />
+  return <TicketReadView ticketKey={ticketKey} read={read} />
 }
 
 type TicketPanelProps = {
   subject: string | undefined
-  workerActiveAt: number | undefined
 }
 
-export const TicketPanel = ({ subject, workerActiveAt }: TicketPanelProps) => {
+export const TicketPanel = ({ subject }: TicketPanelProps) => {
   if (subject === undefined) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -155,5 +152,5 @@ export const TicketPanel = ({ subject, workerActiveAt }: TicketPanelProps) => {
     )
   }
 
-  return <TicketRead ticketKey={subject} workerActiveAt={workerActiveAt} />
+  return <TicketRead ticketKey={subject} />
 }

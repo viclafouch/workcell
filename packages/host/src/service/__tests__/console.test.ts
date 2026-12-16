@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createHarnessHost, defineHarness } from '@tanstack/ai-harness'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { fakeText } from '@tanstack/ai/testing'
+import { createCollection, localOnlyCollectionOptions } from '@tanstack/db'
 import {
   workcellAccess,
   type FeedbackReport,
@@ -43,6 +44,14 @@ type OpenConsoleParams = {
   brand?: ConsoleOptions['brand']
 }
 
+async function shownWorkers(viewWorkers: () => Promise<WorkerView[]>) {
+  try {
+    return await viewWorkers()
+  } catch {
+    return []
+  }
+}
+
 async function openServedConsole({
   viewWorkers = async () => {
     return [WORKER_VIEW]
@@ -62,6 +71,14 @@ async function openServedConsole({
       host,
       harness,
       workers: { capacity: 2 },
+      board: createCollection(
+        localOnlyCollectionOptions({
+          getKey: ({ threadId }: WorkerView) => {
+            return threadId
+          },
+          initialData: await shownWorkers(viewWorkers)
+        })
+      ),
       orchestrator: { harness },
       viewWorkers,
       viewWorker: async (threadId) => {

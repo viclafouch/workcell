@@ -1,6 +1,5 @@
 import { createPluginEvent } from '@tanstack/ai-harness'
 import type { FileChange } from '@tanstack/ai-harness/plugins/coding'
-import type { WorkerSandboxSetupEvent } from '@workcell/core'
 
 export type { FileChange }
 
@@ -18,10 +17,6 @@ export const JobOutput = createPluginEvent<{ jobId: string; output: string }>(
 
 export const JobEnded = createPluginEvent<{ jobId: string; exitCode: number }>(
   'tanstack/workspace-tools:job-ended'
-)
-
-export const WorkerSandboxSetup = createPluginEvent<WorkerSandboxSetupEvent>(
-  'workcell/worker-sandbox:setup'
 )
 
 export const TODOS_PLUGIN = 'tanstack/todos'

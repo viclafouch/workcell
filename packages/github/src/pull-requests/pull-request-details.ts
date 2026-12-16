@@ -1,27 +1,33 @@
 import type {
   Actor,
   Bot,
+  CheckRunState,
+  CheckRunStateCount,
   IssueCommentConnection,
   Label,
   Mannequin,
   Maybe,
+  MergeQueueEntry,
+  MergeQueueEntryState,
   MergeStateStatus,
   PatchStatus,
   PullRequest,
   PullRequestReviewState as GithubReviewState,
   PullRequestChangedFile,
   PullRequestCommitConnection,
-  StatusCheckRollupContextConnection,
   StatusContext,
+  StatusContextStateCount,
   StatusState,
   Team,
   User
 } from '@octokit/graphql-schema'
 import type {
   PullRequestCheck,
+  PullRequestCheckCounts,
   PullRequestCheckState,
   PullRequestDetails,
   PullRequestFileStatus,
+  PullRequestMergeQueueEntryState,
   PullRequestMergeStatus,
   PullRequestPerson,
   PullRequestReviewer,
@@ -44,8 +50,6 @@ const NOT_FOUND_STATUS = 404
 
 const FORBIDDEN_STATUS = 403
 
-const NO_ACTIONS_CHECKS: ActionsChecks = { shown: [], seen: 0 }
-
 const PULL_REQUEST_LINK = new URLPattern({
   protocol: 'https',
   hostname: 'github.com',
@@ -57,7 +61,8 @@ const PEOPLE_SHOWN = 20
 const PULL_REQUEST_QUERY = `query PullRequestDetails($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      number title body url state isDraft mergedAt closedAt updatedAt mergeStateStatus isInMergeQueue
+      number title body url state isDraft mergedAt closedAt updatedAt mergeStateStatus
+      mergeQueueEntry { enqueuedAt position state }
       comments { totalCount }
       mergedBy { login avatarUrl }
       mergeCommit { oid }
@@ -81,7 +86,12 @@ const PULL_REQUEST_QUERY = `query PullRequestDetails($owner: String!, $name: Str
         nodes {
           commit {
             status { contexts { context state targetUrl description } }
-            statusCheckRollup { contexts { checkRunCount } }
+            statusCheckRollup {
+              contexts {
+                checkRunCountsByState { state count }
+                statusContextCountsByState { state count }
+              }
+            }
           }
         }
       }
@@ -96,6 +106,34 @@ const STATUS_STATES = {
   FAILURE: 'failure',
   ERROR: 'failure'
 } as const satisfies Record<StatusState, PullRequestCheckState>
+
+const CHECK_RUN_STATES = {
+  QUEUED: 'pending',
+  PENDING: 'pending',
+  WAITING: 'pending',
+  IN_PROGRESS: 'pending',
+  ACTION_REQUIRED: 'pending',
+  SUCCESS: 'success',
+  FAILURE: 'failure',
+  TIMED_OUT: 'failure',
+  STARTUP_FAILURE: 'failure',
+  CANCELLED: 'cancelled',
+  SKIPPED: 'skipped',
+  NEUTRAL: 'neutral',
+  STALE: 'neutral',
+  COMPLETED: 'neutral'
+} as const satisfies Record<CheckRunState, PullRequestCheckState>
+
+const MERGE_QUEUE_ENTRY_STATES = {
+  QUEUED: 'queued',
+  AWAITING_CHECKS: 'awaiting-checks',
+  MERGEABLE: 'mergeable',
+  UNMERGEABLE: 'unmergeable',
+  LOCKED: 'locked'
+} as const satisfies Record<
+  MergeQueueEntryState,
+  PullRequestMergeQueueEntryState
+>
 
 const JOB_CONCLUSIONS = new Map<string, PullRequestCheckState>([
   ['success', 'success'],
@@ -158,8 +196,10 @@ type DetailsNode = Pick<
   | 'deletions'
   | 'changedFiles'
   | 'mergeStateStatus'
-  | 'isInMergeQueue'
 > & {
+  mergeQueueEntry: Maybe<
+    Pick<MergeQueueEntry, 'position' | 'state'> & { enqueuedAt: string }
+  >
   url: string
   updatedAt: string
   comments: Pick<IssueCommentConnection, 'totalCount'>
@@ -195,19 +235,24 @@ type DetailsNode = Pick<
             targetUrl: Maybe<string>
           })[]
         }>
-        statusCheckRollup: Maybe<{
-          contexts: Pick<StatusCheckRollupContextConnection, 'checkRunCount'>
-        }>
+        statusCheckRollup: Maybe<CheckRollup>
       }
     }[]
+  }
+}
+
+type CheckRollup = {
+  contexts: {
+    checkRunCountsByState: Maybe<Pick<CheckRunStateCount, 'state' | 'count'>[]>
+    statusContextCountsByState: Maybe<
+      Pick<StatusContextStateCount, 'state' | 'count'>[]
+    >
   }
 }
 
 type DetailsData = { repository: Maybe<{ pullRequest: Maybe<DetailsNode> }> }
 
 type PullRequestRef = { owner: string; repo: string; number: number }
-
-type ActionsChecks = { shown: PullRequestCheck[]; seen: number }
 
 function refOf(url: string): PullRequestRef | undefined {
   const link = PULL_REQUEST_LINK.exec(url)?.pathname.groups
@@ -248,6 +293,50 @@ function jobStateOf(
   return status === 'completed'
     ? (JOB_CONCLUSIONS.get(conclusion ?? '') ?? 'neutral')
     : 'pending'
+}
+
+function checkCountsOf(
+  rollup: Maybe<CheckRollup> | undefined
+): PullRequestCheckCounts {
+  const checkRuns = (rollup?.contexts.checkRunCountsByState ?? []).map(
+    ({ state, count }) => {
+      return { state: CHECK_RUN_STATES[state], count }
+    }
+  )
+  const statuses = (rollup?.contexts.statusContextCountsByState ?? []).map(
+    ({ state, count }) => {
+      return { state: STATUS_STATES[state], count }
+    }
+  )
+  const counted = [...checkRuns, ...statuses]
+  const countOf = (state: PullRequestCheckState) => {
+    return counted
+      .filter((stateCount) => {
+        return stateCount.state === state
+      })
+      .reduce((total, { count }) => {
+        return total + count
+      }, 0)
+  }
+
+  return {
+    pending: countOf('pending'),
+    success: countOf('success'),
+    failure: countOf('failure'),
+    cancelled: countOf('cancelled'),
+    skipped: countOf('skipped'),
+    neutral: countOf('neutral')
+  }
+}
+
+function mergeQueueEntryOf({ mergeQueueEntry }: DetailsNode) {
+  return mergeQueueEntry === null
+    ? undefined
+    : {
+        enqueuedAt: mergeQueueEntry.enqueuedAt,
+        position: mergeQueueEntry.position,
+        state: MERGE_QUEUE_ENTRY_STATES[mergeQueueEntry.state]
+      }
 }
 
 function reviewersOf({
@@ -304,6 +393,43 @@ function mergeStatusOf(node: DetailsNode) {
     : undefined
 }
 
+type HeadCommit = DetailsNode['commits']['nodes'][number]['commit'] | undefined
+
+function hasCheckRunsOf(commit: HeadCommit) {
+  return (commit?.statusCheckRollup?.contexts.checkRunCountsByState ?? []).some(
+    ({ count }) => {
+      return count > 0
+    }
+  )
+}
+
+function statusesOf(commit: HeadCommit) {
+  return (commit?.status?.contexts ?? []).map(
+    ({ context, state, targetUrl, description }): PullRequestCheck => {
+      return {
+        name: context,
+        state: STATUS_STATES[state],
+        url: targetUrl ?? undefined,
+        description: description ?? undefined
+      }
+    }
+  )
+}
+
+function mergeOf({ mergedAt, mergedBy, mergeCommit }: DetailsNode) {
+  return mergedAt === null
+    ? undefined
+    : {
+        mergedAt,
+        mergedBy: personOf(mergedBy),
+        commit: mergeCommit?.oid
+      }
+}
+
+function closedAtOf({ state, closedAt }: DetailsNode) {
+  return state === 'CLOSED' && closedAt !== null ? closedAt : undefined
+}
+
 export function githubPullRequests(octokit: GithubOctokit): PullRequests {
   const readNode = async ({ owner, repo, number }: PullRequestRef) => {
     const { repository } = await dataOnNotFound(
@@ -320,7 +446,7 @@ export function githubPullRequests(octokit: GithubOctokit): PullRequests {
   const readActionsChecks = async (
     { owner, repo }: PullRequestRef,
     headSha: string
-  ): Promise<ActionsChecks> => {
+  ): Promise<PullRequestCheck[]> => {
     const workflowRuns = await undefinedOnStatus(
       FORBIDDEN_STATUS,
       octokit.paginate('GET /repos/{owner}/{repo}/actions/runs', {
@@ -332,7 +458,7 @@ export function githubPullRequests(octokit: GithubOctokit): PullRequests {
     )
 
     if (workflowRuns === undefined) {
-      return NO_ACTIONS_CHECKS
+      return []
     }
 
     const newestFirst = workflowRuns.toSorted((first, second) => {
@@ -360,27 +486,17 @@ export function githubPullRequests(octokit: GithubOctokit): PullRequests {
             })
           : []
 
-        return {
-          seen: jobs.length,
-          shown: shown.map(({ name, status, conclusion, html_url }) => {
-            return {
-              name,
-              state: jobStateOf(status, conclusion),
-              url: html_url ?? undefined
-            }
-          })
-        }
+        return shown.map(({ name, status, conclusion, html_url }) => {
+          return {
+            name,
+            state: jobStateOf(status, conclusion),
+            url: html_url ?? undefined
+          }
+        })
       })
     )
 
-    return {
-      shown: runs.toReversed().flatMap(({ shown }) => {
-        return shown
-      }),
-      seen: runs.reduce((total, { seen }) => {
-        return total + seen
-      }, 0)
-    }
+    return runs.toReversed().flat()
   }
 
   const read = async (url: string): Promise<PullRequestDetails | null> => {
@@ -397,21 +513,9 @@ export function githubPullRequests(octokit: GithubOctokit): PullRequests {
     }
 
     const [{ commit } = { commit: undefined }] = node.commits.nodes
-    const checkRunCount = commit?.statusCheckRollup?.contexts.checkRunCount ?? 0
-    const actions =
-      checkRunCount === 0
-        ? NO_ACTIONS_CHECKS
-        : await readActionsChecks(ref, node.headRefOid)
-    const statuses = (commit?.status?.contexts ?? []).map(
-      ({ context, state, targetUrl, description }): PullRequestCheck => {
-        return {
-          name: context,
-          state: STATUS_STATES[state],
-          url: targetUrl ?? undefined,
-          description: description ?? undefined
-        }
-      }
-    )
+    const jobs = hasCheckRunsOf(commit)
+      ? await readActionsChecks(ref, node.headRefOid)
+      : []
 
     return {
       key: `#${node.number}`,
@@ -433,12 +537,12 @@ export function githubPullRequests(octokit: GithubOctokit): PullRequests {
       commitCount: node.commitCount.totalCount,
       commentCount: node.comments.totalCount,
       updatedAt: node.updatedAt,
-      isInMergeQueue: node.isInMergeQueue,
+      mergeQueueEntry: mergeQueueEntryOf(node),
       mergeStatus: mergeStatusOf(node),
       additions: node.additions,
       deletions: node.deletions,
-      checks: [...statuses, ...actions.shown],
-      hiddenChecks: Math.max(checkRunCount - actions.seen, 0),
+      checks: [...statusesOf(commit), ...jobs],
+      checkCounts: checkCountsOf(commit?.statusCheckRollup),
       files: (node.files?.nodes ?? []).map(
         ({ path, changeType, additions, deletions }) => {
           return {
@@ -450,18 +554,8 @@ export function githubPullRequests(octokit: GithubOctokit): PullRequests {
         }
       ),
       fileCount: node.changedFiles,
-      merge:
-        node.mergedAt === null
-          ? undefined
-          : {
-              mergedAt: node.mergedAt,
-              mergedBy: personOf(node.mergedBy),
-              commit: node.mergeCommit?.oid
-            },
-      closedAt:
-        node.state === 'CLOSED' && node.closedAt !== null
-          ? node.closedAt
-          : undefined
+      merge: mergeOf(node),
+      closedAt: closedAtOf(node)
     }
   }
 

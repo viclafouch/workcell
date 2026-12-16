@@ -1,6 +1,29 @@
-import type { WorkerApproval } from '@workcell/core'
+import type { WorkerApproval, WorkerSandboxStep } from '@workcell/core'
 
 export type PlanProgress = { done: number; total: number }
+
+type SetupStatus = {
+  step: WorkerSandboxStep['step']
+  elapsedMs: number
+  isPastUsualLength: boolean
+}
+
+const MINUTE_MS = 60_000
+
+const SETUP_STEP_LINES = {
+  prebuild: 'Waiting for the prebuild of the repository',
+  create: 'Creating the sandbox',
+  clone: 'Cloning the repository',
+  setup: 'Installing the tools',
+  restore: 'Restoring the changes',
+  bind: 'Binding the workspace'
+} as const satisfies Record<SetupStatus['step'], string>
+
+function minutesSoFar(elapsedMs: number) {
+  const minutes = Math.floor(elapsedMs / MINUTE_MS)
+
+  return minutes === 0 ? 'under a minute' : `${minutes} min`
+}
 
 export type ChatLines = {
   stoppedTurn: string
@@ -11,7 +34,7 @@ export type ChatLines = {
   starting: (taskName: string) => string
   queuedName: (name: string) => string
   readingStatus: string
-  setupStatus: string
+  setupStatus: (status: SetupStatus) => string
   planTitle: string
   planProgress: (progress: PlanProgress) => string
   approvalQuestion: string
@@ -36,7 +59,11 @@ export const CHAT_LINES: ChatLines = {
     return `${name} (queued)`
   },
   readingStatus: 'Reading your message.',
-  setupStatus: 'Setting up, it takes a few minutes.',
+  setupStatus: ({ step, elapsedMs, isPastUsualLength }) => {
+    const line = `${SETUP_STEP_LINES[step]}, ${minutesSoFar(elapsedMs)} so far.`
+
+    return isPastUsualLength ? `${line} It takes longer than usual.` : line
+  },
   planTitle: 'Steps',
   planProgress: ({ done, total }) => {
     return `Steps: ${done} of ${total} done.`

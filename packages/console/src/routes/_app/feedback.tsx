@@ -1,14 +1,14 @@
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
+import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { FeedbackList } from '#/components/feedback/feedback-list.tsx'
+import { useWorkers } from '#/hooks/use-workers.ts'
 import { listFeedbackQueryOpts } from '#/queries/feedback.ts'
-import { listWorkersQueryOpts } from '#/queries/workers.ts'
 
 const FeedbackPage = () => {
   const feedbackQuery = useSuspenseQuery(listFeedbackQueryOpts())
-  const workersQuery = useQuery(listWorkersQueryOpts())
+  const workers = useWorkers()
   const workerThreadIds = new Set(
-    (workersQuery.data ?? []).map(({ threadId }) => {
+    workers.map(({ threadId }) => {
       return threadId
     })
   )

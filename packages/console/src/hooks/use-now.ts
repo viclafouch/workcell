@@ -1,50 +1,61 @@
 import React from 'react'
 
-const MILLISECONDS_PER_MINUTE = 60_000
+const TICK_MS = { minute: 60_000, second: 1000 } as const
 
-const listeners = new Set<() => void>()
+export type NowUnit = keyof typeof TICK_MS
 
-let now = Date.now()
+const createClock = (tickMs: number) => {
+  const listeners = new Set<() => void>()
+  let now = Date.now()
+  let timer: ReturnType<typeof setTimeout> | null = null
 
-let timer: ReturnType<typeof setTimeout> | null = null
+  const tickAtNextUnit = () => {
+    timer = setTimeout(
+      () => {
+        now = Date.now()
 
-const tickAtNextMinute = () => {
-  timer = setTimeout(
-    () => {
-      now = Date.now()
+        for (const listener of listeners) {
+          listener()
+        }
 
-      for (const listener of listeners) {
-        listener()
-      }
-
-      tickAtNextMinute()
-    },
-    MILLISECONDS_PER_MINUTE - (Date.now() % MILLISECONDS_PER_MINUTE)
-  )
-}
-
-const subscribe = (listener: () => void) => {
-  if (listeners.size === 0) {
-    now = Date.now()
-    tickAtNextMinute()
+        tickAtNextUnit()
+      },
+      tickMs - (Date.now() % tickMs)
+    )
   }
 
-  listeners.add(listener)
+  const subscribe = (listener: () => void) => {
+    if (listeners.size === 0) {
+      now = Date.now()
+      tickAtNextUnit()
+    }
 
-  return () => {
-    listeners.delete(listener)
+    listeners.add(listener)
 
-    if (listeners.size === 0 && timer !== null) {
-      clearTimeout(timer)
-      timer = null
+    return () => {
+      listeners.delete(listener)
+
+      if (listeners.size === 0 && timer !== null) {
+        clearTimeout(timer)
+        timer = null
+      }
     }
   }
+
+  const readNow = () => {
+    return now
+  }
+
+  return { subscribe, readNow }
 }
 
-const readNow = () => {
-  return now
-}
+const clocks = {
+  minute: createClock(TICK_MS.minute),
+  second: createClock(TICK_MS.second)
+} as const satisfies Record<NowUnit, ReturnType<typeof createClock>>
 
-export const useNow = () => {
+export const useNow = (unit: NowUnit = 'minute') => {
+  const { subscribe, readNow } = clocks[unit]
+
   return React.useSyncExternalStore(subscribe, readNow, readNow)
 }

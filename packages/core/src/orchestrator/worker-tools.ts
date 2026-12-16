@@ -205,7 +205,7 @@ function startWorkerTool({
         )
       }
 
-      const queued = await waysIn.queued()
+      const queued = waysIn.queued()
       const inLine = queued.find(({ ticket }) => {
         return ticket.key === subject
       })

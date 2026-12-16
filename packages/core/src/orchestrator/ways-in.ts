@@ -1,4 +1,8 @@
-import type { QueuedTicket, Tracker } from '#/tracker/ticket.ts'
+import {
+  ticketsInLine,
+  type QueuedTicket,
+  type Tracker
+} from '#/tracker/ticket.ts'
 
 export type WayIn = {
   fact: string
@@ -6,14 +10,6 @@ export type WayIn = {
 }
 
 export type QueuedOnAWay = { tracker: string; ticket: QueuedTicket }
-
-async function readableQueueOf(tracker: WayIn['tracker']) {
-  try {
-    return await tracker.queue()
-  } catch {
-    return []
-  }
-}
 
 export function createWaysIn() {
   const ways = new Set<WayIn>()
@@ -36,18 +32,15 @@ export function createWaysIn() {
         })
         .toArray()
     },
-    queued: async (): Promise<QueuedOnAWay[]> => {
-      const queues = await Promise.all(
-        ways.values().map(async ({ tracker }) => {
-          const tickets = await readableQueueOf(tracker)
-
-          return tickets.map((ticket) => {
+    queued: (): QueuedOnAWay[] => {
+      return ways
+        .values()
+        .flatMap(({ tracker }) => {
+          return ticketsInLine(tracker.queue).map((ticket) => {
             return { tracker: tracker.name, ticket }
           })
         })
-      )
-
-      return queues.flat()
+        .toArray()
     }
   }
 }

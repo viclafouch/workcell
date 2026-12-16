@@ -3,7 +3,12 @@ import {
   skipToken,
   type QueryClient
 } from '@tanstack/react-query'
-import { getChatMarks, getChatThread } from '#/server/chat.functions.ts'
+import { chatAdapterOf } from '#/lib/chat-input.ts'
+import {
+  getChatMarks,
+  getChatPerson,
+  getChatThread
+} from '#/server/chat.functions.ts'
 
 export const CHAT_THREADS_QUERY_KEY = ['chat-threads'] as const
 
@@ -29,6 +34,26 @@ export const getChatThreadQueryOpts = (threadId: string | null) => {
             return getChatThread({ data: { threadId } })
           },
     staleTime: CHAT_THREAD_STALE_TIME_MS
+  })
+}
+
+export const getChatPersonQueryOpts = (
+  threadId: string | null,
+  userId: string
+) => {
+  return queryOptions({
+    queryKey: [
+      'chat-people',
+      threadId === null ? null : chatAdapterOf(threadId),
+      userId
+    ],
+    queryFn:
+      threadId === null
+        ? skipToken
+        : () => {
+            return getChatPerson({ data: { threadId, userId } })
+          },
+    staleTime: Infinity
   })
 }
 

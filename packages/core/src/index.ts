@@ -139,15 +139,19 @@ export {
   type WorkerReset
 } from './workers/worker-reset.ts'
 export { workerViewSchema, type WorkerView } from './workers/worker-view.ts'
+export type { WorkerBoard } from './workers/worker-board.ts'
 export type {
   BranchOfRepository,
   PullRequestCheck,
+  PullRequestCheckCounts,
   PullRequestCheckState,
   PullRequestDetails,
   PullRequestFile,
   PullRequestFileStatus,
   PullRequestLabel,
   PullRequestMerge,
+  PullRequestMergeQueueEntry,
+  PullRequestMergeQueueEntryState,
   PullRequestMergeStatus,
   PullRequestPerson,
   PullRequestReviewer,
@@ -155,9 +159,16 @@ export type {
   PullRequests,
   PullRequestState
 } from './pull-requests/pull-request.ts'
+export { ticketsInLine } from './tracker/ticket.ts'
+export {
+  createLiveRows,
+  withoutVirtualProps,
+  type LiveRows
+} from './live/live-rows.ts'
 export type {
   IntegrationMark,
   QueuedTicket,
+  QueueRow,
   Ticket,
   TicketDetails,
   TicketLabel,
@@ -195,9 +206,12 @@ export {
 } from './events/webhook-bridge.ts'
 export { type WayIn, type WaysIn } from './orchestrator/ways-in.ts'
 export {
+  isPastItsUsualLength,
+  runningSetupStepOf,
   WorkerSandboxSetup,
+  type SandboxSetupState,
+  type SandboxSetupStepState,
   type StepLimitsMs,
-  type WorkerSandboxSetupEvent,
   type WorkerSandboxStep
 } from './workers/sandbox-setup.ts'
 export type {

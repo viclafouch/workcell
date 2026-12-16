@@ -149,7 +149,7 @@ describe('the ticket poller', () => {
     ]
     const { poller } = openPoller(recordStarts([]))
 
-    const queue = await poller.tracker.queue()
+    const queue = await poller.readQueue()
 
     expect(
       queue.map(({ key, priority, blocker }) => {
@@ -187,7 +187,7 @@ describe('the ticket poller', () => {
     const { poller } = openPoller(recordStarts(started))
 
     await poller.pollOnce()
-    const queue = await poller.tracker.queue()
+    const queue = await poller.readQueue()
 
     expect(
       started.map(({ task }) => {
@@ -212,7 +212,7 @@ describe('the ticket poller', () => {
     )
 
     await poller.pollOnce()
-    const queue = await poller.tracker.queue()
+    const queue = await poller.readQueue()
 
     expect(
       queue.map(({ key, blocker }) => {

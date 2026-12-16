@@ -1,20 +1,28 @@
-import { useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { PullRequestPanel } from '#/components/pull-request/pull-request-panel.tsx'
 import { SessionPanel } from '#/components/session/session-panel.tsx'
 import { TicketPanel } from '#/components/ticket/ticket-panel.tsx'
 import { useIsThreadActive } from '#/hooks/use-host-status.ts'
+import { useBoardWorker } from '#/hooks/use-workers.ts'
 import { openSessionView } from '#/lib/session-views.ts'
 import { getPullRequestQueryOpts } from '#/queries/pull-requests.ts'
 import { getTicketQueryOpts } from '#/queries/tickets.ts'
 import { getWorkerQueryOpts } from '#/queries/workers.ts'
+import { workersCollection } from '#/stores/board.ts'
 import { WorkerHeader } from './-components/worker-header.tsx'
 
 const WorkerPage = () => {
   const { threadId } = Route.useParams()
-  const workerQuery = useSuspenseQuery(getWorkerQueryOpts(threadId))
+  const boardWorker = useBoardWorker(threadId)
+  const workerQuery = useQuery({
+    ...getWorkerQueryOpts(threadId),
+    enabled: boardWorker === undefined
+  })
+  const worker = boardWorker ?? workerQuery.data
   const isThreadActive = useIsThreadActive('worker', threadId)
-  if (workerQuery.data === null) {
+
+  if (worker === undefined || worker === null) {
     return null
   }
 
@@ -24,23 +32,19 @@ const WorkerPage = () => {
       harness="worker"
       threadId={threadId}
       isThreadActive={isThreadActive}
-      agentName={workerQuery.data.name}
-      header={<WorkerHeader worker={workerQuery.data} />}
-      ticket={
-        <TicketPanel
-          subject={workerQuery.data.subject}
-          workerActiveAt={workerQuery.data.lastActiveAt}
-        />
-      }
+      agentName={worker.name}
+      header={<WorkerHeader worker={worker} />}
+      ticket={<TicketPanel subject={worker.subject} />}
       pullRequest={
         <PullRequestPanel
-          repository={workerQuery.data.repository}
-          url={workerQuery.data.pullRequest}
-          revision={workerQuery.data.pullRequestRevision}
-          branch={workerQuery.data.branch}
+          repository={worker.repository}
+          url={worker.pullRequest}
+          revision={worker.pullRequestRevision}
+          branch={worker.branch}
         />
       }
-      interventions={workerQuery.data.interventions}
+      interventions={worker.interventions}
+      chatThreadId={worker.chatThreadId}
     />
   )
 }
@@ -49,9 +53,10 @@ export const Route = createFileRoute('/_app/workers/$threadId')({
   staticData: { section: 'Workers' },
   loader: async ({ context, params }) => {
     openSessionView({ harness: 'worker', threadId: params.threadId })
-    const worker = await context.queryClient.query(
-      getWorkerQueryOpts(params.threadId)
-    )
+    await workersCollection.preload()
+    const worker =
+      workersCollection.get(params.threadId) ??
+      (await context.queryClient.query(getWorkerQueryOpts(params.threadId)))
 
     if (worker === null) {
       throw notFound()
@@ -61,7 +66,7 @@ export const Route = createFileRoute('/_app/workers/$threadId')({
       worker.subject === undefined
         ? null
         : context.queryClient
-            .query(getTicketQueryOpts(worker.subject, worker.lastActiveAt))
+            .query(getTicketQueryOpts(worker.subject))
             .catch(() => {
               return null
             }),

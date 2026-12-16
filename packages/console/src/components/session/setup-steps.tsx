@@ -1,5 +1,6 @@
 import {
   CircleCheckIcon,
+  CircleXIcon,
   DownloadIcon,
   HardDriveIcon,
   LayersIcon,
@@ -8,7 +9,7 @@ import {
   RotateCcwIcon,
   type LucideIcon
 } from 'lucide-react'
-import type { WorkerSandboxSetupEvent } from '@workcell/core'
+import { Elapsed } from '#/components/time/elapsed.tsx'
 import {
   Trace,
   TraceDescription,
@@ -16,8 +17,7 @@ import {
   TraceLine,
   TraceTitle
 } from '#/components/ui/trace.tsx'
-
-type SetupStep = Exclude<WorkerSandboxSetupEvent['step'], 'done'>
+import type { SetupStepLine } from '#/lib/sandbox-setup.ts'
 
 const SETUP_STEPS = {
   prebuild: {
@@ -51,47 +51,80 @@ const SETUP_STEPS = {
     running: 'Binding the workspace'
   }
 } as const satisfies Record<
-  SetupStep,
+  SetupStepLine['step'],
   { icon: LucideIcon; done: string; running: string }
 >
 
-type SetupStepsProps = {
-  events: readonly WorkerSandboxSetupEvent[]
+const TRACE_STATUS = {
+  done: undefined,
+  failed: 'error',
+  running: 'running'
+} as const satisfies Record<
+  SetupStepLine['status'],
+  'running' | 'error' | undefined
+>
+
+const ENDED_ICON_MOTION =
+  'transition-[opacity,scale] duration-(--duration-base) ease-out-strong starting:scale-75 starting:opacity-0 motion-reduce:transition-none'
+
+type StepIconProps = {
+  line: SetupStepLine
+  icon: LucideIcon
 }
 
-export const SetupSteps = ({ events }: SetupStepsProps) => {
-  const steps = events.flatMap((event) => {
-    return event.step === 'done' ? [] : [event]
-  })
-  const isDone = events.at(-1)?.step === 'done'
+const StepIcon = ({ line, icon: Icon }: StepIconProps) => {
+  if (line.status === 'running') {
+    return <Icon />
+  }
 
+  return line.status === 'done' ? (
+    <CircleCheckIcon className={ENDED_ICON_MOTION} />
+  ) : (
+    <CircleXIcon className={ENDED_ICON_MOTION} />
+  )
+}
+
+type SetupStepsProps = {
+  steps: readonly SetupStepLine[]
+}
+
+export const SetupSteps = ({ steps }: SetupStepsProps) => {
   if (steps.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        Setup steps show here when the worker starts a sandbox during this
-        visit.
+        Setup steps show here once the worker sets up its sandbox.
       </p>
     )
   }
 
   return (
     <Trace>
-      {steps.map((event, index) => {
-        const step = SETUP_STEPS[event.step]
-        const isCurrent = index === steps.length - 1 && !isDone
-        const { icon: Icon } = step
+      {steps.map((line, index) => {
+        const step = SETUP_STEPS[line.step]
+        const isRunning = line.status === 'running'
 
         return (
           // oxlint-disable-next-line react/no-array-index-key -- a setup step can repeat, so its position is its identity
-          <TraceLine key={index} status={isCurrent ? 'running' : undefined}>
-            <TraceIcon>{isCurrent ? <Icon /> : <CircleCheckIcon />}</TraceIcon>
-            <TraceTitle>{isCurrent ? step.running : step.done}</TraceTitle>
-            {'commands' in event && event.commands !== undefined ? (
-              <TraceDescription className="font-mono">
-                {event.commands.join(' && ')}
+          <div key={index} className="flex min-w-0 flex-col gap-0.5">
+            <TraceLine status={TRACE_STATUS[line.status]}>
+              <TraceIcon>
+                <StepIcon line={line} icon={step.icon} />
+              </TraceIcon>
+              <TraceTitle>{isRunning ? step.running : step.done}</TraceTitle>
+              <TraceDescription>
+                <Elapsed
+                  since={line.startedAt}
+                  until={line.endedAt}
+                  unit="second"
+                />
               </TraceDescription>
-            ) : null}
-          </TraceLine>
+            </TraceLine>
+            {line.commands === undefined ? null : (
+              <span className="truncate pl-6 font-mono text-xs text-muted-foreground">
+                {line.commands.join(' && ')}
+              </span>
+            )}
+          </div>
         )
       })}
     </Trace>

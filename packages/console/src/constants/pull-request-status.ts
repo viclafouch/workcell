@@ -12,9 +12,10 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import type {
-  PullRequestCheck,
+  PullRequestCheckCounts,
   PullRequestCheckState,
   PullRequestDetails,
+  PullRequestMergeQueueEntryState,
   PullRequestMergeStatus,
   PullRequestReviewState
 } from '@workcell/core'
@@ -60,12 +61,12 @@ export const PULL_REQUEST_STATES = {
 
 export const pullRequestStateKeyOf = ({
   state,
-  isInMergeQueue
+  mergeQueueEntry
 }: Pick<
   PullRequestDetails,
-  'state' | 'isInMergeQueue'
+  'state' | 'mergeQueueEntry'
 >): PullRequestStateKey => {
-  return state === 'open' && isInMergeQueue ? 'queued' : state
+  return state === 'open' && mergeQueueEntry !== undefined ? 'queued' : state
 }
 
 type SignalLook = {
@@ -101,6 +102,14 @@ export const MERGE_STATUSES = {
   unknown: { signal: 'neutral', label: 'Merge status not known yet' }
 } as const satisfies Record<PullRequestMergeStatus, SignalLook>
 
+export const MERGE_QUEUE_ENTRY_STATES = {
+  queued: { signal: 'neutral', label: 'waits its turn' },
+  'awaiting-checks': { signal: 'attention', label: 'its merge checks run' },
+  mergeable: { signal: 'success', label: 'ready to merge' },
+  unmergeable: { signal: 'danger', label: 'cannot merge' },
+  locked: { signal: 'neutral', label: 'locked' }
+} as const satisfies Record<PullRequestMergeQueueEntryState, SignalLook>
+
 export const REVIEW_STATES = {
   requested: { signal: 'attention', label: 'Review requested' },
   approved: { signal: 'success', label: 'Approved' },
@@ -108,46 +117,53 @@ export const REVIEW_STATES = {
   commented: { signal: 'neutral', label: 'Commented' }
 } as const satisfies Record<PullRequestReviewState, SignalLook>
 
-const countOf = (
-  checks: readonly PullRequestCheck[],
-  state: PullRequestCheckState
-) => {
-  return checks.filter((check) => {
-    return check.state === state
-  }).length
+export const CHECK_ORDER = [
+  'failure',
+  'pending',
+  'success',
+  'cancelled',
+  'neutral',
+  'skipped'
+] as const satisfies readonly PullRequestCheckState[]
+
+export const checkTotalOf = (counts: PullRequestCheckCounts) => {
+  return CHECK_ORDER.reduce((total, state) => {
+    return total + counts[state]
+  }, 0)
 }
 
-export const checksSummaryOf = (
-  checks: readonly PullRequestCheck[],
-  hiddenChecks: number
-): SignalLook => {
-  const failing = countOf(checks, 'failure')
-  const running = countOf(checks, 'pending')
+export const checkCountLineOf = (counts: PullRequestCheckCounts) => {
+  return CHECK_ORDER.flatMap((state) => {
+    return counts[state] === 0
+      ? []
+      : [
+          `${formatCount(counts[state])} ${CHECK_STATUSES[state].label.toLowerCase()}`
+        ]
+  }).join(', ')
+}
 
-  if (failing > 0) {
-    return {
-      signal: 'danger',
-      label: `${formatCount(failing)} of ${formatCount(checks.length)} failing`
-    }
+const checksSignalOf = (counts: PullRequestCheckCounts): Signal => {
+  if (counts.failure > 0) {
+    return 'danger'
   }
 
-  if (running > 0) {
-    return {
-      signal: 'attention',
-      label: `${formatCount(running)} of ${formatCount(checks.length)} running`
-    }
+  if (counts.pending > 0) {
+    return 'attention'
   }
 
-  if (checks.length === 0) {
-    return {
-      signal: 'neutral',
-      label: hiddenChecks === 0 ? 'No checks reported' : 'Checks hidden'
-    }
+  return counts.success > 0 ? 'success' : 'neutral'
+}
+
+export const checksSummaryOf = (counts: PullRequestCheckCounts): SignalLook => {
+  const total = checkTotalOf(counts)
+
+  if (total === 0) {
+    return { signal: 'neutral', label: 'No checks reported' }
   }
 
   return {
-    signal: 'success',
+    signal: checksSignalOf(counts),
     label:
-      hiddenChecks === 0 ? 'All checks passed' : 'All readable checks passed'
+      counts.success === total ? 'All checks passed' : checkCountLineOf(counts)
   }
 }

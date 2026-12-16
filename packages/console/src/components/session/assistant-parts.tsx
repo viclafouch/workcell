@@ -87,25 +87,44 @@ const MediaAttachment = ({ part }: MediaAttachmentProps) => {
 
 const AGENT_STATUS = {
   running: 'running',
+  waiting: 'pending',
   done: undefined,
   failed: 'error'
 } as const
+
+const AGENT_VERBS = {
+  running: 'Running',
+  waiting: 'Waits for approval in',
+  done: 'Ran',
+  failed: 'Ran'
+} as const
+
+const matchIsWaitingForApproval = (parts: readonly ViewPart[]): boolean => {
+  return parts.some((part) => {
+    if (part.type === 'agent') {
+      return matchIsWaitingForApproval(part.parts)
+    }
+
+    return part.type === 'tool-call' && part.status === 'needs-approval'
+  })
+}
 
 type SubagentStepProps = {
   part: Extract<ViewPart, { type: 'agent' }>
 }
 
 const SubagentStep = ({ part }: SubagentStepProps) => {
+  const status = matchIsWaitingForApproval(part.parts) ? 'waiting' : part.status
+
   return (
     <TraceCollapsible>
       <TraceCollapsibleTrigger>
-        <TraceLine status={AGENT_STATUS[part.status]}>
+        <TraceLine status={AGENT_STATUS[status]}>
           <TraceIcon>
             {part.status === 'failed' ? <CircleAlertIcon /> : <BotIcon />}
           </TraceIcon>
           <TraceTitle>
-            {part.status === 'running' ? 'Running' : 'Ran'} the {part.name}{' '}
-            agent
+            {AGENT_VERBS[status]} the {part.name} agent
           </TraceTitle>
           {part.error === undefined ? null : (
             <TraceDescription>{part.error}</TraceDescription>

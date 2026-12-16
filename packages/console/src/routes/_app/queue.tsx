@@ -1,19 +1,17 @@
 import { InboxIcon, TicketIcon, TriangleAlertIcon } from 'lucide-react'
-import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import type { QueuedTicket } from '@workcell/core'
 import { QueueList } from '#/components/queue/queue-list.tsx'
 import { PlacesLine } from '#/components/worker/places-line.tsx'
+import { useQueueRead } from '#/hooks/use-queue.ts'
+import { useWorkers } from '#/hooks/use-workers.ts'
 import {
   blockedSentence,
   startableTicketsOf,
   waitSentence
 } from '#/lib/queue.ts'
-import { getQueueQueryOpts } from '#/queries/queue.ts'
-import {
-  getCapacityQueryOpts,
-  listWorkersQueryOpts
-} from '#/queries/workers.ts'
+import { getCapacityQueryOpts } from '#/queries/workers.ts'
+import { queueCollection, workersCollection } from '#/stores/board.ts'
 import { EmptySection } from './-components/empty-section.tsx'
 
 type QueueTicketsProps = {
@@ -23,7 +21,7 @@ type QueueTicketsProps = {
 
 const QueueTickets = ({ tracker, tickets }: QueueTicketsProps) => {
   const blockedCount = tickets.length - startableTicketsOf(tickets).length
-  const workersQuery = useSuspenseQuery(listWorkersQueryOpts())
+  const workers = useWorkers()
 
   return (
     <div className="page">
@@ -39,7 +37,7 @@ const QueueTickets = ({ tracker, tickets }: QueueTicketsProps) => {
             {blockedSentence(blockedCount)}
           </p>
         )}
-        <PlacesLine workers={workersQuery.data} />
+        <PlacesLine workers={workers} />
       </div>
       {tickets.length === 0 ? (
         <EmptySection
@@ -55,9 +53,13 @@ const QueueTickets = ({ tracker, tickets }: QueueTicketsProps) => {
 }
 
 const QueuePage = () => {
-  const queueQuery = useSuspenseQuery(getQueueQueryOpts())
+  const queue = useQueueRead()
 
-  if (queueQuery.data === null) {
+  if (queue === undefined) {
+    return null
+  }
+
+  if (queue === null) {
     return (
       <div className="page">
         <EmptySection
@@ -69,32 +71,27 @@ const QueuePage = () => {
     )
   }
 
-  if ('failure' in queueQuery.data) {
+  if ('failure' in queue) {
     return (
       <div className="page">
         <EmptySection
           icon={TriangleAlertIcon}
-          title={`${queueQuery.data.tracker} gave no queue`}
-          description={queueQuery.data.failure}
+          title={`${queue.tracker} gave no queue`}
+          description={queue.failure}
         />
       </div>
     )
   }
 
-  return (
-    <QueueTickets
-      tracker={queueQuery.data.tracker}
-      tickets={queueQuery.data.tickets}
-    />
-  )
+  return <QueueTickets tracker={queue.tracker} tickets={queue.tickets} />
 }
 
 export const Route = createFileRoute('/_app/queue')({
   staticData: { section: 'Overview', crumb: 'Queue' },
   loader: async ({ context }) => {
     await Promise.all([
-      context.queryClient.query(getQueueQueryOpts()),
-      context.queryClient.query(listWorkersQueryOpts()),
+      queueCollection.preload(),
+      workersCollection.preload(),
       context.queryClient.query(getCapacityQueryOpts())
     ])
   },

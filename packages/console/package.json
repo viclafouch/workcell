@@ -37,6 +37,8 @@
     "@pierre/words": "catalog:",
     "@shadcn/react": "catalog:",
     "@tanstack/charts": "catalog:",
+    "@tanstack/pacer": "catalog:",
+    "@tanstack/react-db": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-start": "catalog:",

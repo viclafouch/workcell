@@ -29,22 +29,22 @@ import type {
   WorkerLogger
 } from './lifecycle.ts'
 import {
-  createSetupTracking,
-  durationSince,
+  createSetupSessions,
+  endedSetup,
   openWithRetry,
-  setupPlugin,
   setupSteps,
   untilStopped,
-  type RunningStep,
+  type SandboxSetupStepState,
   type SetupAttempt,
-  type SetupSession,
-  type StepLog,
-  type WorkerSandboxStep
+  type StepLog
 } from './sandbox-setup.ts'
 import { destroySandboxesUnderKeys, sandboxKeyOf } from './stop-sandboxes.ts'
 import { workerBranchPlugin } from './worker-branch.ts'
 
-export type SandboxInSetup = WorkerSandboxStep & {
+export type SandboxInSetup = Pick<
+  SandboxSetupStepState,
+  'step' | 'commands'
+> & {
   state: 'setup'
   id: string | undefined
   elapsedMs: number
@@ -105,15 +105,16 @@ function cloneRefOf(sandbox: SandboxDefinition) {
 function setupViewOf(
   key: string,
   listed: Awaited<ReturnType<ListSandboxes>>,
-  { step, startedAt }: RunningStep
+  { step, commands, startedAt }: SandboxSetupStepState
 ): SandboxInSetup {
   return {
     state: 'setup',
     id: listed.find((listedSandbox) => {
       return listedSandbox.key === key
     })?.id,
-    ...step,
-    elapsedMs: durationSince(startedAt)
+    step,
+    ...(commands === undefined ? {} : { commands }),
+    elapsedMs: Date.now() - startedAt
   }
 }
 
@@ -224,9 +225,8 @@ export function createWorkerSandbox({
   logger
 }: CreateWorkerSandboxParams) {
   const opened = new Map<string, OpenedSandbox>()
-  const setupSessions = new Map<string, SetupSession>()
-  const { runningSteps, setupFailures, isInSetup, setupFailureOf } =
-    createSetupTracking()
+  const setupSessions = createSetupSessions()
+  const { isInSetup } = setupSessions
 
   const logOf = ({ threadId, name }: NamedWorker) => {
     return logger.child({ module: 'agents', threadId, name })
@@ -245,12 +245,6 @@ export function createWorkerSandbox({
 
   const contextOf = (run: RunContext) => {
     return { threadId: run.threadId, runId: run.runId, store: instances }
-  }
-
-  const emitSetupOf = (threadId: string): SetupSession['emit'] => {
-    return (event) => {
-      setupSessions.get(threadId)?.emit(event)
-    }
   }
 
   const openWithSteps = async (
@@ -287,16 +281,12 @@ export function createWorkerSandbox({
   ) => {
     const { sandbox, stepLimitsMs = {} } = repositorySandbox
     const controller = new AbortController()
-    setupFailures.delete(run.threadId)
     const steps = setupSteps({
-      threadId: run.threadId,
-      runningSteps,
-      setupFailures,
       stepLimitsMs,
       secretValues: secretsOf(sandbox),
       controller,
       log: logOf(run),
-      emitSetup: emitSetupOf(run.threadId)
+      record: setupSessions.recordOf(run.threadId)
     })
     const signal = AbortSignal.any([controller.signal, run.signal])
 
@@ -318,27 +308,31 @@ export function createWorkerSandbox({
     }
   }
 
+  const openUntilSetupEnds = async (
+    repositorySandbox: RepositorySandbox,
+    run: RunContext
+  ) => {
+    try {
+      return await openWithRetry({
+        openOnce: async () => {
+          return openOnce(repositorySandbox, run)
+        },
+        signal: run.signal,
+        log: logOf(run),
+        endBlocked: async () => {
+          await setupSessions.endBlocked(run.threadId)
+        }
+      })
+    } finally {
+      await setupSessions.recordOf(run.threadId)(endedSetup(Date.now()))
+    }
+  }
+
   const open = async (
     repositorySandbox: RepositorySandbox,
     run: RunContext
   ) => {
-    const { live, backend } = await openWithRetry({
-      openOnce: async () => {
-        return openOnce(repositorySandbox, run)
-      },
-      signal: run.signal,
-      log: logOf(run),
-      endBlocked: async () => {
-        const failure = setupFailures.get(run.threadId)
-
-        if (failure !== undefined) {
-          await setupSessions.get(run.threadId)?.endBlocked(failure)
-        }
-      }
-    }).finally(() => {
-      emitSetupOf(run.threadId)({ step: 'done' })
-    })
-    setupFailures.delete(run.threadId)
+    const { live, backend } = await openUntilSetupEnds(repositorySandbox, run)
     logOf(run).info(
       { path: live === null ? 'fresh sandbox' : 'reattach' },
       'worker sandbox bound'
@@ -422,7 +416,7 @@ export function createWorkerSandbox({
   const inspect = async (
     threadId: string
   ): Promise<SandboxInSetup | SandboxReady | null> => {
-    const running = runningSteps.get(threadId)
+    const running = setupSessions.runningStepOf(threadId)
 
     if (running !== undefined) {
       const { sandbox } = await repositorySandboxOf(threadId)
@@ -459,7 +453,7 @@ export function createWorkerSandbox({
   const readDiff = async (threadId: string) => {
     const current = await liveSandboxOf(threadId)
 
-    return current === null || runningSteps.has(threadId)
+    return current === null || isInSetup(threadId)
       ? null
       : readSandboxDiff(
           current.handle,
@@ -469,7 +463,6 @@ export function createWorkerSandbox({
 
   const forget = async (worker: NamedWorker) => {
     opened.delete(worker.threadId)
-    setupFailures.delete(worker.threadId)
     await changes.remove(worker.threadId)
     await Promise.all(
       Object.values(sandboxes).map(({ sandbox }) => {
@@ -478,8 +471,6 @@ export function createWorkerSandbox({
     )
     logOf(worker).info({}, 'worker changes deleted')
   }
-
-  const plugin = setupPlugin(setupSessions)
 
   const branchPlugin = workerBranchPlugin(opened)
 
@@ -497,12 +488,11 @@ export function createWorkerSandbox({
 
   return {
     workspace,
-    plugin,
+    plugin: setupSessions.plugin,
     branchPlugin,
     rebind,
     save,
     isInSetup,
-    setupFailureOf,
     inspect,
     readDiff,
     forget,

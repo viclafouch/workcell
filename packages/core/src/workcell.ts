@@ -72,6 +72,7 @@ import {
 import { createPrebuilds } from './workers/prebuilds.ts'
 import { destroyWorkerSandboxes } from './workers/stop-sandboxes.ts'
 import { createWorkerActivity } from './workers/worker-activity.ts'
+import { openWorkerBoard } from './workers/worker-board.ts'
 import { createWorkerSandbox } from './workers/worker-sandbox.ts'
 import { createWorkerView } from './workers/worker-view-reader.ts'
 import { createWorkers, type OnWorkerStart } from './workers/workers.ts'
@@ -594,13 +595,7 @@ export async function openWorkcell({
     onWorkerStart
   })
   const waysIn = createWaysIn()
-  const {
-    viewWorkers,
-    viewWorker,
-    viewFinishedWorkers,
-    inspectWorkers,
-    readWorkerDiff
-  } = createWorkerView({
+  const workerView = createWorkerView({
     host,
     harness,
     readWorkers: workers.readWorkers,
@@ -613,6 +608,7 @@ export async function openWorkcell({
     defaultLimits,
     secretValues
   })
+  const board = openWorkerBoard({ host, harness, workerView, activity, logger })
   const orchestrator =
     orchestratorOptions === undefined || library === undefined
       ? undefined
@@ -622,7 +618,7 @@ export async function openWorkcell({
           shared: {
             workers,
             waysIn,
-            viewWorkers,
+            viewWorkers: workerView.viewWorkers,
             isStarter,
             repositories,
             pricing,
@@ -656,17 +652,15 @@ export async function openWorkcell({
       orchestrator,
       host,
       workers,
-      viewWorkers
+      viewWorkers: workerView.viewWorkers
     }),
-    viewWorkers,
-    viewWorker,
-    viewFinishedWorkers,
-    inspectWorkers,
-    readWorkerDiff,
+    board,
+    ...workerView,
     finishedTaskDays,
     listRecentFeedback: workcellFeedback.recentReader(host, agentHarnesses),
     [Symbol.asyncDispose]: async () => {
       await scheduledWork[Symbol.asyncDispose]()
+      await board.cleanup()
       await host.close({ recoverable: true })
       await prebuilds[Symbol.asyncDispose]()
       await skillSources[Symbol.asyncDispose]()

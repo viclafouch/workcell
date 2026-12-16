@@ -83,14 +83,14 @@ export function chatThreadContexts(adapter: Adapter) {
     return historyOf(threadId, page.nextCursor, messages)
   }
 
-  const bot = async () => {
-    if (adapter.botUserId === undefined) {
-      return null
-    }
-
-    const user = await userOf(adapter.botUserId)
+  const person = async (userId: string) => {
+    const user = await userOf(userId)
 
     return user === null ? null : withAvatar(personOf(user))
+  }
+
+  const bot = async () => {
+    return adapter.botUserId === undefined ? null : person(adapter.botUserId)
   }
 
   const read = async (threadId: string): Promise<ChatThreadContext> => {
@@ -137,5 +137,5 @@ export function chatThreadContexts(adapter: Adapter) {
     return readings.getOrInsertComputed(threadId, readOnce)
   }
 
-  return { bot, describe }
+  return { bot, person, describe }
 }

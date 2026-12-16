@@ -22,9 +22,9 @@ import {
   matchIsUnfinished,
   sortByAttention
 } from '#/constants/worker-status.ts'
+import { useQueueRead } from '#/hooks/use-queue.ts'
+import { useWorkers } from '#/hooks/use-workers.ts'
 import { listFeedbackQueryOpts } from '#/queries/feedback.ts'
-import { getQueueQueryOpts } from '#/queries/queue.ts'
-import { listWorkersQueryOpts } from '#/queries/workers.ts'
 import type { ConsoleBrand } from '#/server/console-context.ts'
 import { BrandMark } from './brand-mark.tsx'
 import { SidebarResizer } from './sidebar-resizer.tsx'
@@ -43,24 +43,20 @@ type AppSidebarProps = {
 export const AppSidebar = ({ brand }: AppSidebarProps) => {
   const matchRoute = useMatchRoute()
   const { setOpenMobile } = useSidebar()
-  const workersQuery = useQuery(listWorkersQueryOpts())
+  const workers = useWorkers()
   const feedbackQuery = useQuery(listFeedbackQueryOpts())
-  const queueQuery = useQuery(getQueueQueryOpts())
-  const unfinished = sortByAttention(
-    (workersQuery.data ?? []).filter(matchIsUnfinished)
-  )
+  const queue = useQueueRead()
+  const unfinished = sortByAttention(workers.filter(matchIsUnfinished))
   const badges: Partial<Record<NavigationItem['to'], number>> = {
     '/': unfinished.length,
     '/queue':
-      queueQuery.data === null ||
-      queueQuery.data === undefined ||
-      'failure' in queueQuery.data
+      queue === null || queue === undefined || 'failure' in queue
         ? 0
-        : queueQuery.data.tickets.length,
+        : queue.tickets.length,
     '/feedback': feedbackQuery.data?.length ?? 0
   }
   const navigationItems = OVERVIEW_ITEMS.filter(({ to }) => {
-    return to !== '/queue' || queueQuery.data !== null
+    return to !== '/queue' || queue !== null
   })
   const closeOnPhone = () => {
     setOpenMobile(false)

@@ -8,7 +8,12 @@ import {
   type ConsoleLogger,
   type WorkerIdentity
 } from '@workcell/console'
-import type { openWorkcell, PullRequests, Tracker } from '@workcell/core'
+import type {
+  openWorkcell,
+  PullRequests,
+  Tracker,
+  WorkerBoard
+} from '@workcell/core'
 import type { HttpRoute } from './http-layer.ts'
 
 const MEDIA_KEY_BYTES = 32
@@ -27,6 +32,7 @@ export type ConsoleWorkcell = Pick<
   | 'listRecentFeedback'
   | 'finishedTaskDays'
 > & {
+  board: WorkerBoard
   workers: Pick<Workcell['workers'], 'capacity'>
   orchestrator?: { harness: AnyHarness }
 }
@@ -69,6 +75,9 @@ export async function consoleRoute({
     workers: {
       capacity: workcell.workers.capacity,
       finishedDays: workcell.finishedTaskDays,
+      board: () => {
+        return workcell.board
+      },
       view: workcell.viewWorkers,
       find: workcell.viewWorker,
       finished: workcell.viewFinishedWorkers,

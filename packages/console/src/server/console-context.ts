@@ -2,6 +2,7 @@ import type {
   FeedbackReport,
   PullRequests,
   Tracker,
+  WorkerBoard,
   WorkerView
 } from '@workcell/core'
 
@@ -46,6 +47,7 @@ export type ChatThreadDetails = {
 
 export type ConsoleChat = ChatMark & {
   bot?: () => Promise<ChatPerson | null>
+  person?: (userId: string) => Promise<ChatPerson | null>
   describe?: (threadId: string) => Promise<ChatThreadDetails>
   threadUrl?: (threadId: string) => Promise<string | undefined>
 }
@@ -71,6 +73,7 @@ export type ConsoleContext = {
   workers: {
     capacity: number
     finishedDays: number
+    board: () => WorkerBoard | Promise<WorkerBoard>
     view: () => Promise<WorkerView[]>
     find: (threadId: string) => Promise<WorkerView | null>
     finished: (since: Temporal.Instant) => Promise<WorkerView[]>

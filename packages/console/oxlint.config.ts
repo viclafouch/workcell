@@ -33,6 +33,7 @@ export default defineConfig({
     '.claude/**'
   ],
   rules: {
+    'workcell-console/no-core-runtime-import': 'error',
     'workcell-console/no-link-as-button': 'error',
     'workcell-console/no-manual-memo': 'error',
     'jsx-a11y/no-noninteractive-tabindex': ['error', { tags: ['hr'] }],
@@ -57,6 +58,12 @@ export default defineConfig({
       files: FILES_RUN_BY_NODE,
       rules: {
         'import/no-relative-parent-imports': 'off'
+      }
+    },
+    {
+      files: ['src/server/serve-console.ts'],
+      rules: {
+        'workcell-console/no-core-runtime-import': 'off'
       }
     },
     {

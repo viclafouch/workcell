@@ -27,6 +27,9 @@ export const interventionSchema = z.object({
     'takeover'
   ]),
   by: z.string().optional(),
+  person: z
+    .object({ name: z.string(), avatarUrl: z.string().optional() })
+    .optional(),
   at: z.number(),
   cause: z.string().optional()
 })

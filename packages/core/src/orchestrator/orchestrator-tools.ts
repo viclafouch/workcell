@@ -42,10 +42,8 @@ export function orchestratorTools({
         replay: 'safe',
         inputSchema: z.object({})
       }).server(async () => {
-        const [queued, freePlaces] = await Promise.all([
-          waysIn.queued(),
-          workers.freePlaces()
-        ])
+        const queued = waysIn.queued()
+        const freePlaces = await workers.freePlaces()
 
         return [
           ...(queued.length === 0

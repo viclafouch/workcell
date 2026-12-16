@@ -2,7 +2,11 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { definePlugin, type HarnessPlugin } from '@tanstack/ai-harness'
 import { memoryPersistence } from '@tanstack/ai-persistence'
-import { WorkerSandboxSetup } from '@workcell/core'
+import {
+  WorkerSandboxSetup,
+  type SandboxSetupState,
+  type SandboxSetupStepState
+} from '@workcell/core'
 import { openSlackChat } from '#/__tests__/test-doubles.ts'
 import type { ChatSurface } from '#/connection/chat-surface.ts'
 import {
@@ -29,7 +33,40 @@ const SETUP_EVENT_SETTLE_MS = 20
 
 const IDLE_WORKER = { ...STARTED_WORKER, liveStatus: 'idle' as const }
 
-const SETUP_LINE = threadLine('Setting up, it takes a few minutes.')
+const STEP_LIMIT_MS = 300_000
+
+const RENEWALS_PAST_THE_USUAL_LENGTH = 3
+
+const CREATE_LINE = threadLine('Creating the sandbox, under a minute so far.')
+
+const INSTALL_LINE = threadLine('Installing the tools, under a minute so far.')
+
+const INSTALL_LINE_AFTER_A_MINUTE = threadLine(
+  'Installing the tools, 1 min so far.'
+)
+
+function startedStep(
+  step: Omit<SandboxSetupStepState, 'startedAt' | 'limitMs'>
+): SandboxSetupStepState {
+  return { ...step, startedAt: Date.now(), limitMs: STEP_LIMIT_MS }
+}
+
+function endedSteps(setup: SandboxSetupState) {
+  return setup.steps.map((step) => {
+    return { ...step, endedAt: step.endedAt ?? Date.now() }
+  })
+}
+
+function withStep(
+  setup: SandboxSetupState,
+  step: Omit<SandboxSetupStepState, 'startedAt' | 'limitMs'>
+): SandboxSetupState {
+  return { steps: [...endedSteps(setup), startedStep(step)] }
+}
+
+function endedSetup(setup: SandboxSetupState): SandboxSetupState {
+  return { steps: endedSteps(setup), endedAt: Date.now() }
+}
 
 function sandboxSetupUntil(released: Promise<null>, reached: () => void) {
   return definePlugin({
@@ -37,14 +74,16 @@ function sandboxSetupUntil(released: Promise<null>, reached: () => void) {
     setup: (setupContext) => {
       return {
         onTurnStart: async () => {
-          setupContext.emit(WorkerSandboxSetup, { step: 'create' })
-          setupContext.emit(WorkerSandboxSetup, {
+          const creating = withStep({ steps: [] }, { step: 'create' })
+          const installing = withStep(creating, {
             step: 'setup',
             commands: ['pnpm install']
           })
+          setupContext.emit(WorkerSandboxSetup, creating)
+          setupContext.emit(WorkerSandboxSetup, installing)
           reached()
           await released
-          setupContext.emit(WorkerSandboxSetup, { step: 'done' })
+          setupContext.emit(WorkerSandboxSetup, endedSetup(installing))
         }
       }
     }
@@ -56,8 +95,9 @@ const failingSandboxSetup = definePlugin({
   setup: (setupContext) => {
     return {
       onTurnStart: async () => {
-        setupContext.emit(WorkerSandboxSetup, { step: 'create' })
-        setupContext.emit(WorkerSandboxSetup, { step: 'done' })
+        const creating = withStep({ steps: [] }, { step: 'create' })
+        setupContext.emit(WorkerSandboxSetup, creating)
+        setupContext.emit(WorkerSandboxSetup, endedSetup(creating))
         throw new Error('The sandbox did not start.')
       }
     }
@@ -187,7 +227,7 @@ describe('the status line of a worker thread', () => {
   })
 
   it('shows the setup status while the sandbox gets ready, holds the processing status until then, and renews the line each minute', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
     onTestFinished(() => {
       vi.useRealTimers()
     })
@@ -206,7 +246,9 @@ describe('the status line of a worker thread', () => {
 
     const turn = worker.session.send('Do the task TASK-7.')
     await setupReached.promise
-    await watched.lineShown
+    await vi.waitFor(() => {
+      expect(calls).toContain(INSTALL_LINE)
+    })
     await worker.threads.follow({ type: 'status', worker: STARTED_WORKER })
     vi.advanceTimersByTime(STATUS_LINE_RENEWAL_MS)
     setupReleased.resolve(null)
@@ -215,10 +257,56 @@ describe('the status line of a worker thread', () => {
 
     expect(statusCalls(calls)).toStrictEqual([
       threadStatus('active'),
-      SETUP_LINE,
-      SETUP_LINE,
+      CREATE_LINE,
+      INSTALL_LINE,
+      INSTALL_LINE_AFTER_A_MINUTE,
       CLEARED_LINE,
       threadStatus('processing')
+    ])
+  })
+
+  it('names the running step and its time, and says so once the step runs past its usual length', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const setupReached = Promise.withResolvers<null>()
+    const setupReleased = Promise.withResolvers<null>()
+    const { calls, surface } = recordSurface()
+    const watched = watchSurface(surface)
+    await using worker = await openWorkerInItsThread(
+      watched.surface,
+      sandboxSetupUntil(setupReleased.promise, () => {
+        setupReached.resolve(null)
+      }),
+      [{ text: 'Reading.' }]
+    )
+    calls.length = 0
+
+    const turn = worker.session.send('Do the task TASK-7.')
+    await setupReached.promise
+    await vi.waitFor(() => {
+      expect(calls).toContain(INSTALL_LINE)
+    })
+    await worker.threads.follow({ type: 'status', worker: STARTED_WORKER })
+    vi.advanceTimersByTime(
+      STATUS_LINE_RENEWAL_MS * RENEWALS_PAST_THE_USUAL_LENGTH
+    )
+    setupReleased.resolve(null)
+    await turn
+    await watched.processingShown
+
+    expect(
+      calls.filter((call) => {
+        return call.includes('Installing the tools')
+      })
+    ).toStrictEqual([
+      INSTALL_LINE,
+      INSTALL_LINE_AFTER_A_MINUTE,
+      threadLine('Installing the tools, 2 min so far.'),
+      threadLine(
+        'Installing the tools, 3 min so far. It takes longer than usual.'
+      )
     ])
   })
 
@@ -255,7 +343,7 @@ describe('the status line of a worker thread', () => {
     const setupShownAfterProcessing = [
       threadStatus('processing'),
       threadStatus('active'),
-      SETUP_LINE
+      CREATE_LINE
     ]
 
     expect(
@@ -296,7 +384,7 @@ describe('the status line of a worker thread', () => {
 
     expect(statusCalls(calls)).toStrictEqual([
       threadStatus('active'),
-      SETUP_LINE,
+      CREATE_LINE,
       CLEARED_LINE,
       threadStatus('active')
     ])

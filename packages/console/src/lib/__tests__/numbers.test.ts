@@ -3,6 +3,7 @@ import type { WorkerView } from '@workcell/core'
 import {
   byModel,
   formatDuration,
+  formatStepDuration,
   outcomesPerWeek,
   summarize
 } from '#/lib/numbers.ts'
@@ -20,6 +21,10 @@ const MONDAY_NOON = new Date('2026-11-23T12:00:00').getTime()
 const NINETEEN_DAYS_TWO_HOURS = 1_648_800_000
 
 const FORTY_TWO_MINUTES = 2_520_000
+
+const FORTY_SECONDS = 40_400
+
+const THREE_MINUTES_TWELVE = 192_000
 
 type TaskParams = {
   threadId: string
@@ -191,5 +196,10 @@ describe('the numbers of the finished tasks', () => {
   it('writes a long time to merge in days and a short one in minutes', () => {
     expect(formatDuration(NINETEEN_DAYS_TWO_HOURS)).toBe('19 days, 2 hr')
     expect(formatDuration(FORTY_TWO_MINUTES)).toBe('42 min')
+  })
+
+  it('writes the time of a setup step to the second', () => {
+    expect(formatStepDuration(FORTY_SECONDS)).toBe('40s')
+    expect(formatStepDuration(THREE_MINUTES_TWELVE)).toBe('3m 12s')
   })
 })

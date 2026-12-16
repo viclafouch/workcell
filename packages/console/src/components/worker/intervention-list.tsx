@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import type { Intervention } from '@workcell/core'
 import { Hint } from '#/components/status/hint.tsx'
+import { PersonLine } from '#/components/ticket/person-line.tsx'
 import { Badge } from '#/components/ui/badge.tsx'
 import {
   Item,
@@ -8,6 +10,8 @@ import {
   ItemHeader
 } from '#/components/ui/item.tsx'
 import { formatDateTime } from '#/lib/dates.ts'
+import { getChatPersonQueryOpts } from '#/queries/chat.ts'
+import type { ChatPerson } from '#/server/console-context.ts'
 
 const KIND_LABELS = {
   message: 'Message',
@@ -31,13 +35,64 @@ const KIND_HINTS = {
   takeover: 'A person took the work over and finished it by hand.'
 } as const satisfies Record<Intervention['kind'], string>
 
+type PersonNamed = (userId: string) => ChatPerson | undefined
+
+type InterventionPersonProps = {
+  userId: string
+  chatThreadId: string | null
+  personNamed: PersonNamed
+}
+
+const InterventionPerson = ({
+  userId,
+  chatThreadId,
+  personNamed
+}: InterventionPersonProps) => {
+  const knownPerson = personNamed(userId)
+  const personQuery = useQuery({
+    ...getChatPersonQueryOpts(chatThreadId, userId),
+    enabled: knownPerson === undefined
+  })
+  const person = knownPerson ?? personQuery.data
+
+  return (
+    <PersonLine name={person?.name ?? userId} avatarUrl={person?.avatarUrl} />
+  )
+}
+
+type InterventionWhoProps = {
+  intervention: Intervention
+  chatThreadId: string | null
+  personNamed: PersonNamed
+}
+
+const InterventionWho = ({
+  intervention: { person, by },
+  chatThreadId,
+  personNamed
+}: InterventionWhoProps) => {
+  if (person !== undefined) {
+    return <PersonLine name={person.name} avatarUrl={person.avatarUrl} />
+  }
+
+  return by === undefined ? null : (
+    <InterventionPerson
+      userId={by}
+      chatThreadId={chatThreadId}
+      personNamed={personNamed}
+    />
+  )
+}
+
 type InterventionListProps = {
   interventions: readonly Intervention[]
-  personNamed: (userId: string) => { name: string } | undefined
+  chatThreadId: string | null
+  personNamed: PersonNamed
 }
 
 export const InterventionList = ({
   interventions,
+  chatThreadId,
   personNamed
 }: InterventionListProps) => {
   if (interventions.length === 0) {
@@ -55,11 +110,11 @@ export const InterventionList = ({
                   {KIND_LABELS[intervention.kind]}
                 </Badge>
               </Hint>
-              {intervention.by === undefined ? null : (
-                <span dir="auto" className="min-w-0 truncate text-sm">
-                  {personNamed(intervention.by)?.name ?? intervention.by}
-                </span>
-              )}
+              <InterventionWho
+                intervention={intervention}
+                chatThreadId={chatThreadId}
+                personNamed={personNamed}
+              />
               <time
                 dateTime={Temporal.Instant.fromEpochMilliseconds(
                   intervention.at

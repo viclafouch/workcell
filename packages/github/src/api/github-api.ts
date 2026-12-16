@@ -132,7 +132,9 @@ function answerOfAFailedMerge(error: unknown): AsyncMerge | undefined {
 type ActorKind = Bot | EnterpriseUserAccount | Mannequin | Organization | User
 
 export type Author = Maybe<
-  Pick<Actor, 'login'> & Required<Pick<ActorKind, '__typename'>>
+  Pick<Actor, 'login'> & { avatarUrl?: string } & Required<
+      Pick<ActorKind, '__typename'>
+    >
 >
 
 export type StatusContext = Pick<
@@ -152,7 +154,10 @@ export type PushedCommit = {
   messageHeadline: string
   message: string
   committedDate: string
-  author: Maybe<{ name: string | null; user: Maybe<{ login: string }> }>
+  author: Maybe<{
+    name: string | null
+    user: Maybe<{ login: string; avatarUrl?: string }>
+  }>
 }
 
 type TimelineItem =
@@ -182,6 +187,7 @@ export type WatchedPullRequest = Pick<
   | 'reviewDecision'
 > & {
   updatedAt: string
+  mergeQueueEntry?: Maybe<{ position: number; state: string }>
   baseRepository: Maybe<
     Pick<
       Repository,
@@ -225,7 +231,7 @@ export type WatchedPullRequest = Pick<
     }[]
   }
   history: { nodes: { commit: PushedCommit }[] }
-  mergedBy: Maybe<Pick<Actor, 'login'>>
+  mergedBy: Maybe<Pick<Actor, 'login'> & { avatarUrl?: string }>
   mergedAt: string | null
   reviewThreads: {
     nodes: (Pick<PullRequestReviewThread, 'isResolved'> & {
@@ -273,6 +279,7 @@ export type PullRequestRead =
 
 const WATCHED_PULL_REQUEST_FIELDS = `number url merged closed mergeable headRefOid updatedAt
       isDraft mergeStateStatus isInMergeQueue isMergeQueueEnabled reviewDecision
+      mergeQueueEntry { position state }
       baseRepository { viewerDefaultMergeMethod mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed }
       baseRef {
         rules(first: 100) { nodes { type parameters { ... on PullRequestParameters { allowedMergeMethods } } } }
@@ -288,15 +295,15 @@ const WATCHED_PULL_REQUEST_FIELDS = `number url merged closed mergeable headRefO
         nodes { commit { committedDate status { contexts { id context state description targetUrl } } } }
       }
       history: commits(last: 100) {
-        nodes { commit { oid url messageHeadline message committedDate author { name user { login } } } }
+        nodes { commit { oid url messageHeadline message committedDate author { name user { login avatarUrl } } } }
       }
-      mergedBy { login }
+      mergedBy { login avatarUrl }
       mergedAt
       reviewThreads(last: 50) {
-        nodes { isResolved comments(last: 20) { nodes { id url createdAt author { __typename login } } } }
+        nodes { isResolved comments(last: 20) { nodes { id url createdAt author { __typename login avatarUrl } } } }
       }
-      comments(last: 50) { nodes { id url createdAt author { __typename login } } }
-      reviews(last: 30) { nodes { id url createdAt state body author { __typename login } } }
+      comments(last: 50) { nodes { id url createdAt author { __typename login avatarUrl } } }
+      reviews(last: 30) { nodes { id url createdAt state body author { __typename login avatarUrl } } }
       timelineItems(last: 20, itemTypes: [ADDED_TO_MERGE_QUEUE_EVENT, REMOVED_FROM_MERGE_QUEUE_EVENT]) {
         nodes {
           __typename

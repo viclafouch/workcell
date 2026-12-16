@@ -18,3 +18,10 @@ pre-commit:
 
     - name: package boundaries
       run: pnpm run boundaries
+
+    - name: lockfile matches the manifests
+      glob:
+        - '**/package.json'
+        - pnpm-workspace.yaml
+        - pnpm-lock.yaml
+      run: pnpm install --frozen-lockfile --lockfile-only

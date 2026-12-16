@@ -148,6 +148,12 @@ export function createSchedules({
                 return
               }
 
+              await state.update(({ lastSlot }) => {
+                return {
+                  lastSlot:
+                    lastSlot !== undefined && lastSlot > slot ? lastSlot : slot
+                }
+              })
               const outcome = await step.do('start', async () => {
                 return runSlot(schedule, slot)
               })
@@ -164,12 +170,6 @@ export function createSchedules({
                 return
               }
 
-              await state.update(({ lastSlot }) => {
-                return {
-                  lastSlot:
-                    lastSlot !== undefined && lastSlot > slot ? lastSlot : slot
-                }
-              })
               const next = nextSlotOf(schedule, new Date())
 
               if (next !== undefined) {

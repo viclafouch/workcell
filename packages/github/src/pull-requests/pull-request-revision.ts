@@ -10,6 +10,7 @@ export function revisionOf({
   mergeStateStatus,
   reviewDecision,
   isInMergeQueue,
+  mergeQueueEntry,
   statusCheckRollup,
   commits
 }: WatchedPullRequest) {
@@ -27,6 +28,8 @@ export function revisionOf({
     mergeStateStatus,
     reviewDecision,
     isInMergeQueue,
+    mergeQueueEntry?.position,
+    mergeQueueEntry?.state,
     statusCheckRollup?.state,
     statusCheckRollup?.contexts.checkRunCountsByState,
     statuses

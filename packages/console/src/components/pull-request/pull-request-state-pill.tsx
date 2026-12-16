@@ -6,7 +6,7 @@ import {
 } from '#/constants/pull-request-status.ts'
 
 type PullRequestStatePillProps = {
-  pullRequest: Pick<PullRequestDetails, 'state' | 'isInMergeQueue'>
+  pullRequest: Pick<PullRequestDetails, 'state' | 'mergeQueueEntry'>
   size?: 'sm' | 'md'
 }
 

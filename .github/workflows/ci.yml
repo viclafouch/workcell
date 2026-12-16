@@ -130,6 +130,27 @@ jobs:
       - name: Run the unit tests of the packages that the change touches
         run: pnpm turbo run test --continue $AFFECTED ${{ matrix.filter }} | node scripts/github-annotations.ts
 
+  e2e:
+    name: End-to-end tests (Playwright)
+    runs-on: *runner
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --user 1001
+    steps:
+      - *checkout
+      - *setup
+      - name: Run the console end-to-end tests on the fixture of the dev server
+        run: pnpm --filter @workcell/console exec playwright test
+      - name: Keep the traces of a failed run for three days
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-results
+          path: packages/console/e2e/.results/
+          include-hidden-files: true
+          retention-days: 3
+
   test:
     name: Unit tests
     if: always()

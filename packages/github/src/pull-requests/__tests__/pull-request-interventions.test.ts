@@ -128,4 +128,57 @@ describe('the interventions of a person in the pull request of a worker', () => 
       })
     ).toHaveLength(1)
   })
+
+  it('names the GitHub person of a commit and of a merge by hand, with their face', async () => {
+    githubFake.pullRequests = [
+      {
+        repository: REPOSITORY,
+        branch: WORKER.branch,
+        pullRequest: openPullRequest({
+          merged: true,
+          mergeCommit: { oid: 'merge-2' },
+          mergedBy: {
+            login: VIEWER,
+            avatarUrl: 'https://avatars.example.com/viewer'
+          },
+          history: {
+            nodes: [
+              {
+                commit: {
+                  oid: 'person-2',
+                  url: 'https://github.com/acme/app/commit/person-2',
+                  messageHeadline: 'Tweak the copy',
+                  message: 'Tweak the copy',
+                  committedDate: '2026-11-20T10:00:00Z',
+                  author: {
+                    name: 'Host Developer',
+                    user: {
+                      login: 'colleague',
+                      avatarUrl: 'https://avatars.example.com/colleague'
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        })
+      }
+    ]
+    const { watcher, interventions, finishes } = openWatcher({
+      finishWorker: async () => {
+        return false
+      }
+    })
+
+    await pollTwice(watcher)
+
+    expect(interventions[0]?.intervention.person).toStrictEqual({
+      name: 'colleague',
+      avatarUrl: 'https://avatars.example.com/colleague'
+    })
+    expect(finishes[0]?.intervention?.person).toStrictEqual({
+      name: VIEWER,
+      avatarUrl: 'https://avatars.example.com/viewer'
+    })
+  })
 })
