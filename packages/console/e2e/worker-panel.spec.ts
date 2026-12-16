@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+const LIVE_INTERVENTIONS = 3
+
 test.describe('the panel of one worker', () => {
   test('a worker panel shows its plan, its tool calls and its file diffs as they happen', async ({
     page
@@ -63,7 +65,9 @@ test.describe('the panel of one worker', () => {
       name: 'Interventions of a person'
     })
 
-    await expect(interventions.getByRole('listitem')).toHaveCount(2)
+    await expect(interventions.getByRole('listitem')).toHaveCount(
+      LIVE_INTERVENTIONS
+    )
     await expect(interventions).toContainText('Answer')
     await expect(interventions).toContainText(
       'Open the pull request as a draft or ready?'
@@ -74,6 +78,19 @@ test.describe('the panel of one worker', () => {
     await page.getByRole('tab', { name: 'Work' }).click()
 
     await expect(page.getByText('Nobody stepped in.')).toBeVisible()
+  })
+
+  test('an intervention names its person, even one who never wrote in the thread', async ({
+    page
+  }) => {
+    await page.goto('/workers/worker-alpha-login-redirect')
+    await page.getByRole('tab', { name: 'Work' }).click()
+    const interventions = page.getByRole('list', {
+      name: 'Interventions of a person'
+    })
+
+    await expect(interventions).toContainText('Ada Lovelace')
+    await expect(interventions).toContainText('Grace Hopper')
   })
 
   test('a worker the host does not know shows the way back', async ({

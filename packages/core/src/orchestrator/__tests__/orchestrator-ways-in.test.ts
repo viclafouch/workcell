@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
+import { createLiveRows } from '#/live/live-rows.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
+import type { QueueRow } from '#/tracker/ticket.ts'
 import {
   callTool,
   REPOSITORY,
@@ -14,23 +16,28 @@ import {
   openWorkerTestbed
 } from '#/workers/__tests__/worker-testbed.ts'
 
+const TRACKER_QUEUE = createLiveRows<QueueRow>({
+  id: 'test/queue',
+  getKey: ({ key }) => {
+    return key
+  }
+})
+
+const SHOWN_QUEUE: QueueRow[] = [
+  {
+    key: 'acme/app#12',
+    title: 'Fix the login',
+    url: 'https://github.com/acme/app/issues/12',
+    state: { name: 'Open', category: 'open' },
+    labels: [],
+    assignees: [],
+    place: 0
+  }
+]
+
 const TRACKER_WAY_IN = {
   fact: 'A ticket that a starter labels agent-ready joins the queue, and a worker takes it as soon as the label lands and a place is free.',
-  tracker: {
-    name: 'Tracker',
-    queue: async () => {
-      return [
-        {
-          key: 'acme/app#12',
-          title: 'Fix the login',
-          url: 'https://github.com/acme/app/issues/12',
-          state: { name: 'Open', category: 'open' as const },
-          labels: [],
-          assignees: []
-        }
-      ]
-    }
-  }
+  tracker: { name: 'Tracker', queue: TRACKER_QUEUE.live }
 }
 
 function recordSystemPromptsThen(
@@ -46,6 +53,8 @@ function recordSystemPromptsThen(
 
 describe('the ways in of the orchestrator', () => {
   beforeAll(() => {
+    TRACKER_QUEUE.replace(SHOWN_QUEUE)
+
     return openWorkerTestbed()
   })
 

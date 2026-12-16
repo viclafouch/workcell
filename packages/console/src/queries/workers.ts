@@ -4,20 +4,10 @@ import {
   getFinishedDays,
   getWorker,
   getWorkerDiff,
-  listWorkerIdentities,
-  listWorkers
+  listWorkerIdentities
 } from '#/server/workers.functions.ts'
 
-export const WORKERS_QUERY_KEY = ['workers'] as const
-
-export const listWorkersQueryOpts = () => {
-  return queryOptions({
-    queryKey: WORKERS_QUERY_KEY,
-    queryFn: () => {
-      return listWorkers()
-    }
-  })
-}
+const WORKERS_QUERY_KEY = ['workers'] as const
 
 export const getWorkerQueryOpts = (threadId: string) => {
   return queryOptions({

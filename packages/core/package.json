@@ -15,6 +15,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./live": "./src/live/live-rows.ts",
     "./testing": "./src/testing/index.ts",
     "./fail-on-console": "./src/testing/fail-on-console.ts",
     "./postgres-global-setup": "./src/testing/postgres-global-setup.ts",
@@ -56,6 +57,8 @@
     "@tanstack/ai-sandbox-docker": "catalog:",
     "@tanstack/ai-sandbox-local-process": "catalog:",
     "@tanstack/ai-skills": "catalog:",
+    "@tanstack/db": "catalog:",
+    "@tanstack/store": "catalog:",
     "@testcontainers/postgresql": "catalog:",
     "@types/dockerode": "catalog:",
     "@types/node": "catalog:",
@@ -79,6 +82,8 @@
     "@tanstack/ai-sandbox": "catalog:",
     "@tanstack/ai-sandbox-docker": "catalog:",
     "@tanstack/ai-skills": "catalog:",
+    "@tanstack/db": "catalog:",
+    "@tanstack/store": "catalog:",
     "zod": "catalog:"
   }
 }

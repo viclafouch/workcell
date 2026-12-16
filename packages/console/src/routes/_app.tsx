@@ -12,7 +12,6 @@ import { getHasBotQueryOpts } from '#/queries/bot-threads.ts'
 import { getBrandQueryOpts } from '#/queries/brand.ts'
 import { getChatMarksQueryOpts } from '#/queries/chat.ts'
 import { getIntegrationMarksQueryOpts } from '#/queries/marks.ts'
-import { listWorkersQueryOpts } from '#/queries/workers.ts'
 
 const TOOLTIP_DELAY_MS = 400
 
@@ -47,10 +46,7 @@ export const Route = createFileRoute('/_app')({
       context.queryClient.query(getBrandQueryOpts()),
       context.queryClient.query(getChatMarksQueryOpts()),
       context.queryClient.query(getIntegrationMarksQueryOpts()),
-      context.queryClient.query(getHasBotQueryOpts()),
-      context.queryClient.query(listWorkersQueryOpts()).catch(() => {
-        return null
-      })
+      context.queryClient.query(getHasBotQueryOpts())
     ])
 
     return brand

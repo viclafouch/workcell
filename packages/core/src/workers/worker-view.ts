@@ -204,6 +204,20 @@ export function workerViewOf(facts: WorkerFacts): WorkerView {
   }
 }
 
+export function withTurnActivity(
+  view: WorkerView,
+  { phase, command, turnUsd }: TurnActivity
+): WorkerView {
+  const isBeforeTheTurn = view.phase === 'setup' || view.phase === 'queued'
+
+  return {
+    ...view,
+    phase: isBeforeTheTurn ? view.phase : phase,
+    command,
+    turnUsd
+  }
+}
+
 export function finishedWorkerViewOf({
   outcome: { costUsd, budgetUsd, ...outcome },
   ...worker

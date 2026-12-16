@@ -138,7 +138,7 @@ describe('the Linear delegation', () => {
     expect(activities()).toStrictEqual([
       'session-7 error: Only an allowed starter can hand a ticket to me: this delegation starts no worker.'
     ])
-    expect(await delegation.tracker.queue()).toStrictEqual([
+    expect(await delegation.readQueue()).toStrictEqual([
       expect.objectContaining({
         key: 'TASK-7',
         blocker: `${COLLEAGUE} may not start a worker: only an allowed starter can delegate a ticket.`
@@ -172,7 +172,7 @@ describe('the Linear delegation', () => {
     expect(activities()).toStrictEqual([
       'session-7 response: Delegate TASK-7 to me to start work on it.'
     ])
-    expect(await delegation.tracker.queue()).toStrictEqual([])
+    expect(await delegation.readQueue()).toStrictEqual([])
     expect(started).toStrictEqual([])
   })
 

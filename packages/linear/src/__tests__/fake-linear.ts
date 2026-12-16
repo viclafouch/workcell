@@ -674,7 +674,7 @@ export function fiveWaitingTickets() {
 export async function keysInQueue(
   poller: ReturnType<typeof createTicketPoller>
 ) {
-  const queue = await poller.tracker.queue()
+  const queue = await poller.readQueue()
 
   return queue.map(({ key }) => {
     return key

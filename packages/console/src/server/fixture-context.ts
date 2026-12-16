@@ -8,7 +8,13 @@ import {
   type FakeResponse,
   type FakeResponseStep
 } from '@tanstack/ai/testing'
+import {
+  createCollection,
+  localOnlyCollectionOptions
+} from '@tanstack/react-db'
 import { getCookie } from '@tanstack/react-start/server'
+import type { QueueRow, TicketDetails, WorkerView } from '@workcell/core'
+import { createLiveRows } from '@workcell/core/live'
 import {
   createHostFreeSandbox,
   defineTestWorker,
@@ -20,12 +26,14 @@ import type { ConsoleContext } from './console-context.ts'
 import {
   FIXTURE_DATASET_COOKIE,
   fixtureDataOf,
-  matchIsFixtureDataset
+  matchIsFixtureDataset,
+  type FixtureDataset
 } from './fixture-datasets.ts'
 import { fixtureHistoryOf } from './fixture-history.ts'
 import {
   BOT_FIXTURE_THREAD,
   FIXTURE_CAPACITY,
+  FIXTURE_CHAT,
   FIXTURE_FINISHED_DAYS,
   FIXTURE_DIFF,
   FIXTURE_FEEDBACK,
@@ -42,6 +50,8 @@ import {
 import { STDERR_LOGGER } from './stderr-logger.ts'
 
 const STEP_PAUSE_MS = 1200
+
+const SPEND_OF_A_STEP_USD = 0.06
 
 const TOKENS_PER_SECOND = 40
 
@@ -120,13 +130,83 @@ const fixtureData = () => {
   })
 }
 
+const createFixtureBoard = (dataset: FixtureDataset) => {
+  return createCollection(
+    localOnlyCollectionOptions({
+      id: `fixture/${dataset}/workers`,
+      getKey: ({ threadId }: WorkerView) => {
+        return threadId
+      },
+      initialData: [
+        ...fixtureDataOf(dataset, {
+          demo: DEMO_DATA,
+          liveThread: LIVE_FIXTURE_THREAD,
+          mergedThread: MERGED_FIXTURE_THREAD
+        }).workers,
+        ...fixtureHistoryOf(dataset, 0)
+      ]
+    })
+  )
+}
+
+const fixtureBoards = new Map<
+  FixtureDataset,
+  ReturnType<typeof createFixtureBoard>
+>()
+
+const fixtureBoardOf = (dataset: FixtureDataset) => {
+  const board = fixtureBoards.get(dataset) ?? createFixtureBoard(dataset)
+  fixtureBoards.set(dataset, board)
+
+  return board
+}
+
+const fixtureBoard = () => {
+  return fixtureBoardOf(fixtureDataset())
+}
+
+const spendOnTheLiveThread = (step: FakeResponseStep): FakeResponseStep => {
+  return async (call) => {
+    const response = typeof step === 'function' ? await step(call) : step
+    const board = fixtureBoardOf('demo')
+
+    if (board.has(LIVE_FIXTURE_THREAD)) {
+      board.update(LIVE_FIXTURE_THREAD, (worker) => {
+        worker.spentUsd += SPEND_OF_A_STEP_USD
+        worker.phase = 'toolCalls' in response ? 'tool' : 'idle'
+        worker.command = undefined
+      })
+    }
+
+    return response
+  }
+}
+
 export const createFixtureContext = async (): Promise<ConsoleContext> => {
+  const fixtureQueue = createLiveRows<QueueRow>({
+    id: 'fixture/queue',
+    getKey: ({ key }) => {
+      return key
+    }
+  })
+  fixtureQueue.replace(
+    FIXTURE_QUEUE.map((ticket, place) => {
+      return { ...ticket, place }
+    })
+  )
+  const fixtureTickets = createLiveRows<TicketDetails>({
+    id: 'fixture/tickets',
+    getKey: ({ key }) => {
+      return key
+    }
+  })
+  fixtureTickets.replace([...FIXTURE_TICKETS.values()])
   const host = createHarnessHost({
     persistence: memoryPersistence(),
     logger: SILENT_HOST_LOGGER
   })
   const workerModel = fakeText({ tokensPerSecond: TOKENS_PER_SECOND })
-  workerModel.setResponses(WORKER_TURN)
+  workerModel.setResponses(WORKER_TURN.map(spendOnTheLiveThread))
   const botModel = fakeText({ tokensPerSecond: TOKENS_PER_SECOND })
   botModel.setResponses(BOT_TURN)
   const hostFree = await createHostFreeSandbox()
@@ -172,6 +252,7 @@ export const createFixtureContext = async (): Promise<ConsoleContext> => {
 
   return {
     brand: { name: DEFAULT_BRAND_NAME },
+    chats: [FIXTURE_CHAT],
     logger: STDERR_LOGGER,
     harness: {
       worker: async (request) => {
@@ -186,6 +267,7 @@ export const createFixtureContext = async (): Promise<ConsoleContext> => {
     workers: {
       capacity: FIXTURE_CAPACITY,
       finishedDays: FIXTURE_FINISHED_DAYS,
+      board: fixtureBoard,
       view: async () => {
         return fixtureData().workers
       },
@@ -217,9 +299,8 @@ export const createFixtureContext = async (): Promise<ConsoleContext> => {
     tracker: {
       name: FIXTURE_TRACKER,
       mark: FIXTURE_TRACKER_MARK,
-      queue: async () => {
-        return FIXTURE_QUEUE
-      },
+      queue: fixtureQueue.live,
+      tickets: fixtureTickets.live,
       ticket: async (key) => {
         return fixtureData().tickets.get(key) ?? null
       }

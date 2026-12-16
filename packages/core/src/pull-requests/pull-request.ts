@@ -17,6 +17,21 @@ export type PullRequestCheck = {
   description?: string
 }
 
+export type PullRequestCheckCounts = Record<PullRequestCheckState, number>
+
+export type PullRequestMergeQueueEntryState =
+  | 'queued'
+  | 'awaiting-checks'
+  | 'mergeable'
+  | 'unmergeable'
+  | 'locked'
+
+export type PullRequestMergeQueueEntry = {
+  enqueuedAt: string
+  position: number
+  state: PullRequestMergeQueueEntryState
+}
+
 export type PullRequestFileStatus =
   | 'added'
   | 'removed'
@@ -82,12 +97,12 @@ export type PullRequestDetails = {
   commitCount: number
   commentCount: number
   updatedAt: string
-  isInMergeQueue: boolean
+  mergeQueueEntry?: PullRequestMergeQueueEntry
   mergeStatus?: PullRequestMergeStatus
   additions: number
   deletions: number
   checks: PullRequestCheck[]
-  hiddenChecks: number
+  checkCounts: PullRequestCheckCounts
   files: PullRequestFile[]
   fileCount: number
   merge?: PullRequestMerge

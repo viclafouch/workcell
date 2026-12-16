@@ -1,5 +1,11 @@
 import { AsyncQueuer } from '@tanstack/pacer'
-import type { LiveWorker, WorkerSandboxSetupEvent } from '@workcell/core'
+import {
+  isPastItsUsualLength,
+  runningSetupStepOf,
+  type LiveWorker,
+  type SandboxSetupState,
+  type SandboxSetupStepState
+} from '@workcell/core'
 import type { LogLine } from '#/connection/chat-logger.ts'
 import type {
   ChatIdentity,
@@ -17,7 +23,7 @@ const SESSION_STATUS = {
   idle: 'active'
 } as const satisfies Record<LiveWorker['liveStatus'], SessionStatus>
 
-const WAITING_SETUP_STEPS = new Set<WorkerSandboxSetupEvent['step']>([
+const WAITING_SETUP_STEPS = new Set<SandboxSetupStepState['step']>([
   'prebuild',
   'create',
   'clone',
@@ -30,12 +36,13 @@ type StatusChange = () => Promise<void>
 type SetupRenewal = {
   timer: ReturnType<typeof setInterval>
   renewing: Promise<void>
+  running: SandboxSetupStepState
 }
 
 type WorkerThread = { threadId: string; worker: string }
 
 type FollowSetupEventsParams = {
-  listen: (handler: (event: WorkerSandboxSetupEvent) => void) => void
+  listen: (handler: (setup: SandboxSetupState) => void) => void
   readWorkerThread: () => Promise<WorkerThread | undefined>
   safely: (what: string, work: () => Promise<void>) => Promise<void>
 }
@@ -124,11 +131,25 @@ export function createThreadStatus({
     await surface.setStatus(threadId, 'closed', identity)
   }
 
-  const renewSetupLine = async (threadId: string, worker: string) => {
+  const setupLineOf = (running: SandboxSetupStepState) => {
+    const now = Date.now()
+
+    return lines.setupStatus({
+      step: running.step,
+      elapsedMs: now - running.startedAt,
+      isPastUsualLength: isPastItsUsualLength(running, now)
+    })
+  }
+
+  const renewSetupLine = async (
+    threadId: string,
+    worker: string,
+    running: SandboxSetupStepState
+  ) => {
     try {
       await surface.setStatusLine(
         threadId,
-        lines.setupStatus,
+        setupLineOf(running),
         identityOf(worker)
       )
     } catch (error) {
@@ -138,19 +159,33 @@ export function createThreadStatus({
     }
   }
 
-  const showSetup = async (threadId: string, worker: string) => {
-    if (setupRenewals.has(threadId)) {
+  const showSetup = async (
+    threadId: string,
+    worker: string,
+    running: SandboxSetupStepState
+  ) => {
+    const shown = setupRenewals.get(threadId)
+
+    if (shown !== undefined) {
+      const isNewStep = setupLineOf(shown.running) !== setupLineOf(running)
+      shown.running = running
+
+      if (isNewStep) {
+        await renewSetupLine(threadId, worker, running)
+      }
+
       return
     }
 
     const renewal: SetupRenewal = {
       timer: setInterval(() => {
-        renewal.renewing = renewSetupLine(threadId, worker)
+        renewal.renewing = renewSetupLine(threadId, worker, renewal.running)
       }, STATUS_LINE_RENEWAL_MS).unref(),
-      renewing: Promise.resolve()
+      renewing: Promise.resolve(),
+      running
     }
     setupRenewals.set(threadId, renewal)
-    await showLine(threadId, lines.setupStatus, worker)
+    await showLine(threadId, setupLineOf(running), worker)
   }
 
   const endSetup = async (threadId: string, worker: string) => {
@@ -163,18 +198,23 @@ export function createThreadStatus({
   }
 
   const followSetup = async (
-    event: WorkerSandboxSetupEvent,
+    setup: SandboxSetupState,
     threadId: string,
     worker: string
   ) => {
-    if (event.step === 'done') {
+    if (setup.endedAt !== undefined) {
       await endSetup(threadId, worker)
 
       return
     }
 
-    if (WAITING_SETUP_STEPS.has(event.step)) {
-      await showSetup(threadId, worker)
+    const running = runningSetupStepOf(setup)
+
+    if (
+      running !== undefined &&
+      (WAITING_SETUP_STEPS.has(running.step) || setupRenewals.has(threadId))
+    ) {
+      await showSetup(threadId, worker, running)
     }
   }
 
@@ -183,20 +223,18 @@ export function createThreadStatus({
     readWorkerThread,
     safely
   }: FollowSetupEventsParams) => {
-    const setupEvents = new AsyncQueuer(
-      async (event: WorkerSandboxSetupEvent) => {
-        await safely('setup status', async () => {
-          const workerThread = await readWorkerThread()
+    const setupEvents = new AsyncQueuer(async (event: SandboxSetupState) => {
+      await safely('setup status', async () => {
+        const workerThread = await readWorkerThread()
 
-          if (workerThread !== undefined) {
-            const { threadId, worker } = workerThread
-            await inOrder(threadId, () => {
-              return followSetup(event, threadId, worker)
-            })
-          }
-        })
-      }
-    )
+        if (workerThread !== undefined) {
+          const { threadId, worker } = workerThread
+          await inOrder(threadId, () => {
+            return followSetup(event, threadId, worker)
+          })
+        }
+      })
+    })
     listen((event) => {
       setupEvents.addItem(event)
     })

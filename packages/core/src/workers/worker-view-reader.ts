@@ -6,6 +6,7 @@ import { HOST_USER } from '#/host/access.ts'
 import type { WorkerHarness } from './harness.ts'
 import type { WorkerLifecycle } from './lifecycle.ts'
 import { listedWorkerOf, type ListedWorker } from './live-workers.ts'
+import { sandboxSetupOf } from './sandbox-setup.ts'
 import type { WorkerActivity } from './worker-activity.ts'
 import type { WorkerSandbox } from './worker-sandbox.ts'
 import {
@@ -26,10 +27,7 @@ type CreateWorkerViewParams = {
   finishedTaskDays: number
   lifecycle: Pick<WorkerLifecycle, 'isQueued'>
   activity: Pick<WorkerActivity, 'activityOf'>
-  workerSandbox: Pick<
-    WorkerSandbox,
-    'isInSetup' | 'setupFailureOf' | 'inspect' | 'readDiff'
-  >
+  workerSandbox: Pick<WorkerSandbox, 'isInSetup' | 'inspect' | 'readDiff'>
   pricing: Pick<ModelPricing, 'costOfUsage'>
   defaultLimits: BudgetLimits
   secretValues: readonly string[]
@@ -48,8 +46,8 @@ export function createWorkerView({
   defaultLimits,
   secretValues
 }: CreateWorkerViewParams) {
-  const sandboxFailureOf = (threadId: string) => {
-    const failure = workerSandbox.setupFailureOf(threadId)
+  const sandboxFailureOf = (plugins: Record<string, unknown>) => {
+    const failure = sandboxSetupOf(plugins)?.failure
 
     return failure === undefined
       ? undefined
@@ -69,7 +67,7 @@ export function createWorkerView({
       pendingWaits,
       spentUsd: spentUsdOf(pricing, { usage, plugins }),
       budgetUsd: capUsdOf(plugins, defaultLimits),
-      sandboxFailure: sandboxFailureOf(threadId)
+      sandboxFailure: sandboxFailureOf(plugins)
     })
   }
 
@@ -153,4 +151,6 @@ export function createWorkerView({
   }
 }
 
-export type ViewWorkers = ReturnType<typeof createWorkerView>['viewWorkers']
+export type WorkerViewReader = ReturnType<typeof createWorkerView>
+
+export type ViewWorkers = WorkerViewReader['viewWorkers']

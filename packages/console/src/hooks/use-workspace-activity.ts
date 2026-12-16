@@ -1,12 +1,10 @@
 import React from 'react'
 import type { SessionView } from '@tanstack/ai-harness/view'
-import type { WorkerSandboxSetupEvent } from '@workcell/core'
 import {
   FileChanged,
   JobEnded,
   JobOutput,
   JobStarted,
-  WorkerSandboxSetup,
   type FileChange
 } from '#/lib/workspace-events.ts'
 
@@ -32,9 +30,6 @@ const updateJob = (
 export const useWorkspaceActivity = (view: SessionView) => {
   const [fileChanges, setFileChanges] = React.useState<FileChange[]>([])
   const [jobs, setJobs] = React.useState<BackgroundJob[]>([])
-  const [setupEvents, setSetupEvents] = React.useState<
-    WorkerSandboxSetupEvent[]
-  >([])
 
   React.useEffect(() => {
     const stops = [
@@ -79,11 +74,6 @@ export const useWorkspaceActivity = (view: SessionView) => {
             return { ...job, exitCode }
           })
         })
-      }),
-      view.on(WorkerSandboxSetup, (event) => {
-        setSetupEvents((current) => {
-          return [...current, event]
-        })
       })
     ]
 
@@ -94,5 +84,5 @@ export const useWorkspaceActivity = (view: SessionView) => {
     }
   }, [view])
 
-  return { fileChanges, jobs, setupEvents }
+  return { fileChanges, jobs }
 }

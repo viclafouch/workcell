@@ -85,7 +85,7 @@ describe('the GitHub issue intake', () => {
     ]
     const { intake } = openIntake(workersWithCapacity().workers)
 
-    const queue = await intake.tracker.queue()
+    const queue = await intake.readQueue()
 
     expect(queue).toStrictEqual([
       {
@@ -164,7 +164,7 @@ describe('the GitHub issue intake', () => {
     const { intake } = openIntake(workers)
 
     await expect(intake.pollOnce()).resolves.toBe('full')
-    const queue = await intake.tracker.queue()
+    const queue = await intake.readQueue()
 
     expect(
       started.map(({ subject }) => {
@@ -203,7 +203,7 @@ describe('the GitHub issue intake', () => {
     )
 
     await intake.pollOnce()
-    const queue = await intake.tracker.queue()
+    const queue = await intake.readQueue()
 
     expect(
       queue.map(({ key, blocker }) => {
@@ -230,7 +230,7 @@ describe('the GitHub issue intake', () => {
     await openIntake(workers).intake.pollOnce()
     const { intake: afterRestart } = openIntake(workers)
     await afterRestart.pollOnce({ withStarted: true })
-    const queue = await afterRestart.tracker.queue()
+    const queue = await afterRestart.readQueue()
 
     expect(
       started.map(({ subject }) => {
@@ -253,7 +253,7 @@ describe('the GitHub issue intake', () => {
     const { intake } = openIntake(workers)
 
     await intake.pollOnce()
-    const queue = await intake.tracker.queue()
+    const queue = await intake.readQueue()
 
     expect(
       started.map(({ subject, starter }) => {

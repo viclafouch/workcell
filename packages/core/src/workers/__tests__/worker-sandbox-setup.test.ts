@@ -5,7 +5,7 @@ import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
   WorkerSandboxSetup,
-  type WorkerSandboxSetupEvent
+  type SandboxSetupState
 } from '#/workers/sandbox-setup.ts'
 import { createOrigin, loggedLines, REPOSITORY } from './worker-fixtures.ts'
 import {
@@ -78,8 +78,14 @@ function stepLine(
   return { message, step, commands, timed, failed }
 }
 
+function stepsOf(setup: SandboxSetupState | undefined) {
+  return (setup?.steps ?? []).map(({ step, commands }) => {
+    return commands === undefined ? { step } : { step, commands }
+  })
+}
+
 function recordSetupEvents() {
-  const events: WorkerSandboxSetupEvent[] = []
+  const events: SandboxSetupState[] = []
   const plugin = definePlugin({
     name: 'test/record-sandbox-setup',
     setup: (setupContext) => {
@@ -137,14 +143,14 @@ describe('the setup of a worker sandbox', () => {
       stepLine('sandbox step started', 'bind'),
       stepLine('sandbox step ended', 'bind')
     ])
-    expect(recorded.events).toStrictEqual([
+    expect(stepsOf(recorded.events.at(-1))).toStrictEqual([
       { step: 'create' },
       { step: 'clone' },
       { step: 'setup', commands: ['true'] },
       { step: 'setup', commands: ['echo ready'] },
-      { step: 'bind' },
-      { step: 'done' }
+      { step: 'bind' }
     ])
+    expect(recorded.events.at(-1)?.endedAt).toBeTypeOf('number')
   })
 
   it('waits for the prebuild of its repository as a step of its own, before the sandbox is created', async () => {
@@ -171,12 +177,14 @@ describe('the setup of a worker sandbox', () => {
       task: 'Say done.'
     })
     await vi.waitFor(() => {
-      expect(recorded.events).toStrictEqual([{ step: 'prebuild' }])
+      expect(stepsOf(recorded.events.at(-1))).toStrictEqual([
+        { step: 'prebuild' }
+      ])
     })
     prebuildDone.resolve(null)
     await worker.firstTurn
 
-    expect(recorded.events.slice(0, 2)).toStrictEqual([
+    expect(stepsOf(recorded.events.at(-1)).slice(0, 2)).toStrictEqual([
       { step: 'prebuild' },
       { step: 'create' }
     ])
@@ -214,7 +222,8 @@ describe('the setup of a worker sandbox', () => {
       ...attempt,
       ...attempt
     ])
-    expect(recorded.events.at(-1)).toStrictEqual({ step: 'done' })
+    expect(recorded.events.at(-1)?.endedAt).toBeTypeOf('number')
+    expect(recorded.events.at(-1)?.failure?.step).toBe('setup')
     expect(await liveSandboxKeys()).not.toContain(
       agent.sandboxKey(worker.threadId)
     )

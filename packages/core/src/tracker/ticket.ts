@@ -1,3 +1,5 @@
+import { withoutVirtualProps, type LiveRows } from '#/live/live-rows.ts'
+
 export type TicketStateCategory = 'open' | 'closed'
 
 export type TicketState = {
@@ -30,6 +32,10 @@ export type QueuedTicket = Ticket & {
   blocker?: string
 }
 
+export type QueueRow = QueuedTicket & {
+  place: number
+}
+
 export type TicketDetails = Ticket & {
   description: string
 }
@@ -43,6 +49,19 @@ export type IntegrationMark = {
 export type Tracker = {
   name: string
   mark?: IntegrationMark
-  queue: () => Promise<QueuedTicket[]>
+  queue: LiveRows<QueueRow>
+  tickets: LiveRows<TicketDetails>
   ticket: (key: string) => Promise<TicketDetails | null>
+}
+
+export function ticketsInLine(queue: LiveRows<QueueRow>): QueuedTicket[] {
+  return queue.rows.toArray
+    .toSorted((left, right) => {
+      return left.place - right.place
+    })
+    .map((row) => {
+      const { place: _place, ...ticket } = withoutVirtualProps(row)
+
+      return ticket
+    })
 }

@@ -15,11 +15,11 @@ import { useSessionView } from '#/hooks/use-session-view.ts'
 import { useWorkspaceActivity } from '#/hooks/use-workspace-activity.ts'
 import { chatThreadOfMessages } from '#/lib/chat-input.ts'
 import { pendingQuestionOf, withPendingQuestion } from '#/lib/live-turn.ts'
+import { SANDBOX_SETUP_PLUGIN, setupStepsOf } from '#/lib/sandbox-setup.ts'
 import { FEEDBACK_PLUGIN, TODOS_PLUGIN } from '#/lib/workspace-events.ts'
 import type { HarnessName } from '#/server/console-context.ts'
 import { BackgroundJobs } from './background-jobs.tsx'
 import { ChangedFiles } from './changed-files.tsx'
-import { ConnectionStatus } from './connection-status.tsx'
 import { PanelSection } from './panel-section.tsx'
 import { PlanStep } from './plan-step.tsx'
 import { SessionChat } from './session-chat.tsx'
@@ -36,6 +36,7 @@ type SessionBodyProps = {
   ticket?: React.ReactNode
   pullRequest?: React.ReactNode
   interventions?: readonly Intervention[]
+  chatThreadId?: string
 }
 
 const EMPTY_FEEDBACK: FeedbackPluginState['reports'] = []
@@ -81,33 +82,29 @@ type PaneEntry = {
 type ThreadTabsProps = {
   chat: React.ReactNode
   panes: readonly PaneEntry[]
-  liveStatus: React.ReactNode
 }
 
-const ThreadTabs = ({ chat, panes, liveStatus }: ThreadTabsProps) => {
+const ThreadTabs = ({ chat, panes }: ThreadTabsProps) => {
   const isWide = useIsWideScreen()
   const tabs = (
     <Tabs
       defaultValue={isWide ? panes[0]?.value : 'chat'}
       className={cn('flex min-h-0 min-w-0 flex-col', !isWide && 'flex-1')}
     >
-      <div className="flex min-w-0 items-center gap-3">
-        <PanelTabsList
-          label="Views of this thread"
-          variant="segmented"
-          className="min-w-0 flex-1"
-        >
-          {isWide ? null : <PanelTab value="chat">Chat</PanelTab>}
-          {panes.map(({ value, label, count }) => {
-            return (
-              <PanelTab key={value} value={value} count={count}>
-                {label}
-              </PanelTab>
-            )
-          })}
-        </PanelTabsList>
-        <span className="ml-auto shrink-0">{liveStatus}</span>
-      </div>
+      <PanelTabsList
+        label="Views of this thread"
+        variant="segmented"
+        className="min-w-0"
+      >
+        {isWide ? null : <PanelTab value="chat">Chat</PanelTab>}
+        {panes.map(({ value, label, count }) => {
+          return (
+            <PanelTab key={value} value={value} count={count}>
+              {label}
+            </PanelTab>
+          )
+        })}
+      </PanelTabsList>
       {isWide ? null : (
         <TabsContent value="chat" className="min-h-0 flex-1 pt-4">
           {chat}
@@ -133,6 +130,59 @@ const ThreadTabs = ({ chat, panes, liveStatus }: ThreadTabsProps) => {
   )
 }
 
+const workerChatThreadOf = (
+  messages: Parameters<typeof chatThreadOfMessages>[0],
+  workerChatThreadId: string | undefined
+) => {
+  return chatThreadOfMessages(messages) ?? workerChatThreadId ?? null
+}
+
+const feedbackOf = (feedbackState: unknown) => {
+  return matchIsFeedbackState(feedbackState)
+    ? feedbackState.reports.toReversed()
+    : EMPTY_FEEDBACK
+}
+
+type SessionChatHeaderProps = {
+  speakers: ReturnType<typeof useChatSpeakers>
+  chatThreadId: string | null
+}
+
+const SessionChatHeader = ({
+  speakers,
+  chatThreadId
+}: SessionChatHeaderProps) => {
+  const isUnknownPlace = speakers.isSettled && speakers.details === null
+
+  if (speakers.chatMark === undefined || chatThreadId === null) {
+    return null
+  }
+
+  return isUnknownPlace ? null : (
+    <ChatPlaceHeader chatMark={speakers.chatMark} details={speakers.details} />
+  )
+}
+
+type InterventionsSectionProps = Omit<
+  React.ComponentProps<typeof InterventionList>,
+  'interventions'
+> & {
+  interventions:
+    | React.ComponentProps<typeof InterventionList>['interventions']
+    | undefined
+}
+
+const InterventionsSection = ({
+  interventions,
+  ...props
+}: InterventionsSectionProps) => {
+  return interventions === undefined ? null : (
+    <PanelSection title="Interventions">
+      <InterventionList interventions={interventions} {...props} />
+    </PanelSection>
+  )
+}
+
 const SessionBody = ({
   view,
   harness,
@@ -141,38 +191,39 @@ const SessionBody = ({
   startedWorkers,
   ticket,
   pullRequest,
-  interventions
+  interventions,
+  chatThreadId: workerChatThreadId
 }: SessionBodyProps) => {
   const {
     messages,
     todos,
-    connection,
     status,
     approvals,
     questions,
-    feedbackState
+    feedbackState,
+    setupState
   } = useSelector(
     view.store,
     (state) => {
       return {
         messages: state.messages,
         todos: state.plugins[TODOS_PLUGIN],
-        connection: state.connection,
         status: state.status,
         approvals: state.approvals,
         questions: state.questions,
-        feedbackState: state.plugins[FEEDBACK_PLUGIN]
+        feedbackState: state.plugins[FEEDBACK_PLUGIN],
+        setupState: state.plugins[SANDBOX_SETUP_PLUGIN]
       }
     },
     { compare: shallow }
   )
   const isBotThread = harness === 'bot'
-  const chatThreadId = isBotThread ? threadId : chatThreadOfMessages(messages)
+  const chatThreadId = isBotThread
+    ? threadId
+    : workerChatThreadOf(messages, workerChatThreadId)
   const speakers = useChatSpeakers({ harness, chatThreadId, agentName })
-  const feedback = matchIsFeedbackState(feedbackState)
-    ? feedbackState.reports.toReversed()
-    : EMPTY_FEEDBACK
-  const { fileChanges, jobs, setupEvents } = useWorkspaceActivity(view)
+  const feedback = feedbackOf(feedbackState)
+  const { fileChanges, jobs } = useWorkspaceActivity(view)
   const isWorker = harness === 'worker'
   const isStreaming = status === 'running'
   const shownMessages = withPendingQuestion(
@@ -191,12 +242,7 @@ const SessionBody = ({
       isStreaming={isStreaming}
       speakers={speakers}
       header={
-        speakers.chatMark === undefined || chatThreadId === null ? null : (
-          <ChatPlaceHeader
-            chatMark={speakers.chatMark}
-            details={speakers.details}
-          />
-        )
+        <SessionChatHeader speakers={speakers} chatThreadId={chatThreadId} />
       }
     />
   )
@@ -209,16 +255,13 @@ const SessionBody = ({
           content: (
             <>
               <PlanStep state={todos} />
-              {interventions === undefined ? null : (
-                <PanelSection title="Interventions">
-                  <InterventionList
-                    interventions={interventions}
-                    personNamed={speakers.personNamed}
-                  />
-                </PanelSection>
-              )}
+              <InterventionsSection
+                interventions={interventions}
+                chatThreadId={chatThreadId}
+                personNamed={speakers.personNamed}
+              />
               <PanelSection title="Sandbox setup">
-                <SetupSteps events={setupEvents} />
+                <SetupSteps steps={setupStepsOf(setupState)} />
               </PanelSection>
               <PanelSection title="Background jobs">
                 <BackgroundJobs jobs={jobs} />
@@ -257,13 +300,7 @@ const SessionBody = ({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-gutter">
       <WaitsForPeople approvals={approvals} questions={questions} />
-      <ThreadTabs
-        chat={chat}
-        panes={panes}
-        liveStatus={
-          <ConnectionStatus connection={connection} status={status} />
-        }
-      />
+      <ThreadTabs chat={chat} panes={panes} />
     </div>
   )
 }
@@ -308,6 +345,7 @@ type SessionPanelProps = {
   ticket?: React.ReactNode
   pullRequest?: React.ReactNode
   interventions?: readonly Intervention[]
+  chatThreadId?: string
 }
 
 export const SessionPanel = ({
@@ -319,7 +357,8 @@ export const SessionPanel = ({
   startedWorkers,
   ticket,
   pullRequest,
-  interventions
+  interventions,
+  chatThreadId
 }: SessionPanelProps) => {
   const view = useSessionView({ harness, threadId, isThreadActive })
 
@@ -338,6 +377,7 @@ export const SessionPanel = ({
           ticket={ticket}
           pullRequest={pullRequest}
           interventions={interventions}
+          chatThreadId={chatThreadId}
         />
       )}
     </div>

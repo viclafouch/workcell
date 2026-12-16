@@ -72,5 +72,11 @@ export function slackConsoleChat({ adapter }: SlackConsoleChatParams) {
         })
   }
 
-  return { ...SLACK_CHAT_MARK, bot: contexts.bot, describe, threadUrl }
+  return {
+    ...SLACK_CHAT_MARK,
+    bot: contexts.bot,
+    person: contexts.person,
+    describe,
+    threadUrl
+  }
 }

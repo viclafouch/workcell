@@ -8,8 +8,15 @@ import { WorkerAvatar } from '#/components/worker/worker-avatar.tsx'
 import { WorkerState } from '#/components/worker/worker-state.tsx'
 import { statusOfWorker } from '#/constants/worker-status.ts'
 import { useWorkerTicket } from '#/hooks/use-worker-ticket.ts'
+import { useBoardWorker } from '#/hooks/use-workers.ts'
+import { threadIdsIn } from '#/lib/board-order.ts'
 import { getCapacityQueryOpts } from '#/queries/workers.ts'
-import { BoardCard, BoardColumn, BoardColumnEmpty } from './board-column.tsx'
+import {
+  BoardCard,
+  BoardCardMotion,
+  BoardColumn,
+  BoardColumnEmpty
+} from './board-column.tsx'
 import type { BoardWorker } from './board-worker.ts'
 import { WorkerLinks } from './worker-links.tsx'
 
@@ -43,7 +50,7 @@ const ProgressCard = ({ worker }: ProgressCardProps) => {
         to="/workers/$threadId"
         params={{ threadId: worker.threadId }}
         dir="auto"
-        className={`line-clamp-2 font-medium ${STRETCHED_LINK}`}
+        className={`line-clamp-2 text-card-title ${STRETCHED_LINK}`}
       >
         {ticket?.title ?? worker.topic}
       </Link>
@@ -59,11 +66,25 @@ const ProgressCard = ({ worker }: ProgressCardProps) => {
   )
 }
 
-type BoardProgressColumnProps = {
-  workers: readonly BoardWorker[]
+type ProgressCardOfProps = {
+  threadId: string
 }
 
-export const BoardProgressColumn = ({ workers }: BoardProgressColumnProps) => {
+const ProgressCardOf = ({ threadId }: ProgressCardOfProps) => {
+  const worker = useBoardWorker(threadId)
+
+  return worker === undefined ? null : <ProgressCard worker={worker} />
+}
+
+type BoardProgressColumnProps = {
+  workers: readonly BoardWorker[]
+  shownThreadIds: string
+}
+
+export const BoardProgressColumn = ({
+  workers,
+  shownThreadIds
+}: BoardProgressColumnProps) => {
   const capacityQuery = useSuspenseQuery(getCapacityQueryOpts())
 
   return (
@@ -79,8 +100,12 @@ export const BoardProgressColumn = ({ workers }: BoardProgressColumnProps) => {
         </BoardColumnEmpty>
       ) : (
         <ul aria-label="Workers in progress" className="flex flex-col gap-2">
-          {workers.map((worker) => {
-            return <ProgressCard key={worker.threadId} worker={worker} />
+          {threadIdsIn(shownThreadIds).map((threadId) => {
+            return (
+              <BoardCardMotion key={threadId} threadId={threadId}>
+                <ProgressCardOf threadId={threadId} />
+              </BoardCardMotion>
+            )
           })}
         </ul>
       )}

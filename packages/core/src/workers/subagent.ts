@@ -27,7 +27,7 @@ const subagentRunSchema = z.object({
   toolCallId: z.string().optional(),
   task: z.string(),
   model: z.string(),
-  outcome: z.enum(['finished', 'error']),
+  outcome: z.enum(['waiting', 'finished', 'error']),
   error: z.string().optional(),
   modelCalls: z.number(),
   promptTokens: z.number(),
@@ -36,7 +36,7 @@ const subagentRunSchema = z.object({
   totalTokens: z.number(),
   costUsd: z.number(),
   startedAt: z.number(),
-  endedAt: z.number()
+  endedAt: z.number().optional()
 })
 
 export type SubagentRun = z.infer<typeof subagentRunSchema>
@@ -62,7 +62,13 @@ export function subagentRunsOf(plugins: Record<string, unknown>) {
 
 function endOf(chunk: StreamChunk) {
   if (chunk.type === EventType.SUBAGENT_FINISHED) {
-    return { subagentRunId: chunk.subagentRunId, outcome: 'finished' as const }
+    return {
+      subagentRunId: chunk.subagentRunId,
+      outcome:
+        chunk.outcome?.type === 'suspended'
+          ? ('waiting' as const)
+          : ('finished' as const)
+    }
   }
 
   if (chunk.type === EventType.SUBAGENT_ERROR) {
@@ -76,6 +82,39 @@ function endOf(chunk: StreamChunk) {
   return null
 }
 
+function freshRun(): OpenRun {
+  return {
+    task: '',
+    model: '',
+    modelCalls: 0,
+    promptTokens: 0,
+    completionTokens: 0,
+    cachedTokens: 0,
+    totalTokens: 0,
+    costUsd: 0,
+    startedAt: Temporal.Now.instant().epochMilliseconds
+  }
+}
+
+function goOn(saved: SubagentRun | undefined, run: OpenRun): OpenRun {
+  if (saved === undefined) {
+    return run
+  }
+
+  return {
+    toolCallId: saved.toolCallId ?? run.toolCallId,
+    task: saved.task,
+    model: saved.model,
+    modelCalls: saved.modelCalls + run.modelCalls,
+    promptTokens: saved.promptTokens + run.promptTokens,
+    completionTokens: saved.completionTokens + run.completionTokens,
+    cachedTokens: saved.cachedTokens + run.cachedTokens,
+    totalTokens: saved.totalTokens + run.totalTokens,
+    costUsd: saved.costUsd + run.costUsd,
+    startedAt: saved.startedAt
+  }
+}
+
 export function workerSubagent({ adapter, pricing }: WorkerSubagentParams) {
   return definePlugin({
     name: SUBAGENT_PLUGIN,
@@ -85,19 +124,7 @@ export function workerSubagent({ adapter, pricing }: WorkerSubagentParams) {
       let turnTools: readonly AnyTool[] | null = null
 
       const openRun = (subagentRunId: string) => {
-        return openRuns.getOrInsertComputed(subagentRunId, () => {
-          return {
-            task: '',
-            model: '',
-            modelCalls: 0,
-            promptTokens: 0,
-            completionTokens: 0,
-            cachedTokens: 0,
-            totalTokens: 0,
-            costUsd: 0,
-            startedAt: Temporal.Now.instant().epochMilliseconds
-          }
-        })
+        return openRuns.getOrInsertComputed(subagentRunId, freshRun)
       }
 
       const countChildCall: ChatMiddleware = {
@@ -132,22 +159,30 @@ export function workerSubagent({ adapter, pricing }: WorkerSubagentParams) {
           }
 
           const end = endOf(chunk)
-          const run = end === null ? undefined : openRuns.get(end.subagentRunId)
 
-          if (end === null || run === undefined) {
+          if (end === null) {
             return
           }
 
-          openRuns.delete(end.subagentRunId)
           const { subagentRunId, ...outcome } = end
+          const run = openRuns.get(subagentRunId)
+          openRuns.delete(subagentRunId)
           await ledger.update((current) => {
+            const saved = current.runs[subagentRunId]
+
+            if (run === undefined && saved?.outcome !== 'waiting') {
+              return current
+            }
+
             return {
               runs: {
                 ...current.runs,
                 [subagentRunId]: {
-                  ...run,
+                  ...goOn(saved, run ?? freshRun()),
                   ...outcome,
-                  endedAt: Temporal.Now.instant().epochMilliseconds
+                  ...(outcome.outcome === 'waiting'
+                    ? {}
+                    : { endedAt: Temporal.Now.instant().epochMilliseconds })
                 }
               }
             }

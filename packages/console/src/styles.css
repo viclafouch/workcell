@@ -104,6 +104,9 @@
 @theme {
   --text-label: 0.8125rem;
   --text-label--line-height: calc(1.15 / 0.8125);
+  --text-card-title: 0.875rem;
+  --text-card-title--line-height: calc(1.25 / 0.875);
+  --text-card-title--font-weight: 500;
   --container-measure: 72ch;
   --container-panel: 88rem;
   --container-panel-aside: 28rem;
@@ -556,6 +559,7 @@
     inline-size: 100%;
     overflow-x: auto;
     scrollbar-width: none;
+    container-type: inline-size;
 
     &[data-variant='segmented'] {
       gap: --spacing(0.5);
@@ -605,6 +609,16 @@
       flex-grow: 0;
       padding-block: --spacing(2);
       padding-inline: --spacing(2);
+    }
+
+    @container (inline-size < 30rem) {
+      padding-inline: --spacing(1);
+      font-size: var(--text-label);
+    }
+
+    @container (inline-size < 21rem) {
+      padding-inline: --spacing(0.75);
+      font-size: var(--text-xs);
     }
   }
 
@@ -922,6 +936,48 @@
   @keyframes soft-appear {
     from {
       opacity: 0;
+    }
+  }
+}
+
+@layer components {
+  ::view-transition {
+    pointer-events: none;
+  }
+
+  ::view-transition-group(.board-card-move) {
+    animation-duration: var(--duration-base);
+    animation-timing-function: var(--ease-out-strong);
+  }
+
+  ::view-transition-new(.board-card-enter):only-child {
+    animation: board-card-in var(--duration-base) var(--ease-out-strong);
+  }
+
+  ::view-transition-old(.board-card-exit):only-child {
+    animation: board-card-out var(--duration-fast) var(--ease-out-strong);
+  }
+
+  @keyframes board-card-in {
+    from {
+      opacity: 0;
+      translate: 0 0.375rem;
+      scale: 0.98;
+    }
+  }
+
+  @keyframes board-card-out {
+    to {
+      opacity: 0;
+      scale: 0.98;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(.board-card-move),
+    ::view-transition-new(.board-card-enter),
+    ::view-transition-old(.board-card-exit) {
+      animation: none;
     }
   }
 }

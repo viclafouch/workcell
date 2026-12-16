@@ -156,6 +156,17 @@ export const matchIsUnfinished = ({ phase }: Pick<WorkerView, 'phase'>) => {
   return phase !== 'finished'
 }
 
+export const sortByLatestEnd = <Worker extends WorkerView>(
+  workers: readonly Worker[]
+) => {
+  return workers.toSorted((left, right) => {
+    return (
+      (right.outcome?.changedAt ?? right.startedAt) -
+      (left.outcome?.changedAt ?? left.startedAt)
+    )
+  })
+}
+
 export const sortByAttention = <Worker extends WorkerView>(
   workers: readonly Worker[]
 ) => {

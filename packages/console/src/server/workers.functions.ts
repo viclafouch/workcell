@@ -26,13 +26,36 @@ const chatThreadUrlOf = async (
   }
 }
 
-const withLinks = async (context: ConsoleContext, worker: WorkerView) => {
+const knownChatThreadUrlOf = (
+  context: ConsoleContext,
+  chatThreadId: string | undefined,
+  known: Map<string, Promise<string | null>>
+) => {
+  if (chatThreadId === undefined) {
+    return chatThreadUrlOf(context, chatThreadId)
+  }
+
+  const url = known.get(chatThreadId) ?? chatThreadUrlOf(context, chatThreadId)
+  known.set(chatThreadId, url)
+
+  return url
+}
+
+export const withLinks = async (
+  context: ConsoleContext,
+  worker: WorkerView,
+  knownChatThreadUrls = new Map<string, Promise<string | null>>()
+) => {
   const { traceUrl, pullRequests } = context
   const { threadId, repository, branch } = worker
 
   return {
     ...worker,
-    chatThreadUrl: await chatThreadUrlOf(context, worker.chatThreadId),
+    chatThreadUrl: await knownChatThreadUrlOf(
+      context,
+      worker.chatThreadId,
+      knownChatThreadUrls
+    ),
     traceUrl: traceUrl?.(threadId),
     repositoryUrl: pullRequests?.repositoryUrl(repository),
     branchUrl:
@@ -42,17 +65,7 @@ const withLinks = async (context: ConsoleContext, worker: WorkerView) => {
   }
 }
 
-export const listWorkers = createServerFn({ method: 'GET' }).handler(
-  async ({ context }) => {
-    const workers = await context.workers.view()
-
-    return Promise.all(
-      workers.map((worker) => {
-        return withLinks(context, worker)
-      })
-    )
-  }
-)
+export type WorkerWithLinks = Awaited<ReturnType<typeof withLinks>>
 
 export const getWorker = createServerFn({ method: 'GET' })
   .validator(threadInputSchema)

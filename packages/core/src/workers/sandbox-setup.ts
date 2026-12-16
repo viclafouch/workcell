@@ -1,4 +1,5 @@
 import { addAbortListener } from 'node:events'
+import { z } from 'zod'
 import {
   createExtensionPoint,
   createPluginEvent,
@@ -10,7 +11,7 @@ import { AsyncRetryer } from '@tanstack/pacer'
 import type { WorkerLogger } from './lifecycle.ts'
 import { PREBUILD_LIMIT_MS } from './prebuilds.ts'
 
-const SETUP_PLUGIN = 'workcell/worker-sandbox-setup'
+const SANDBOX_SETUP_PLUGIN = 'workcell/worker-sandbox-setup'
 
 const CREATE_LIMIT_MS = 300_000
 const CLONE_LIMIT_MS = 600_000
@@ -22,6 +23,8 @@ const PREBUILD_WAIT_LIMIT_MS = PREBUILD_LIMIT_MS + BIND_LIMIT_MS
 const ABANDON_AFTER_ABORT_MS = 10_000
 
 const SETUP_ATTEMPTS = 2
+
+const USUAL_SHARE_OF_STEP_LIMIT = 0.5
 
 export type WorkerSandboxStep =
   | { step: 'prebuild' }
@@ -51,28 +54,73 @@ const DEFAULT_STEP_LIMITS_MS: Record<SandboxStepName, number> = {
   bind: BIND_LIMIT_MS
 }
 
-export type WorkerSandboxSetupEvent = WorkerSandboxStep | { step: 'done' }
+const setupFailureSchema = z.object({
+  step: z.enum(SANDBOX_STEP_NAMES),
+  cause: z.string(),
+  failedAt: z.number()
+})
 
-export const WorkerSandboxSetup = createPluginEvent<WorkerSandboxSetupEvent>(
+export type SandboxSetupFailure = z.infer<typeof setupFailureSchema>
+
+const setupStepSchema = z.object({
+  step: z.enum(SANDBOX_STEP_NAMES),
+  commands: z.array(z.string()).optional(),
+  startedAt: z.number(),
+  limitMs: z.number(),
+  endedAt: z.number().optional(),
+  failed: z.boolean().optional()
+})
+
+const sandboxSetupSchema = z.object({
+  steps: z.array(setupStepSchema),
+  endedAt: z.number().optional(),
+  failure: setupFailureSchema.optional()
+})
+
+export type SandboxSetupStepState = z.infer<typeof setupStepSchema>
+
+export type SandboxSetupState = z.infer<typeof sandboxSetupSchema>
+
+const NO_SETUP: SandboxSetupState = { steps: [] }
+
+export function sandboxSetupOf(
+  plugins: Record<string, unknown>
+): SandboxSetupState | undefined {
+  const parsed = sandboxSetupSchema.safeParse(plugins[SANDBOX_SETUP_PLUGIN])
+
+  return parsed.success ? parsed.data : undefined
+}
+
+export function runningSetupStepOf(setup: SandboxSetupState | undefined) {
+  const steps =
+    setup === undefined || setup.endedAt !== undefined ? [] : setup.steps
+
+  return steps.findLast(({ endedAt }) => {
+    return endedAt === undefined
+  })
+}
+
+export function isPastItsUsualLength(
+  { startedAt, limitMs }: SandboxSetupStepState,
+  now: number
+) {
+  return now - startedAt > limitMs * USUAL_SHARE_OF_STEP_LIMIT
+}
+
+export const WorkerSandboxSetup = createPluginEvent<SandboxSetupState>(
   'workcell/worker-sandbox:setup'
 )
 
-type EmitSetup = (event: WorkerSandboxSetupEvent) => void
+type SetupChange = (setup: SandboxSetupState) => SandboxSetupState
+
+type RecordSetup = (change: SetupChange) => Promise<SandboxSetupState>
 
 export type StepLog = ReturnType<WorkerLogger['child']>
 
-export type RunningStep = {
+type RunningStep = {
   step: WorkerSandboxStep
   startedAt: number
   timer: NodeJS.Timeout
-}
-
-type RunningSteps = Map<string, RunningStep>
-
-export type SandboxSetupFailure = {
-  step: SandboxStepName
-  cause: string
-  failedAt: number
 }
 
 export const SandboxSetupBlocked = createExtensionPoint<
@@ -81,7 +129,12 @@ export const SandboxSetupBlocked = createExtensionPoint<
 
 type EndBlockedSetup = (failure: SandboxSetupFailure) => Promise<void>
 
-export type SetupSession = { emit: EmitSetup; endBlocked: EndBlockedSetup }
+type SetupSession = {
+  record: RecordSetup
+  current: () => SandboxSetupState
+  settled: () => Promise<SandboxSetupState>
+  endBlocked: EndBlockedSetup
+}
 
 class StepPastItsLimitError extends Error {
   readonly step: WorkerSandboxStep
@@ -93,21 +146,69 @@ class StepPastItsLimitError extends Error {
   }
 }
 
-type SetupFailures = Map<string, SandboxSetupFailure>
-
-export function durationSince(startedAt: number) {
+function durationSince(startedAt: number) {
   return Math.round(performance.now() - startedAt)
 }
 
 type SetupStepsParams = {
-  threadId: string
-  runningSteps: RunningSteps
-  setupFailures: SetupFailures
   stepLimitsMs: StepLimitsMs
   secretValues: readonly string[]
   controller: AbortController
   log: StepLog
-  emitSetup: EmitSetup
+  record: RecordSetup
+}
+
+function closeRunningSteps(
+  steps: readonly SandboxSetupStepState[],
+  endedAt: number,
+  { failed }: { failed: boolean }
+) {
+  return steps.map((step) => {
+    return step.endedAt === undefined
+      ? { ...step, endedAt, ...(failed ? { failed } : {}) }
+      : step
+  })
+}
+
+function withStepStarted(
+  setup: SandboxSetupState,
+  started: SandboxSetupStepState
+): SandboxSetupState {
+  const steps =
+    setup.endedAt === undefined
+      ? closeRunningSteps(setup.steps, started.startedAt, { failed: true })
+      : []
+
+  return { steps: [...steps, started] }
+}
+
+function withStepEnded(setup: SandboxSetupState, endedAt: number) {
+  return {
+    ...setup,
+    steps: closeRunningSteps(setup.steps, endedAt, { failed: false })
+  }
+}
+
+function withStepFailed(
+  setup: SandboxSetupState,
+  failure: SandboxSetupFailure
+): SandboxSetupState {
+  return {
+    ...setup,
+    steps: closeRunningSteps(setup.steps, failure.failedAt, { failed: true }),
+    failure
+  }
+}
+
+function withSetupEnded(
+  setup: SandboxSetupState,
+  endedAt: number
+): SandboxSetupState {
+  return {
+    ...setup,
+    steps: closeRunningSteps(setup.steps, endedAt, { failed: true }),
+    endedAt
+  }
 }
 
 function causeOf(error: unknown) {
@@ -125,14 +226,11 @@ function limitCauseOf(limit: StepPastItsLimitError, error: unknown) {
 }
 
 export function setupSteps({
-  threadId,
-  runningSteps,
-  setupFailures,
   stepLimitsMs,
   secretValues,
   controller,
   log,
-  emitSetup
+  record
 }: SetupStepsParams) {
   let current: RunningStep | null = null
 
@@ -141,10 +239,6 @@ export function setupSteps({
     current = null
     clearTimeout(running?.timer)
 
-    if (running !== null && runningSteps.get(threadId) === running) {
-      runningSteps.delete(threadId)
-    }
-
     return running
   }
 
@@ -152,6 +246,10 @@ export function setupSteps({
     const running = takeRunning()
 
     if (running !== null) {
+      const endedAt = Date.now()
+      void record((setup) => {
+        return withStepEnded(setup, endedAt)
+      })
       log.info(
         { ...running.step, durationMs: durationSince(running.startedAt) },
         'sandbox step ended'
@@ -170,9 +268,11 @@ export function setupSteps({
       controller.abort(new StepPastItsLimitError(step, limitMs))
     }, limitMs)
     current = { step, startedAt: performance.now(), timer }
-    runningSteps.set(threadId, current)
+    const started = { ...step, startedAt: Date.now(), limitMs }
+    void record((setup) => {
+      return withStepStarted(setup, started)
+    })
     log.info({ ...step }, 'sandbox step started')
-    emitSetup(step)
   }
 
   const fail = (error: unknown) => {
@@ -189,10 +289,9 @@ export function setupSteps({
       limit === undefined ? causeOf(error) : limitCauseOf(limit, error),
       secretValues
     )
-    setupFailures.set(threadId, {
-      step: step.step,
-      cause,
-      failedAt: Date.now()
+    const failure = { step: step.step, cause, failedAt: Date.now() }
+    void record((setup) => {
+      return withStepFailed(setup, failure)
     })
     log.error(
       {
@@ -214,19 +313,9 @@ export type SetupAttempt = {
   signal: AbortSignal
 }
 
-export function createSetupTracking() {
-  const runningSteps: RunningSteps = new Map()
-  const setupFailures: SetupFailures = new Map()
-
-  return {
-    runningSteps,
-    setupFailures,
-    isInSetup: (threadId: string) => {
-      return runningSteps.has(threadId)
-    },
-    setupFailureOf: (threadId: string) => {
-      return setupFailures.get(threadId)
-    }
+export function endedSetup(endedAt: number): SetupChange {
+  return (setup) => {
+    return withSetupEnded(setup, endedAt)
   }
 }
 
@@ -292,14 +381,37 @@ export async function openWithRetry<Opened>({
   }
 }
 
-export function setupPlugin(sessions: Map<string, SetupSession>) {
+function setupPlugin(sessions: Map<string, SetupSession>) {
   return definePlugin({
-    name: SETUP_PLUGIN,
+    name: SANDBOX_SETUP_PLUGIN,
     setup: async (setupContext) => {
       const { threadId } = setupContext.session
+      const state = setupContext.state(NO_SETUP)
+      let current = await state.get()
+      let written = Promise.resolve(current)
+
+      const write = async (change: SetupChange) => {
+        try {
+          current = await state.update(change)
+          setupContext.emit(WorkerSandboxSetup, current)
+        } catch (error) {
+          setupContext.logger.warn('sandbox setup step not kept', { error })
+        }
+
+        return current
+      }
+
       const session: SetupSession = {
-        emit: (event) => {
-          setupContext.emit(WorkerSandboxSetup, event)
+        record: (change) => {
+          written = write(change)
+
+          return written
+        },
+        current: () => {
+          return current
+        },
+        settled: () => {
+          return written
         },
         endBlocked: async (failure) => {
           await Promise.all(
@@ -323,4 +435,35 @@ export function setupPlugin(sessions: Map<string, SetupSession>) {
       return {}
     }
   })
+}
+
+export function createSetupSessions() {
+  const sessions = new Map<string, SetupSession>()
+
+  const runningStepOf = (threadId: string) => {
+    return runningSetupStepOf(sessions.get(threadId)?.current())
+  }
+
+  return {
+    plugin: setupPlugin(sessions),
+    runningStepOf,
+    isInSetup: (threadId: string) => {
+      return runningStepOf(threadId) !== undefined
+    },
+    recordOf: (threadId: string): RecordSetup => {
+      return async (change) => {
+        const session = sessions.get(threadId)
+
+        return session === undefined ? change(NO_SETUP) : session.record(change)
+      }
+    },
+    endBlocked: async (threadId: string) => {
+      const session = sessions.get(threadId)
+      const setup = await session?.settled()
+
+      if (setup?.failure !== undefined) {
+        await session?.endBlocked(setup.failure)
+      }
+    }
+  }
 }

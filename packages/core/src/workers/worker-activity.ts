@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ChatMiddleware } from '@tanstack/ai'
+import type { ChatMiddleware, TokenUsage } from '@tanstack/ai'
 import {
   definePlugin,
   type HarnessRunContext,
@@ -56,6 +56,13 @@ export function createWorkerActivity({
   secretValues
 }: CreateWorkerActivityParams) {
   const activitiesOutsideTheLog = new Map<string, TurnActivity>()
+  const listeners = new Set<(threadId: string) => void>()
+
+  const tell = (threadId: string) => {
+    for (const listener of listeners) {
+      listener(threadId)
+    }
+  }
 
   const onOperation = (report: OperationReport) => {
     const { threadId, id } = report.operation
@@ -66,6 +73,7 @@ export function createWorkerActivity({
         phase: 'setup',
         turnUsd: 0
       })
+      tell(threadId)
 
       return
     }
@@ -75,6 +83,7 @@ export function createWorkerActivity({
       activitiesOutsideTheLog.get(threadId)?.operationId === id
     ) {
       activitiesOutsideTheLog.delete(threadId)
+      tell(threadId)
     }
   }
 
@@ -84,18 +93,33 @@ export function createWorkerActivity({
       const { threadId } = setupContext.session
       let isStartupKept = false
 
-      const update = (
-        { context }: { context: HarnessRunContext },
-        change: (current: TurnActivity) => Partial<TurnActivity>
+      const change = (
+        next: (current: TurnActivity) => Partial<TurnActivity>
       ) => {
         const current = activitiesOutsideTheLog.get(threadId)
 
-        if (current !== undefined && context.run.source === 'turn') {
+        if (current !== undefined) {
           activitiesOutsideTheLog.set(threadId, {
             ...current,
-            ...change(current)
+            ...next(current)
           })
+          tell(threadId)
         }
+      }
+
+      const update = (
+        { context }: { context: HarnessRunContext },
+        next: (current: TurnActivity) => Partial<TurnActivity>
+      ) => {
+        if (context.run.source === 'turn') {
+          change(next)
+        }
+      }
+
+      const countCall = (model: string, usage: TokenUsage) => {
+        change(({ turnUsd }) => {
+          return { turnUsd: turnUsd + pricing.costOfCall(model, usage) }
+        })
       }
 
       const keepStartup = async () => {
@@ -146,14 +170,21 @@ export function createWorkerActivity({
             return { phase: 'model', command: undefined }
           })
         },
-        onUsage: (chat, usage) => {
-          update(chat, ({ turnUsd }) => {
-            return { turnUsd: turnUsd + pricing.costOfCall(chat.model, usage) }
-          })
+        onUsage: ({ context, model }, usage) => {
+          if (context.run.source === 'turn') {
+            countCall(model, usage)
+          }
         }
       }
 
-      return { middleware: [followTurn] }
+      const followSubagents: ChatMiddleware = {
+        name: `${ACTIVITY_PLUGIN}/subagents`,
+        onUsage: ({ model }, usage) => {
+          countCall(model, usage)
+        }
+      }
+
+      return { middleware: [followTurn], agentMiddleware: [followSubagents] }
     }
   })
 
@@ -162,6 +193,13 @@ export function createWorkerActivity({
     plugin,
     activityOf: (threadId: string) => {
       return activitiesOutsideTheLog.get(threadId)
+    },
+    onChange: (listener: (threadId: string) => void) => {
+      listeners.add(listener)
+
+      return () => {
+        listeners.delete(listener)
+      }
     }
   }
 }

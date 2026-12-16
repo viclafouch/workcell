@@ -66,14 +66,17 @@ catalog:
   '@tanstack/ai-sandbox-local-process': 1.0.1
   '@tanstack/ai-skills': 1.0.7
   '@tanstack/charts': 1.5.0
+  '@tanstack/db': 1.0.0-rc.1.8
   '@tanstack/eslint-plugin-query': 5.108.7
   '@tanstack/eslint-plugin-router': 1.163.0
   '@tanstack/pacer': 0.23.1
   '@tanstack/react-query': 5.108.7
+  '@tanstack/react-db': 1.0.0-rc.1.8
   '@tanstack/react-router': 1.171.0
   '@tanstack/react-start': 1.170.1
   '@tanstack/react-store': 0.11.4
   '@tanstack/react-table': 9.3.1
+  '@tanstack/store': 0.11.3
   '@testcontainers/postgresql': ^12.2.1
   '@types/d3-scale': 4.0.9
   '@types/d3-time': 3.0.4

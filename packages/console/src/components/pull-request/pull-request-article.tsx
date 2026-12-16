@@ -15,9 +15,12 @@ import { TimeAgo } from '#/components/time/time-ago.tsx'
 import { Tabs, TabsContent } from '#/components/ui/tabs.tsx'
 import {
   checksSummaryOf,
+  checkTotalOf,
+  MERGE_QUEUE_ENTRY_STATES,
   MERGE_STATUSES
 } from '#/constants/pull-request-status.ts'
 import { countOf, formatCount } from '#/lib/count-words.ts'
+import { MergeQueuePlace } from './merge-queue-place.tsx'
 import { PullRequestChecks } from './pull-request-checks.tsx'
 import { PullRequestFiles } from './pull-request-files.tsx'
 import { PullRequestSidebar } from './pull-request-sidebar.tsx'
@@ -82,35 +85,60 @@ type MergeLineProps = {
   pullRequest: PullRequestDetails
 }
 
+type MergedLineProps = {
+  merge: NonNullable<PullRequestDetails['merge']>
+  base: PullRequestDetails['base']
+}
+
+const MergedLine = ({ merge, base }: MergedLineProps) => {
+  return (
+    <p
+      data-signal="done"
+      className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm"
+    >
+      <GitMergeIcon aria-hidden className="size-4 shrink-0 text-signal" />
+      <span>
+        Merged into {base}{' '}
+        <TimeAgo
+          value={Date.parse(merge.mergedAt)}
+          recentLabel="just now"
+          absoluteAfterDays={RELATIVE_DAYS}
+        />
+        {merge.mergedBy === undefined ? null : ` by ${merge.mergedBy.name}`}
+      </span>
+      {merge.commit === undefined ? null : (
+        <span className="text-muted-foreground">
+          as{' '}
+          <code className="font-mono text-label">
+            {merge.commit.slice(0, SHORT_COMMIT_LENGTH)}
+          </code>
+        </span>
+      )}
+    </p>
+  )
+}
+
+type QueueEntryLineProps = {
+  mergeQueueEntry: NonNullable<PullRequestDetails['mergeQueueEntry']>
+}
+
+const QueueEntryLine = ({ mergeQueueEntry }: QueueEntryLineProps) => {
+  const { signal, label } = MERGE_QUEUE_ENTRY_STATES[mergeQueueEntry.state]
+
+  return (
+    <p>
+      <SignalLine signal={signal}>
+        In the merge queue <MergeQueuePlace entry={mergeQueueEntry} />: {label}
+      </SignalLine>
+    </p>
+  )
+}
+
 const MergeLine = ({ pullRequest }: MergeLineProps) => {
-  const { merge, closedAt, base, mergeStatus } = pullRequest
+  const { merge, closedAt, base, mergeStatus, mergeQueueEntry } = pullRequest
 
   if (merge !== undefined) {
-    return (
-      <p
-        data-signal="done"
-        className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm"
-      >
-        <GitMergeIcon aria-hidden className="size-4 shrink-0 text-signal" />
-        <span>
-          Merged into {base}{' '}
-          <TimeAgo
-            value={Date.parse(merge.mergedAt)}
-            recentLabel="just now"
-            absoluteAfterDays={RELATIVE_DAYS}
-          />
-          {merge.mergedBy === undefined ? null : ` by ${merge.mergedBy.name}`}
-        </span>
-        {merge.commit === undefined ? null : (
-          <span className="text-muted-foreground">
-            as{' '}
-            <code className="font-mono text-label">
-              {merge.commit.slice(0, SHORT_COMMIT_LENGTH)}
-            </code>
-          </span>
-        )}
-      </p>
-    )
+    return <MergedLine merge={merge} base={base} />
   }
 
   if (closedAt !== undefined) {
@@ -127,6 +155,10 @@ const MergeLine = ({ pullRequest }: MergeLineProps) => {
         </SignalLine>
       </p>
     )
+  }
+
+  if (mergeQueueEntry !== undefined) {
+    return <QueueEntryLine mergeQueueEntry={mergeQueueEntry} />
   }
 
   if (mergeStatus === undefined) {
@@ -164,10 +196,10 @@ export const PullRequestArticle = ({
     head,
     description,
     checks,
-    hiddenChecks,
+    checkCounts,
     fileCount
   } = pullRequest
-  const checksSummary = checksSummaryOf(checks, hiddenChecks)
+  const checksSummary = checksSummaryOf(checkCounts)
 
   return (
     <article aria-label={`Pull request ${key}`} className="flex flex-col gap-4">
@@ -251,7 +283,7 @@ export const PullRequestArticle = ({
             className="w-auto min-w-0 flex-1"
           >
             <PanelTab value="summary">Summary</PanelTab>
-            <PanelTab value="checks" count={checks.length}>
+            <PanelTab value="checks" count={checkTotalOf(checkCounts)}>
               Checks
             </PanelTab>
             <PanelTab value="files" count={fileCount}>
@@ -270,7 +302,7 @@ export const PullRequestArticle = ({
           />
         </TabsContent>
         <TabsContent value="checks">
-          <PullRequestChecks checks={checks} hiddenChecks={hiddenChecks} />
+          <PullRequestChecks checks={checks} counts={checkCounts} />
         </TabsContent>
         <TabsContent value="files">
           <PullRequestFiles

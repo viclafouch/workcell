@@ -22,6 +22,7 @@ export const HOSTLESS_CONTEXT: ConsoleContext = {
   workers: {
     capacity: 0,
     finishedDays: 0,
+    board: refuse,
     view: refuse,
     find: refuse,
     finished: refuse,
