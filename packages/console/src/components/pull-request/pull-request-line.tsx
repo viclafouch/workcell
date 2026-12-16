@@ -1,92 +1,113 @@
-import type React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { WorkerView } from '@workcell/core'
 import { StatusDot } from '#/components/worker/status-dot.tsx'
 import {
-  checksSummaryOf,
   PULL_REQUEST_STATES,
-  pullRequestStateKeyOf,
+  pullRequestVerdictOf,
+  type PullRequestVerdict,
   type Signal
 } from '#/constants/pull-request-status.ts'
 import type { StatusTone } from '#/constants/worker-status.ts'
+import { nowLineOf } from '#/lib/worker-now.ts'
 import { getPullRequestQueryOpts } from '#/queries/pull-requests.ts'
 import type { PullRequestRead } from '#/server/pull-requests.functions.ts'
-import { MergeQueuePlace } from './merge-queue-place.tsx'
 
 const TONES_OF_SIGNALS = {
   success: 'success',
   danger: 'failed',
-  attention: 'waiting',
+  attention: 'running',
   done: 'success',
   neutral: 'idle'
 } as const satisfies Record<Signal, StatusTone>
 
-const SETTLED_STATES = new Set(['merged', 'closed'])
+const verdictOfRead = (read: PullRequestRead | null) => {
+  const pullRequest =
+    read !== null && 'pullRequest' in read ? read.pullRequest : null
 
-const pullRequestOfRead = (read: PullRequestRead | null) => {
-  return read !== null && 'pullRequest' in read ? read.pullRequest : null
+  return pullRequest === null
+    ? null
+    : { key: pullRequest.key, verdict: pullRequestVerdictOf(pullRequest) }
 }
 
-type QueuedPlaceProps = {
-  isQueued: boolean
-  entry: React.ComponentProps<typeof MergeQueuePlace>['entry'] | undefined
+type VerdictProps = {
+  pullRequestKey: string
+  verdict: PullRequestVerdict
 }
 
-const QueuedPlace = ({ isQueued, entry }: QueuedPlaceProps) => {
-  return !isQueued || entry === undefined ? null : (
-    <span className="text-label text-muted-foreground">
-      <MergeQueuePlace entry={entry} />
+const Verdict = ({ pullRequestKey, verdict }: VerdictProps) => {
+  const tone = TONES_OF_SIGNALS[verdict.signal]
+  const { label, icon: Icon } = PULL_REQUEST_STATES[verdict.stateKey]
+
+  return (
+    <span className="verdict">
+      <span
+        data-state={verdict.stateKey}
+        data-size="sm"
+        className="state-label"
+      >
+        <Icon aria-hidden />
+        {label}
+      </span>
+      {verdict.detail === undefined ? null : (
+        <span
+          data-status={tone}
+          className="inline-flex min-w-0 items-center gap-1.5"
+        >
+          <StatusDot tone={tone} />
+          <span className="truncate text-status">{verdict.detail}</span>
+        </span>
+      )}
+      <span className="ml-auto font-mono text-label text-muted-foreground">
+        {pullRequestKey}
+      </span>
     </span>
   )
 }
 
+type VerdictRead = ReturnType<typeof verdictOfRead> | undefined
+
+type VerdictOrWaitProps = {
+  read: VerdictRead | 'none'
+}
+
+const PLACEHOLDERS = {
+  none: 'No pull request yet',
+  reading: 'Reads its pull request'
+} as const
+
+const VerdictOrWait = ({ read }: VerdictOrWaitProps) => {
+  if (read === 'none' || read === undefined || read === null) {
+    return (
+      <span data-status="idle" className="verdict text-muted-foreground">
+        {PLACEHOLDERS[read === 'none' ? 'none' : 'reading']}
+      </span>
+    )
+  }
+
+  return <Verdict pullRequestKey={read.key} verdict={read.verdict} />
+}
+
 type PullRequestLineProps = {
-  worker: Pick<WorkerView, 'pullRequest' | 'pullRequestRevision'>
+  worker: WorkerView
 }
 
 export const PullRequestLine = ({ worker }: PullRequestLineProps) => {
   const pullRequestQuery = useQuery({
     ...getPullRequestQueryOpts(worker.pullRequest, worker.pullRequestRevision),
-    select: pullRequestOfRead
+    select: verdictOfRead
   })
-
-  if (worker.pullRequest === undefined) {
-    return (
-      <span className="text-sm text-muted-foreground">No pull request yet</span>
-    )
-  }
-
-  if (pullRequestQuery.data === undefined || pullRequestQuery.data === null) {
-    return <span className="text-sm text-muted-foreground">Pull request</span>
-  }
-
-  const stateKey = pullRequestStateKeyOf(pullRequestQuery.data)
-  const { label, icon: Icon } = PULL_REQUEST_STATES[stateKey]
-  const checks = checksSummaryOf(pullRequestQuery.data.checkCounts)
-  const checksTone = TONES_OF_SIGNALS[checks.signal]
+  const read = worker.pullRequest === undefined ? 'none' : pullRequestQuery.data
+  const verdict = typeof read === 'object' ? (read?.verdict ?? null) : null
 
   return (
-    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-      <span data-state={stateKey} data-size="sm" className="state-label">
-        <Icon aria-hidden />
-        {label}
+    <span className="flex flex-col gap-1.5">
+      <VerdictOrWait read={read} />
+      <span
+        dir="auto"
+        className="line-clamp-2 text-sm text-pretty text-muted-foreground"
+      >
+        {nowLineOf(worker, verdict)}
       </span>
-      <span className="font-mono text-label text-muted-foreground">
-        {pullRequestQuery.data.key}
-      </span>
-      <QueuedPlace
-        isQueued={stateKey === 'queued'}
-        entry={pullRequestQuery.data.mergeQueueEntry}
-      />
-      {SETTLED_STATES.has(stateKey) ? null : (
-        <span
-          data-status={checksTone}
-          className="inline-flex items-center gap-1.5 text-label text-status"
-        >
-          <StatusDot tone={checksTone} />
-          {checks.label}
-        </span>
-      )}
     </span>
   )
 }

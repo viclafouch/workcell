@@ -1,6 +1,13 @@
+import { isHostInputId } from '@workcell/core/client'
+
 const ADAPTER_SEPARATOR = ':'
 
-const CHAT_INPUT = /^user-(?:person:)?(?<inputId>chat:(?<threadId>.+):[^:]+)$/u
+export const INPUT_MESSAGE_PREFIX = 'user-'
+
+const CHAT_INPUT = new RegExp(
+  `^${INPUT_MESSAGE_PREFIX}(?:person:)?(?<inputId>chat:(?<threadId>.+):[^:]+)$`,
+  'u'
+)
 
 export const chatAdapterOf = (chatThreadId: string) => {
   return chatThreadId.split(ADAPTER_SEPARATOR, 1)[0] ?? ''
@@ -26,4 +33,11 @@ export const chatThreadOfMessages = (
   }
 
   return null
+}
+
+export const matchIsHostMessage = (messageId: string) => {
+  return (
+    messageId.startsWith(INPUT_MESSAGE_PREFIX) &&
+    isHostInputId(messageId.slice(INPUT_MESSAGE_PREFIX.length))
+  )
 }

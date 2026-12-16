@@ -18,12 +18,8 @@ import {
   UPCOMING_ITEMS,
   type NavigationItem
 } from '#/constants/navigation.ts'
-import {
-  matchIsUnfinished,
-  sortByAttention
-} from '#/constants/worker-status.ts'
 import { useQueueRead } from '#/hooks/use-queue.ts'
-import { useWorkers } from '#/hooks/use-workers.ts'
+import { useWorkersInProgress } from '#/hooks/use-workers.ts'
 import { listFeedbackQueryOpts } from '#/queries/feedback.ts'
 import type { ConsoleBrand } from '#/server/console-context.ts'
 import { BrandMark } from './brand-mark.tsx'
@@ -43,10 +39,9 @@ type AppSidebarProps = {
 export const AppSidebar = ({ brand }: AppSidebarProps) => {
   const matchRoute = useMatchRoute()
   const { setOpenMobile } = useSidebar()
-  const workers = useWorkers()
+  const unfinished = useWorkersInProgress()
   const feedbackQuery = useQuery(listFeedbackQueryOpts())
   const queue = useQueueRead()
-  const unfinished = sortByAttention(workers.filter(matchIsUnfinished))
   const badges: Partial<Record<NavigationItem['to'], number>> = {
     '/': unfinished.length,
     '/queue':

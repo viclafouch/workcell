@@ -2,7 +2,12 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '#/store/database.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import type { WorkerView } from '#/workers/worker-view.ts'
-import { bash, TICKET_START } from './worker-fixtures.ts'
+import {
+  bash,
+  holdTwoTurns,
+  TICKET_START,
+  TWO_NAMES
+} from './worker-fixtures.ts'
 import {
   openWorkers,
   openWorkerTestbed,
@@ -10,6 +15,12 @@ import {
 } from './worker-testbed.ts'
 
 const PULL_REQUEST = 'https://example.com/acme/app/pull/7'
+
+const DAYS_PAST_THE_WINDOW = 8
+
+const READ_OF_AN_ENTRY = 'read a session index entry'
+
+const READS_OF_THE_UPDATE = 2
 
 function countQueries() {
   let queries = 0
@@ -30,6 +41,34 @@ function countQueries() {
           queries += 1
 
           return database.transaction(...args)
+        }
+      }
+    }
+  }
+}
+
+function failTheBoardRead() {
+  let readsBeforeTheFailure: number | null = null
+
+  return {
+    armAfter: (reads: number) => {
+      readsBeforeTheFailure = reads
+    },
+    wrap: (database: Database): Database => {
+      return {
+        ...database,
+        query: async (name, text, values) => {
+          if (readsBeforeTheFailure !== null && name === READ_OF_AN_ENTRY) {
+            readsBeforeTheFailure -= 1
+
+            if (readsBeforeTheFailure < 0) {
+              readsBeforeTheFailure = null
+
+              throw new Error('The database dropped the connection.')
+            }
+          }
+
+          return database.query(name, text, values)
         }
       }
     }
@@ -151,5 +190,99 @@ describe('the board of the workers', () => {
         phase: 'idle',
         pullRequest: PULL_REQUEST
       })
+  })
+
+  it('drops a task once it ended before the window of finished tasks', async () => {
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(url, [{ text: 'On it.' }])
+    const worker = await agent.workers.startWorker(TICKET_START)
+    await worker.firstTurn
+    await agent.workers.finishWorker({
+      threadId: worker.threadId,
+      report: 'Merged.',
+      outcome: { value: 'success' }
+    })
+    await expect
+      .poll(() => {
+        return agent.board.get(worker.threadId)?.phase
+      })
+      .toBe('finished')
+
+    await agent.workers.updateWorker({
+      threadId: worker.threadId,
+      metadata: {
+        outcome: {
+          value: 'success',
+          costUsd: 0,
+          changedAt: Temporal.Now.zonedDateTimeISO('UTC').subtract({
+            days: DAYS_PAST_THE_WINDOW
+          }).epochMilliseconds
+        }
+      }
+    })
+
+    await expect
+      .poll(() => {
+        return agent.board.has(worker.threadId)
+      })
+      .toBe(false)
+  })
+
+  it('shows a worker that waits for its turn once its sandbox is ready', async () => {
+    const url = await createMigratedDatabase()
+    const released = Promise.withResolvers<null>()
+    await using agent = await openWorkers(
+      url,
+      [...holdTwoTurns(released.promise), { text: 'Done.' }],
+      { workerNames: TWO_NAMES, maxRunningTurns: 1 }
+    )
+    const running = await agent.workers.startWorker(TICKET_START)
+    await expect
+      .poll(() => {
+        return agent.board.get(running.threadId)?.phase
+      })
+      .toBe('model')
+
+    const waiting = await agent.workers.startWorker({
+      ...TICKET_START,
+      subject: 'TASK-8',
+      inputId: 'TASK-8'
+    })
+
+    await expect
+      .poll(() => {
+        return agent.board.get(waiting.threadId)?.phase
+      })
+      .toBe('queued')
+    released.resolve(null)
+    await Promise.all([running.firstTurn, waiting.firstTurn])
+  })
+
+  it('heals a row whose read failed with a read of every worker', async () => {
+    const url = await createMigratedDatabase()
+    const failure = failTheBoardRead()
+    await using agent = await openWorkers(url, [{ text: 'On it.' }], {
+      wrapDatabase: failure.wrap
+    })
+    const worker = await agent.workers.startWorker(TICKET_START)
+    await worker.firstTurn
+    await expect
+      .poll(() => {
+        return agent.board.get(worker.threadId)?.phase
+      })
+      .toBe('idle')
+
+    const updating = agent.workers.updateWorker({
+      threadId: worker.threadId,
+      metadata: { pullRequest: PULL_REQUEST }
+    })
+    failure.armAfter(READS_OF_THE_UPDATE)
+    await updating
+
+    await expect
+      .poll(() => {
+        return agent.board.get(worker.threadId)?.pullRequest
+      })
+      .toBe(PULL_REQUEST)
   })
 })

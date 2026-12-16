@@ -76,7 +76,8 @@ test.describe('the ticket and the pull request beside a worker', () => {
     await expect(pullRequest).toContainText(
       'Merge blocked: a required check or review is missing'
     )
-    await expect(pullRequest).toContainText('1 failed, 3 running, 2 passed')
+    await expect(pullRequest).toContainText('Checks failed')
+    await expect(pullRequest).not.toContainText('1 failed, 3 running')
     await expect(pullRequest).toContainText(/Ada Lovelace\s*Changes requested/u)
 
     const pageOverflow = await page.evaluate(() => {
@@ -132,7 +133,7 @@ test.describe('the ticket and the pull request beside a worker', () => {
     await expect(pullRequest).toContainText('5 commits')
     await expect(pullRequest).toContainText(/Merged into main .* by delta-bot/u)
     await expect(pullRequest).toContainText('c0ffee1')
-    await expect(pullRequest).toContainText('All checks passed')
+    await expect(pullRequest).toContainText('Checks passed')
     await expect(pullRequest).toContainText(/Grace Hopper\s*Approved/u)
   })
 

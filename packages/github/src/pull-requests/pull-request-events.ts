@@ -31,10 +31,13 @@ import {
   isOwnOrGhost,
   mergeOutcome
 } from './pull-request-people.ts'
+import { hasRunningChecks, statusesOf } from './running-checks.ts'
 
 const RED_STATES = new Set<StatusState>(['FAILURE', 'ERROR'])
 
 const FAILED_CHECK_RUN_STATES = new Set<CheckRunState>(['FAILURE', 'TIMED_OUT'])
+
+const SHORT_SHA_LENGTH = 7
 
 const END_TURN = 'Then end your turn.'
 
@@ -85,10 +88,10 @@ export type PullRequestEvent = {
   kind: PullRequestEventKind
   inputId: string
   action: PullRequestAction
-  redCommit?: string
+  redRound?: string
 }
 
-type EventFacts = Pick<PullRequestEvent, 'kind' | 'action' | 'redCommit'> & {
+type EventFacts = Pick<PullRequestEvent, 'kind' | 'action' | 'redRound'> & {
   id: string
 }
 
@@ -101,7 +104,7 @@ export type ReviewGate = {
 
 type RedCheck = { kind: 'status' | 'job'; name: string; url: string | null }
 
-type RedCommits = {
+type RedRounds = {
   max: number
   recorded: readonly string[]
 }
@@ -115,7 +118,7 @@ type PullRequestEventsParams = {
   reviewGate?: ReviewGate
   failedJobs?: readonly FailedJob[]
   personChecks?: readonly string[]
-  redCommits?: RedCommits
+  redRounds?: RedRounds
   isAfterAGo?: boolean
   mergeRefusal?: string
   starterId?: string
@@ -127,7 +130,8 @@ type RedCheckParams = {
   redChecks: readonly RedCheck[]
   personChecks: readonly string[]
   lines: PullRequestLines
-  redCommits: RedCommits | undefined
+  redRounds: RedRounds | undefined
+  reviewGate: ReviewGate | undefined
 }
 
 function wake(
@@ -144,12 +148,6 @@ function post(line: string): PullRequestAction {
   return { type: 'post', line }
 }
 
-function statusesOf({ commits }: WatchedPullRequest): StatusContext[] {
-  return commits.nodes.flatMap(({ commit }) => {
-    return commit.status?.contexts ?? []
-  })
-}
-
 export function failedCheckRunCount({ statusCheckRollup }: WatchedPullRequest) {
   if (!isOneOf(RED_STATES, statusCheckRollup?.state)) {
     return 0
@@ -162,6 +160,12 @@ export function failedCheckRunCount({ statusCheckRollup }: WatchedPullRequest) {
     .reduce((total, { count }) => {
       return total + count
     }, 0)
+}
+
+function redCheckSummary(headRefOid: string, checks: readonly RedCheck[]) {
+  const count = checks.length === 1 ? '1 check' : `${checks.length} checks`
+
+  return `${count} failed on ${headRefOid.slice(0, SHORT_SHA_LENGTH)}.`
 }
 
 function redStatuses(
@@ -181,41 +185,43 @@ function redCheckText({ kind, name, url }: RedCheck) {
   return ` The ${kind} "${name}" failed: ${url ?? 'no link'}.`
 }
 
-function roundOf(headRefOid: string, { recorded }: RedCommits) {
-  const index = recorded.indexOf(headRefOid)
+function roundOf(roundKey: string, { recorded }: RedRounds) {
+  const index = recorded.indexOf(roundKey)
 
   return (index === -1 ? recorded.length : index) + 1
 }
 
 type RedRoundEventParams = {
   pullRequest: WatchedPullRequest
-  redCommits: RedCommits | undefined
+  roundKey: string
+  redRounds: RedRounds | undefined
   lines: PullRequestLines
   wakeEvent: () => PullRequestEvent
   eventOf: EventOf
 }
 
 function redRoundEvent({
-  pullRequest: { headRefOid, url },
-  redCommits,
+  pullRequest: { url },
+  roundKey,
+  redRounds,
   lines,
   wakeEvent,
   eventOf
 }: RedRoundEventParams) {
-  if (redCommits === undefined) {
+  if (redRounds === undefined) {
     return wakeEvent()
   }
 
-  const round = roundOf(headRefOid, redCommits)
+  const round = roundOf(roundKey, redRounds)
 
-  return round > redCommits.max
+  return round > redRounds.max
     ? eventOf({
         kind: 'red-round-cap',
-        id: headRefOid,
+        id: roundKey,
         action: post(lines.redRoundCap({ pullRequestUrl: url, rounds: round })),
-        redCommit: headRefOid
+        redRound: roundKey
       })
-    : { ...wakeEvent(), redCommit: headRefOid }
+    : { ...wakeEvent(), redRound: roundKey }
 }
 
 function currentRedChecks(
@@ -237,7 +243,7 @@ function currentRedChecks(
 
 function redCheckEvents(
   pullRequest: WatchedPullRequest,
-  { redChecks, personChecks, lines, redCommits }: RedCheckParams,
+  { redChecks, personChecks, lines, redRounds, reviewGate }: RedCheckParams,
   eventOf: EventOf
 ) {
   const { headRefOid, url } = pullRequest
@@ -248,27 +254,30 @@ function redCheckEvents(
   const workerChecks = redChecks.filter((check) => {
     return !clearedByAPerson(check)
   })
+  const roundKey = `${headRefOid}:${workerChecks
+    .map(({ name, url: checkUrl }) => {
+      return checkUrl ?? name
+    })
+    .toSorted()
+    .join(',')}`
   const wakeEvent = () => {
     return eventOf({
       kind: 'red-check',
-      id: `${headRefOid}:${workerChecks
-        .map(({ name }) => {
-          return name
-        })
-        .join(',')}`,
+      id: roundKey,
       action: wake(
         'steer',
-        `The pull request watcher sends this, not a person. The checks of the pull request ${url} failed on ${headRefOid}.${workerChecks.map(redCheckText).join('')} Read the log of a failed job with gh run view --job <job> --log-failed, where <job> ends its link. Push a fix, or ask with the question tool when you cannot fix it. ${END_TURN}`
+        `${redCheckSummary(headRefOid, workerChecks)}\n\nThe pull request watcher sends this, not a person. The checks of the pull request ${url} failed on ${headRefOid}, and none of them still runs.${workerChecks.map(redCheckText).join('')} Read the log of a failed job with \`gh run view --job JOB_ID --log-failed\`, where JOB_ID ends its link. Push a fix, or ask with the question tool when you cannot fix it. ${END_TURN}`
       )
     })
   }
   const wakeEvents =
-    workerChecks.length === 0
+    workerChecks.length === 0 || hasRunningChecks(pullRequest, reviewGate)
       ? []
       : [
           redRoundEvent({
             pullRequest,
-            redCommits,
+            roundKey,
+            redRounds,
             lines,
             wakeEvent,
             eventOf
@@ -550,7 +559,7 @@ function stateEvents(
     reviewGate,
     failedJobs = [],
     personChecks = [],
-    redCommits,
+    redRounds,
     isAfterAGo = false,
     mergeRefusal,
     starterId,
@@ -637,7 +646,7 @@ function stateEvents(
   return [
     ...redCheckEvents(
       pullRequest,
-      { redChecks, personChecks, lines, redCommits },
+      { redChecks, personChecks, lines, redRounds, reviewGate },
       eventOf
     ),
     ...readyEvents(
@@ -657,12 +666,12 @@ export function pullRequestEvents(
   params: PullRequestEventsParams
 ): PullRequestEvent[] {
   const { repository, pullRequest, workerName } = params
-  const eventOf: EventOf = ({ kind, id, action, redCommit }) => {
+  const eventOf: EventOf = ({ kind, id, action, redRound }) => {
     return {
       kind,
       inputId: `github:${repository}#${pullRequest.number}:${kind}:${id}`,
       action,
-      ...(redCommit === undefined ? {} : { redCommit })
+      ...(redRound === undefined ? {} : { redRound })
     }
   }
 

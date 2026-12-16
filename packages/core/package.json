@@ -16,6 +16,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./live": "./src/live/live-rows.ts",
+    "./client": "./src/client.ts",
     "./testing": "./src/testing/index.ts",
     "./fail-on-console": "./src/testing/fail-on-console.ts",
     "./postgres-global-setup": "./src/testing/postgres-global-setup.ts",

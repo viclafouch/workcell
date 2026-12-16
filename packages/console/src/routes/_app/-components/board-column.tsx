@@ -51,7 +51,7 @@ export const BoardCard = ({ children, status }: BoardCardProps) => {
   return (
     <li
       data-status={status}
-      className="relative flex flex-col gap-2 rounded-md border bg-card p-3 hover:border-foreground/25 data-[status=failed]:border-status-failed/60 data-[status=failed]:bg-status-failed/6 data-[status=waiting]:border-status-waiting/60 data-[status=waiting]:bg-status-waiting/6"
+      className="relative flex flex-col gap-3 rounded-md border bg-card p-4 hover:border-foreground/25 data-[status=failed]:border-status-failed/60 data-[status=failed]:bg-status-failed/6 data-[status=waiting]:border-status-waiting/60 data-[status=waiting]:bg-status-waiting/6"
     >
       {children}
     </li>

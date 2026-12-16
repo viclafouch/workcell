@@ -224,15 +224,70 @@ const RISK_LINES = [
 ]
 
 describe('the events of a pull request', () => {
+  it('counts a red rerun on the same commit as a new red round, up to its cap', () => {
+    const firstRound =
+      'head-1:https://checks.example.com/code/scan,https://checks.example.com/Risk score,https://github.com/acme/app/actions/runs/7/job/70,https://github.com/acme/app/actions/runs/8/job/80'
+    const rerun = pullRequestEvents({
+      repository: REPOSITORY,
+      pullRequest: RED_CHECKS,
+      viewerLogin: 'host-developer',
+      failedJobs: [
+        {
+          name: 'unit tests',
+          url: 'https://github.com/acme/app/actions/runs/7/job/71'
+        }
+      ],
+      redRounds: { max: 1, recorded: [firstRound] }
+    })
+
+    expect(
+      rerun.map(({ kind }) => {
+        return kind
+      })
+    ).toStrictEqual(['red-round-cap'])
+  })
+
+  it('wakes the worker once its checks stop running, not at each check that fails', () => {
+    const stillRunning = pullRequestEvents({
+      repository: REPOSITORY,
+      pullRequest: {
+        ...RED_CHECKS,
+        statusCheckRollup: {
+          state: 'FAILURE',
+          contexts: {
+            checkRunCountsByState: [
+              { state: 'FAILURE', count: 2 },
+              { state: 'IN_PROGRESS', count: 3 }
+            ]
+          }
+        }
+      },
+      viewerLogin: 'host-developer',
+      failedJobs: FAILED_JOBS
+    })
+
+    expect(
+      stillRunning.filter(({ kind }) => {
+        return kind === 'red-check'
+      })
+    ).toStrictEqual([])
+    expect(
+      redCheckEventsOf([]).filter(({ kind }) => {
+        return kind === 'red-check'
+      })
+    ).toHaveLength(1)
+  })
+
   it('posts a line for each failed check that a person clears, and wakes the worker on the others only', () => {
     expect(redCheckEventsOf(['Risk score', 'Validate risk'])).toStrictEqual([
       {
         kind: 'red-check',
-        inputId: 'github:acme/app#42:red-check:head-1:code/scan,unit tests',
+        inputId:
+          'github:acme/app#42:red-check:head-1:https://checks.example.com/code/scan,https://github.com/acme/app/actions/runs/7/job/70',
         action: {
           type: 'wake',
           delivery: 'steer',
-          message: `The pull request watcher sends this, not a person. The checks of the pull request ${PULL_REQUEST_URL} failed on head-1. The status "code/scan" failed: https://checks.example.com/code/scan. The job "unit tests" failed: https://github.com/acme/app/actions/runs/7/job/70. Read the log of a failed job with gh run view --job <job> --log-failed, where <job> ends its link. Push a fix, or ask with the question tool when you cannot fix it. Then end your turn.`
+          message: `2 checks failed on head-1.\n\nThe pull request watcher sends this, not a person. The checks of the pull request ${PULL_REQUEST_URL} failed on head-1, and none of them still runs. The status "code/scan" failed: https://checks.example.com/code/scan. The job "unit tests" failed: https://github.com/acme/app/actions/runs/7/job/70. Read the log of a failed job with \`gh run view --job JOB_ID --log-failed\`, where JOB_ID ends its link. Push a fix, or ask with the question tool when you cannot fix it. Then end your turn.`
         }
       },
       ...RISK_LINES

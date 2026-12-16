@@ -1,6 +1,5 @@
 import type { HarnessUser } from '@tanstack/ai-harness'
 import type { IsStarter } from '#/host/allowed-senders.ts'
-import type { QueuedOnAWay } from '#/orchestrator/ways-in.ts'
 
 type OrchestratorPromptParams = {
   name: string
@@ -62,10 +61,8 @@ export function libraryMapPrompt(map: string) {
 }
 
 export const ORCHESTRATOR_TOOLS_TEXT = {
-  listQueue:
-    'List the tickets that wait in the queue of each way in, in the order their workers start, with the cause of each one that cannot start, and the free places for a worker now.',
   listWorkers:
-    'List the live workers and the tasks that finished in the last days, read from the registry now: for each, its name, its topic, its repository, what it does now or how its task ended, its spend against its budget, its branch, its pull request, and its open waits, each with the id its answer takes, and the last reply of a worker that sleeps on a question. It also says whether you may start, steer, answer or stop a worker.',
+    'Count the live workers and list them, read from the registry now: for each, its name, its topic, its repository, its status in words, its spend against its budget, its branch, its pull request, its open waits, each with the id its answer takes, and the last reply of a worker that sleeps on a question. A worker tool reaches a live worker by its name. Then the tasks that finished in the last days, apart, since their names come back on new workers, each with how it ended; the tickets that wait in the queue of each way in, in the order their workers start, with the cause when one cannot start yet; and the free places for a worker now. Every date is an RFC 3339 string. It also says whether you may start, steer, answer or stop a worker.',
   startWorker:
     'Start a worker on a task that needs its own sandbox and its own context, such as a ticket to take to a pull request. The worker runs on its own, in its own thread, and outlives this conversation. It spends up to the budget its result gives, then asks a person before it spends more. The same task sent again by the same starter gives back the worker already on it.',
   task: 'The task, in full: the worker reads nothing else.',
@@ -123,29 +120,14 @@ export function wayInFact(wayIn: string, pollIntervalMs: number | undefined) {
   return `${wayIn}, and a worker takes it ${pace}.`
 }
 
-export const NO_QUEUED_TICKET = 'No ticket waits in a queue.'
-
 export function waysInPrompt(facts: readonly string[]) {
   return [
     'Work reaches the workers on its own this way, and needs no start_worker:',
     ...facts.map((fact) => {
       return `- ${fact}`
     }),
-    'A ticket of these ways starts its worker on its own: asked about one, say so, and call list_queue to name what comes next.'
+    'A ticket of these ways starts its worker on its own: asked about one, say so, and call list_workers to name what comes next.'
   ].join('\n')
-}
-
-export function queuedLine({
-  tracker,
-  ticket: { key, title, blocker }
-}: QueuedOnAWay) {
-  const waits = `${key} "${title}" waits in the queue of ${tracker}.`
-
-  return blocker === undefined ? waits : `${waits} It cannot start: ${blocker}`
-}
-
-export function freePlacesLine(freePlaces: number) {
-  return `Free places for a worker: ${freePlaces}.`
 }
 
 export function inLineRefusal(subject: string, tracker: string) {

@@ -4,7 +4,8 @@ import type { QueueRow, TicketDetails, WorkerView } from '@workcell/core'
 import {
   withoutVirtualProps,
   type LiveRows,
-  type PlainRow
+  type PlainRow,
+  type RowsChange
 } from '@workcell/core/live'
 import type { ConsoleContext } from './console-context.ts'
 import { withLinks, type WorkerWithLinks } from './workers.functions.ts'
@@ -15,13 +16,12 @@ export type TrackerRow = {
   failure: string | null
 }
 
-type RowsMessage<Name extends string, Row> = { collection: Name } & (
-  | { type: 'snapshot'; rows: Row[] }
-  | { type: 'upsert'; row: Row }
-  | { type: 'delete'; key: string }
-)
+type RowsMessage<Name extends string, Row> = {
+  collection: Name
+} & RowsChange<Row>
 
 export type BoardMessage =
+  | { collection: 'build'; buildId: string }
   | RowsMessage<'workers', WorkerWithLinks>
   | RowsMessage<'queue', QueueRow>
   | RowsMessage<'tickets', TicketDetails>
@@ -32,33 +32,39 @@ type Rows<Row extends object> = Pick<
   'subscribeChanges' | 'toArray'
 >
 
-type RowsChange<Shown> =
-  | { type: 'snapshot'; rows: Shown[] }
-  | { type: 'upsert'; row: Shown }
-  | { type: 'delete'; key: string }
-
 type FollowRowsParams<Row extends object, Shown> = {
   rows: Rows<Row>
   show: (row: PlainRow<Row>) => Shown | Promise<Shown>
   send: (change: () => Promise<RowsChange<Shown>>) => void
+  isReady?: () => Promise<readonly Row[]>
 }
 
 const followRows = <Row extends object, Shown>({
   rows,
   show,
-  send
+  send,
+  isReady = async () => {
+    return []
+  }
 }: FollowRowsParams<Row, Shown>) => {
-  const shown = rows.toArray
-  send(async () => {
-    return {
-      type: 'snapshot',
-      rows: await Promise.all(
-        shown.map((row) => {
-          return show(withoutVirtualProps(row))
-        })
-      )
-    }
-  })
+  const sendSnapshot = () => {
+    const shown = rows.toArray
+    send(async () => {
+      return {
+        type: 'snapshot',
+        rows: await Promise.all(
+          shown.map((row) => {
+            return show(withoutVirtualProps(row))
+          })
+        )
+      }
+    })
+  }
+  const sendWhenReady = async () => {
+    await isReady()
+    sendSnapshot()
+  }
+  void sendWhenReady()
 
   return rows.subscribeChanges((changes) => {
     for (const change of changes) {
@@ -91,7 +97,18 @@ const streamBoard = (context: ConsoleContext, workers: Rows<WorkerView>) => {
         async (message: () => Promise<BoardMessage>) => {
           controller.enqueue(await message())
         },
-        { concurrency: 1 }
+        {
+          concurrency: 1,
+          asyncRetryerOptions: { maxAttempts: 1 },
+          onError: (error) => {
+            context.logger.error(
+              { error },
+              'board message not sent: the page reads the board again'
+            )
+            controller.error(error)
+            stop.abort()
+          }
+        }
       )
       const send = (message: () => Promise<BoardMessage>) => {
         messages.addItem(message)
@@ -132,6 +149,9 @@ const streamBoard = (context: ConsoleContext, workers: Rows<WorkerView>) => {
           }
         })
       }
+      send(async () => {
+        return { collection: 'build', buildId: __CONSOLE_BUILD_ID__ }
+      })
       sendTracker()
 
       if (tracker === undefined) {
@@ -153,7 +173,10 @@ const streamBoard = (context: ConsoleContext, workers: Rows<WorkerView>) => {
               followRows({
                 rows: tracker.queue.rows,
                 show: asIs<QueueRow>,
-                send: sendQueue
+                send: sendQueue,
+                isReady: () => {
+                  return tracker.queue.rows.toArrayWhenReady()
+                }
               }),
               followRows({
                 rows: tracker.tickets.rows,

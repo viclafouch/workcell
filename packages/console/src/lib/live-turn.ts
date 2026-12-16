@@ -1,11 +1,9 @@
 import type { ViewMessage } from '@tanstack/ai-harness/view'
 import type { ChatThreadDetails } from '#/server/console-context.ts'
-import { chatInputOf } from './chat-input.ts'
+import { chatInputOf, INPUT_MESSAGE_PREFIX } from './chat-input.ts'
 import type { PersonMessage } from './chat-turns.ts'
 
 const LIVE_MESSAGE_PREFIX = 'turn-'
-
-const INPUT_MESSAGE_PREFIX = 'user-'
 
 export const matchIsLiveMessage = (message: ViewMessage) => {
   return (

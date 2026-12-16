@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { cn } from 'cn/vite'
 import { defineConfig, searchForWorkspaceRoot } from 'vite'
@@ -15,7 +16,7 @@ const BROWSER_FLOOR_TARGETS = [
 
 const SERVER_ONLY_SPECIFIERS = [
   /^@tanstack\/ai-harness\/(server|plugins\/node|plugins\/coding|worker|build|oauth)/u,
-  /^@workcell\/(?!console)/u,
+  /^@workcell\/(?!console|core\/client$)/u,
   /^node:/u
 ]
 
@@ -28,6 +29,8 @@ const PACKAGES_SHARED_WITH_THE_HOST = [
 ]
 
 const DEV_PORT = 7418
+
+const BUILD_ID = randomUUID()
 
 const THEME_AWARE_CLASS_MERGE = {
   find: /^cn$/u,
@@ -70,6 +73,9 @@ export default defineConfig(({ command }) => {
         THEME_AWARE_CLASS_MERGE,
         ...(command === 'serve' ? DEVELOPMENT_ALIASES : [])
       ]
+    },
+    define: {
+      __CONSOLE_BUILD_ID__: JSON.stringify(BUILD_ID)
     },
     build: {
       target: BROWSER_FLOOR_TARGETS

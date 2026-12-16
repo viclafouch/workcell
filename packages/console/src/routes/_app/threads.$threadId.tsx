@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { SessionPanel } from '#/components/session/session-panel.tsx'
-import { useIsThreadActive } from '#/hooks/use-host-status.ts'
+import { useIsBotThreadActive } from '#/hooks/use-host-status.ts'
 import { useWorkers } from '#/hooks/use-workers.ts'
 import { openSessionView } from '#/lib/session-views.ts'
 import {
@@ -13,7 +13,7 @@ import { StartedWorkers } from './-components/started-workers.tsx'
 
 const BotThreadPage = () => {
   const { threadId } = Route.useParams()
-  const isThreadActive = useIsThreadActive('bot', threadId)
+  const isThreadActive = useIsBotThreadActive(threadId)
   const botThreadsQuery = useQuery(listBotThreadsQueryOpts())
   const workers = useWorkers()
   const thread = botThreadsQuery.data?.find((candidate) => {

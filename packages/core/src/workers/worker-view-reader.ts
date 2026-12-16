@@ -33,6 +33,12 @@ type CreateWorkerViewParams = {
   secretValues: readonly string[]
 }
 
+export function finishedWindowStart(finishedTaskDays: number) {
+  return Temporal.Now.zonedDateTimeISO('UTC')
+    .subtract({ days: finishedTaskDays })
+    .toInstant()
+}
+
 export function createWorkerView({
   host,
   harness,
@@ -102,11 +108,7 @@ export function createWorkerView({
   }
 
   const recentFinishedWorkers = () => {
-    return viewFinishedWorkers(
-      Temporal.Now.zonedDateTimeISO('UTC')
-        .subtract({ days: finishedTaskDays })
-        .toInstant()
-    )
+    return viewFinishedWorkers(finishedWindowStart(finishedTaskDays))
   }
 
   const withFinishedWorkers = async (liveViews: Promise<WorkerView[]>) => {

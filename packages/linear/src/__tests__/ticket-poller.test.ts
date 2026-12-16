@@ -112,7 +112,7 @@ describe('the ticket poller', () => {
     expect(fakeLinear.moves).toStrictEqual([])
   })
 
-  it('puts the ticket back and logs why when its worker fails to start, then leaves it until the next host start', async () => {
+  it('puts the ticket back and logs why when its worker fails to start, then tries it again at its next poll', async () => {
     fakeLinear.tickets = [
       { identifier: 'TASK-6', labels: APP_TICKET, state: TODO }
     ]
@@ -125,13 +125,15 @@ describe('the ticket poller', () => {
     await poller.pollOnce()
     await poller.pollOnce()
 
+    const failedStart =
+      'ticket not taken: it keeps its state, and the host tries it again at its next poll {"ticket":"TASK-6"} Alpha already works on TASK-6'
     expect(fakeLinear.moves).toStrictEqual([
+      `TASK-6 → ${IN_PROGRESS.id}`,
+      `TASK-6 → ${TODO.id}`,
       `TASK-6 → ${IN_PROGRESS.id}`,
       `TASK-6 → ${TODO.id}`
     ])
-    expect(lines).toStrictEqual([
-      'ticket not taken: it keeps its state, and the host tries it again at its next start {"ticket":"TASK-6"} Alpha already works on TASK-6'
-    ])
+    expect(lines).toStrictEqual([failedStart, failedStart])
   })
 
   it('lists the queue in the order of Linear, with the cause of a ticket that cannot start', async () => {
@@ -215,15 +217,10 @@ describe('the ticket poller', () => {
     const queue = await poller.readQueue()
 
     expect(
-      queue.map(({ key, blocker }) => {
-        return [key, blocker]
+      queue.map(({ key, startFailure }) => {
+        return [key, startFailure]
       })
-    ).toStrictEqual([
-      [
-        'TASK-17',
-        'Its worker failed to start, and the host tries again at its next start: The sandbox image is missing.'
-      ]
-    ])
+    ).toStrictEqual([['TASK-17', 'The sandbox image is missing.']])
   })
 
   it('starts at its first poll the worker of a ticket that a stopped host left In Progress', async () => {

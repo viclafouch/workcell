@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { ChatMiddleware, ToolCall } from '@tanstack/ai'
 import { createExtensionPoint, definePlugin } from '@tanstack/ai-harness'
 import { reviewFirstRefusal } from '#/prompts/worker.ts'
+import { SUBAGENT_TOOL_NAME, subagentInputSchema } from './subagent.ts'
 
 const REQUIRED_REVIEW = 'workcell/required-review'
 
@@ -13,9 +14,12 @@ export const PullRequestOpeners = createExtensionPoint<string>(
 
 const loadSkillInputSchema = z.object({ name: z.string() })
 
-function loadedSkillOf({ function: { arguments: text } }: ToolCall) {
+function argumentsOf<Schema extends z.ZodType>(
+  schema: Schema,
+  { function: { arguments: text } }: ToolCall
+) {
   try {
-    return loadSkillInputSchema.parse(JSON.parse(text)).name
+    return schema.parse(JSON.parse(text))
   } catch {
     return null
   }
@@ -25,18 +29,30 @@ export function requiredReview(skill: string) {
   return definePlugin({
     name: REQUIRED_REVIEW,
     setup: (setupContext) => {
-      const review = setupContext.state({ isLoaded: false })
+      const review = setupContext.state({ isLoaded: false, hasRun: false })
 
       const gate: ChatMiddleware = {
         name: REQUIRED_REVIEW,
         onAfterToolCall: async (_ctx, { toolName, toolCall, ok }) => {
+          if (!ok) {
+            return
+          }
+
           if (
-            ok &&
             toolName === LOAD_SKILL &&
-            loadedSkillOf(toolCall) === skill
+            argumentsOf(loadSkillInputSchema, toolCall)?.name === skill
           ) {
-            await review.update(() => {
-              return { isLoaded: true }
+            await review.update((current) => {
+              return { ...current, isLoaded: true }
+            })
+          }
+
+          if (
+            toolName === SUBAGENT_TOOL_NAME &&
+            argumentsOf(subagentInputSchema, toolCall)?.skill === skill
+          ) {
+            await review.update((current) => {
+              return { ...current, hasRun: current.isLoaded }
             })
           }
         },
@@ -45,9 +61,9 @@ export function requiredReview(skill: string) {
             return
           }
 
-          const { isLoaded } = await review.get()
+          const { hasRun } = await review.get()
 
-          return isLoaded
+          return hasRun
             ? undefined
             : { type: 'skip', result: { error: reviewFirstRefusal(skill) } }
         }

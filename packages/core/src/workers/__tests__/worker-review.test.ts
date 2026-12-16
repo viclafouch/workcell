@@ -16,9 +16,22 @@ const OPEN_THE_PULL_REQUEST = {
   toolCalls: [{ name: OPEN_PULL_REQUEST, input: {} }]
 }
 
-const RUN_THE_REVIEW = {
+const LOAD_THE_REVIEW = {
   toolCalls: [{ name: 'load_skill', input: { name: ENTRY_SKILL } }]
 }
+
+function loadThenSubagent(input: Record<string, unknown>) {
+  return [
+    LOAD_THE_REVIEW,
+    { toolCalls: [{ name: 'subagent', input }] },
+    { text: 'No finding.' }
+  ]
+}
+
+const REVIEW_IN_A_SUBAGENT = loadThenSubagent({
+  task: 'Review the diff.',
+  skill: ENTRY_SKILL
+})
 
 function pullRequestTool(opened: string[]) {
   return definePlugin({
@@ -85,7 +98,7 @@ describe('a worker whose project requires its review', () => {
     const url = await createMigratedDatabase()
     const first = await openWorkers(
       url,
-      [RUN_THE_REVIEW, { text: 'Reviewed.' }],
+      [...REVIEW_IN_A_SUBAGENT, { text: 'Reviewed.' }],
       { review: ENTRY_SKILL }
     )
     const { threadId, firstTurn } = await first.workers.startWorker({
@@ -107,6 +120,44 @@ describe('a worker whose project requires its review', () => {
     await session.send('Open the pull request.')
 
     expect(opened).toStrictEqual([OPEN_PULL_REQUEST])
+  })
+
+  it('opens no pull request when it loads its review and reviews alone, with no subagent', async () => {
+    const opened: string[] = []
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(
+      url,
+      [LOAD_THE_REVIEW, OPEN_THE_PULL_REQUEST, { text: 'Blocked.' }],
+      { review: ENTRY_SKILL, plugins: [pullRequestTool(opened)] }
+    )
+    const worker = await agent.workers.startWorker({
+      starter: TEST_STARTER,
+      ...TASK
+    })
+    await worker.firstTurn
+
+    expect(opened).toStrictEqual([])
+  })
+
+  it('opens no pull request after a subagent that ran for no review', async () => {
+    const opened: string[] = []
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(
+      url,
+      [
+        ...loadThenSubagent({ task: 'List the files of the repository.' }),
+        OPEN_THE_PULL_REQUEST,
+        { text: 'Blocked.' }
+      ],
+      { review: ENTRY_SKILL, plugins: [pullRequestTool(opened)] }
+    )
+    const worker = await agent.workers.startWorker({
+      starter: TEST_STARTER,
+      ...TASK
+    })
+    await worker.firstTurn
+
+    expect(opened).toStrictEqual([])
   })
 
   it('opens its pull request with no review when the project names none', async () => {

@@ -3,7 +3,7 @@ import { createFileRoute, notFound } from '@tanstack/react-router'
 import { PullRequestPanel } from '#/components/pull-request/pull-request-panel.tsx'
 import { SessionPanel } from '#/components/session/session-panel.tsx'
 import { TicketPanel } from '#/components/ticket/ticket-panel.tsx'
-import { useIsThreadActive } from '#/hooks/use-host-status.ts'
+import { matchIsActivePhase } from '#/constants/worker-status.ts'
 import { useBoardWorker } from '#/hooks/use-workers.ts'
 import { openSessionView } from '#/lib/session-views.ts'
 import { getPullRequestQueryOpts } from '#/queries/pull-requests.ts'
@@ -20,7 +20,8 @@ const WorkerPage = () => {
     enabled: boardWorker === undefined
   })
   const worker = boardWorker ?? workerQuery.data
-  const isThreadActive = useIsThreadActive('worker', threadId)
+  const isThreadActive =
+    boardWorker !== undefined && matchIsActivePhase(boardWorker.phase)
 
   if (worker === undefined || worker === null) {
     return null

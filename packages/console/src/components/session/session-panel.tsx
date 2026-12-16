@@ -15,7 +15,7 @@ import { useSessionView } from '#/hooks/use-session-view.ts'
 import { useWorkspaceActivity } from '#/hooks/use-workspace-activity.ts'
 import { chatThreadOfMessages } from '#/lib/chat-input.ts'
 import { pendingQuestionOf, withPendingQuestion } from '#/lib/live-turn.ts'
-import { SANDBOX_SETUP_PLUGIN, setupStepsOf } from '#/lib/sandbox-setup.ts'
+import { SANDBOX_SETUP_PLUGIN, setupRunsOf } from '#/lib/sandbox-setup.ts'
 import { FEEDBACK_PLUGIN, TODOS_PLUGIN } from '#/lib/workspace-events.ts'
 import type { HarnessName } from '#/server/console-context.ts'
 import { BackgroundJobs } from './background-jobs.tsx'
@@ -261,7 +261,7 @@ const SessionBody = ({
                 personNamed={speakers.personNamed}
               />
               <PanelSection title="Sandbox setup">
-                <SetupSteps steps={setupStepsOf(setupState)} />
+                <SetupSteps runs={setupRunsOf(setupState)} />
               </PanelSection>
               <PanelSection title="Background jobs">
                 <BackgroundJobs jobs={jobs} />

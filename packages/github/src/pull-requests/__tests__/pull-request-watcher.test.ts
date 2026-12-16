@@ -35,6 +35,8 @@ function redOn(headRefOid: string) {
   ]
 }
 
+const CODE_SCAN_URL = 'https://checks.example.com/code/scan'
+
 describe('the pull request of a worker', () => {
   serveGithubPerTest()
 
@@ -88,7 +90,10 @@ describe('the pull request of a worker', () => {
       `pull request not recorded: the next poll records it again {"threadId":"thread-1","pullRequest":"${PULL_REQUEST_URL}"} The store is down.`
     )
     expect(inputIdsAndDeliveries(wakes)).toStrictEqual([
-      ['github:acme/app#42:red-check:head-1:code/scan', 'steer']
+      [
+        'github:acme/app#42:red-check:head-1:https://checks.example.com/code/scan',
+        'steer'
+      ]
     ])
   })
 
@@ -514,9 +519,9 @@ describe('the red checks of a pull request', () => {
       {
         threadId: WORKER.threadId,
         inputId:
-          'github:acme/app#42:red-check:head-1:code/scan,license/scan,lint,e2e',
+          'github:acme/app#42:red-check:head-1:https://checks.example.com/code/scan,https://checks.example.com/license/scan,https://github.com/acme/app/actions/runs/1/job/e2e,https://github.com/acme/app/actions/runs/4/job/lint',
         delivery: 'steer',
-        message: `The pull request watcher sends this, not a person. The checks of the pull request ${PULL_REQUEST_URL} failed on head-1. The status "code/scan" failed: https://checks.example.com/code/scan. The status "license/scan" failed: https://checks.example.com/license/scan. The job "lint" failed: https://github.com/acme/app/actions/runs/4/job/lint. The job "e2e" failed: https://github.com/acme/app/actions/runs/1/job/e2e. Read the log of a failed job with gh run view --job <job> --log-failed, where <job> ends its link. Push a fix, or ask with the question tool when you cannot fix it. Then end your turn.`
+        message: `4 checks failed on head-1.\n\nThe pull request watcher sends this, not a person. The checks of the pull request ${PULL_REQUEST_URL} failed on head-1, and none of them still runs. The status "code/scan" failed: https://checks.example.com/code/scan. The status "license/scan" failed: https://checks.example.com/license/scan. The job "lint" failed: https://github.com/acme/app/actions/runs/4/job/lint. The job "e2e" failed: https://github.com/acme/app/actions/runs/1/job/e2e. Read the log of a failed job with \`gh run view --job JOB_ID --log-failed\`, where JOB_ID ends its link. Push a fix, or ask with the question tool when you cannot fix it. Then end your turn.`
       }
     ])
     expect(githubFake.actionsReads.toSorted()).toStrictEqual([
@@ -553,15 +558,21 @@ describe('the red checks of a pull request', () => {
     await pollTwice(watcher)
 
     expect(inputIdsAndDeliveries(wakes)).toStrictEqual([
-      ['github:acme/app#42:red-check:head-1:code/scan', 'steer'],
-      ['github:acme/app#42:red-check:head-1:code/scan,unit tests', 'steer']
+      [
+        'github:acme/app#42:red-check:head-1:https://checks.example.com/code/scan',
+        'steer'
+      ],
+      [
+        'github:acme/app#42:red-check:head-1:https://checks.example.com/code/scan,https://github.com/acme/app/actions/runs/1/job/unit%20tests',
+        'steer'
+      ]
     ])
   })
 
   it('asks a person past its cap of red rounds instead of waking the worker, with the rounds it recorded before a restart', async () => {
     githubFake.pullRequests = redOn('head-1')
     const { watcher, wakes, posts, updates } = openWatcher({
-      liveWorkers: [{ ...WORKER, redCommits: ['head-0'] }],
+      liveWorkers: [{ ...WORKER, redRounds: ['head-0'] }],
       maxRedRounds: 2
     })
 
@@ -570,23 +581,32 @@ describe('the red checks of a pull request', () => {
     await pollTwice(watcher)
 
     expect(inputIdsAndDeliveries(wakes)).toStrictEqual([
-      ['github:acme/app#42:red-check:head-1:code/scan', 'steer']
+      [
+        'github:acme/app#42:red-check:head-1:https://checks.example.com/code/scan',
+        'steer'
+      ]
     ])
     expect(posts).toStrictEqual([
       {
         threadId: WORKER.threadId,
-        inputId: 'github:acme/app#42:red-round-cap:head-2',
+        inputId: `github:acme/app#42:red-round-cap:head-2:${CODE_SCAN_URL}`,
         line: `Checks failed 3 times on ${PULL_REQUEST_URL}: I stop fixing them until a person tells me to go on.`
       }
     ])
     expect(updates.slice(1)).toStrictEqual([
       {
         threadId: WORKER.threadId,
-        metadata: { redCommits: ['head-0', 'head-1'] }
+        metadata: { redRounds: ['head-0', `head-1:${CODE_SCAN_URL}`] }
       },
       {
         threadId: WORKER.threadId,
-        metadata: { redCommits: ['head-0', 'head-1', 'head-2'] }
+        metadata: {
+          redRounds: [
+            'head-0',
+            `head-1:${CODE_SCAN_URL}`,
+            `head-2:${CODE_SCAN_URL}`
+          ]
+        }
       }
     ])
   })
@@ -666,7 +686,7 @@ describe('the red checks of a pull request', () => {
         return message
       })
     ).toStrictEqual([
-      `The pull request watcher sends this, not a person. The checks of the pull request ${PULL_REQUEST_URL} failed on head-1. The status "code/scan" failed: https://checks.example.com/code/scan. Read the log of a failed job with gh run view --job <job> --log-failed, where <job> ends its link. Push a fix, or ask with the question tool when you cannot fix it. Then end your turn.`
+      `1 check failed on head-1.\n\nThe pull request watcher sends this, not a person. The checks of the pull request ${PULL_REQUEST_URL} failed on head-1, and none of them still runs. The status "code/scan" failed: https://checks.example.com/code/scan. Read the log of a failed job with \`gh run view --job JOB_ID --log-failed\`, where JOB_ID ends its link. Push a fix, or ask with the question tool when you cannot fix it. Then end your turn.`
     ])
     expect(lines).toContain(
       `failed jobs not read: the next poll reads them again {"threadId":"thread-1","pullRequest":"${PULL_REQUEST_URL}"} Resource not accessible by personal access token`

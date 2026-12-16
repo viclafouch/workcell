@@ -26,11 +26,24 @@ const SETUP_ATTEMPTS = 2
 
 const USUAL_SHARE_OF_STEP_LIMIT = 0.5
 
+export type SetupLabels = Readonly<Record<string, string>>
+
 export type WorkerSandboxStep =
   | { step: 'prebuild' }
-  | SandboxSetupStep
+  | (SandboxSetupStep & { label?: string })
   | { step: 'restore' }
   | { step: 'bind' }
+
+export function labelledStep(
+  step: SandboxSetupStep,
+  labels: SetupLabels = {}
+): WorkerSandboxStep {
+  const [command, ...others] = 'commands' in step ? step.commands : []
+  const label =
+    command === undefined || others.length > 0 ? undefined : labels[command]
+
+  return label === undefined ? step : { ...step, label }
+}
 
 type SandboxStepName = WorkerSandboxStep['step']
 
@@ -65,19 +78,28 @@ export type SandboxSetupFailure = z.infer<typeof setupFailureSchema>
 const setupStepSchema = z.object({
   step: z.enum(SANDBOX_STEP_NAMES),
   commands: z.array(z.string()).optional(),
+  label: z.string().optional(),
   startedAt: z.number(),
   limitMs: z.number(),
   endedAt: z.number().optional(),
   failed: z.boolean().optional()
 })
 
-const sandboxSetupSchema = z.object({
+const setupRunSchema = z.object({
   steps: z.array(setupStepSchema),
   endedAt: z.number().optional(),
   failure: setupFailureSchema.optional()
 })
 
+const sandboxSetupSchema = setupRunSchema.extend({
+  earlierRuns: z.array(setupRunSchema).optional()
+})
+
+const EARLIER_RUNS_KEPT = 5
+
 export type SandboxSetupStepState = z.infer<typeof setupStepSchema>
+
+export type SandboxSetupRun = z.infer<typeof setupRunSchema>
 
 export type SandboxSetupState = z.infer<typeof sandboxSetupSchema>
 
@@ -171,15 +193,23 @@ function closeRunningSteps(
 }
 
 function withStepStarted(
-  setup: SandboxSetupState,
+  { earlierRuns = [], ...run }: SandboxSetupState,
   started: SandboxSetupStepState
 ): SandboxSetupState {
-  const steps =
-    setup.endedAt === undefined
-      ? closeRunningSteps(setup.steps, started.startedAt, { failed: true })
-      : []
+  if (run.endedAt === undefined) {
+    return {
+      steps: [
+        ...closeRunningSteps(run.steps, started.startedAt, { failed: true }),
+        started
+      ],
+      ...(earlierRuns.length > 0 && { earlierRuns })
+    }
+  }
 
-  return { steps: [...steps, started] }
+  return {
+    steps: [started],
+    earlierRuns: [...earlierRuns, run].slice(-EARLIER_RUNS_KEPT)
+  }
 }
 
 function withStepEnded(setup: SandboxSetupState, endedAt: number) {
@@ -381,7 +411,12 @@ export async function openWithRetry<Opened>({
   }
 }
 
-function setupPlugin(sessions: Map<string, SetupSession>) {
+type SetupListener = (threadId: string) => void
+
+function setupPlugin(
+  sessions: Map<string, SetupSession>,
+  listeners: ReadonlySet<SetupListener>
+) {
   return definePlugin({
     name: SANDBOX_SETUP_PLUGIN,
     setup: async (setupContext) => {
@@ -394,6 +429,10 @@ function setupPlugin(sessions: Map<string, SetupSession>) {
         try {
           current = await state.update(change)
           setupContext.emit(WorkerSandboxSetup, current)
+
+          for (const listener of listeners) {
+            listener(threadId)
+          }
         } catch (error) {
           setupContext.logger.warn('sandbox setup step not kept', { error })
         }
@@ -439,14 +478,22 @@ function setupPlugin(sessions: Map<string, SetupSession>) {
 
 export function createSetupSessions() {
   const sessions = new Map<string, SetupSession>()
+  const listeners = new Set<SetupListener>()
 
   const runningStepOf = (threadId: string) => {
     return runningSetupStepOf(sessions.get(threadId)?.current())
   }
 
   return {
-    plugin: setupPlugin(sessions),
+    plugin: setupPlugin(sessions, listeners),
     runningStepOf,
+    onSetupChange: (listener: SetupListener) => {
+      listeners.add(listener)
+
+      return () => {
+        listeners.delete(listener)
+      }
+    },
     isInSetup: (threadId: string) => {
       return runningStepOf(threadId) !== undefined
     },

@@ -94,8 +94,7 @@ describe('the GitHub issue intake', () => {
         url: 'https://github.com/acme/site/issues/2',
         state: { name: 'Open', category: 'open' },
         labels: [{ name: 'agent-ready', color: '#0e8a16' }],
-        assignees: [],
-        blocker: undefined
+        assignees: []
       },
       {
         key: 'acme/app#7',
@@ -106,8 +105,7 @@ describe('the GitHub issue intake', () => {
           { name: 'agent-ready', color: '#0e8a16' },
           { name: 'bug', color: '#0e8a16' }
         ],
-        assignees: [{ name: 'grace', avatarUrl: 'https://avatars/grace' }],
-        blocker: undefined
+        assignees: [{ name: 'grace', avatarUrl: 'https://avatars/grace' }]
       }
     ])
     expect(intake.tracker.name).toBe('GitHub')
@@ -206,17 +204,12 @@ describe('the GitHub issue intake', () => {
     const queue = await intake.readQueue()
 
     expect(
-      queue.map(({ key, blocker }) => {
-        return [key, blocker]
+      queue.map(({ key, startFailure }) => {
+        return [key, startFailure]
       })
-    ).toStrictEqual([
-      [
-        'acme/app#9',
-        'Its worker failed to start, and the host tries again at its next start: The sandbox image is missing.'
-      ]
-    ])
+    ).toStrictEqual([['acme/app#9', 'The sandbox image is missing.']])
     expect(lines).toStrictEqual([
-      'ticket not taken: it keeps its state, and the host tries it again at its next start {"ticket":"acme/app#9"} The sandbox image is missing.'
+      'ticket not taken: it keeps its state, and the host tries it again at its next poll {"ticket":"acme/app#9"} The sandbox image is missing.'
     ])
   })
 

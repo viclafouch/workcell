@@ -331,6 +331,13 @@ describe('the live view of a worker', () => {
       threadId: worker.threadId,
       metadata: { pullRequest: PULL_REQUEST }
     })
+    await expect
+      .poll(async () => {
+        const view = await sharedViewOf(agent, worker.threadId)
+
+        return view.pullRequest
+      })
+      .toBe(PULL_REQUEST)
 
     const shared = await sharedViewOf(agent, worker.threadId)
     const live = await viewOf(agent, worker.threadId)
@@ -348,6 +355,12 @@ describe('the live view of a worker', () => {
     expect(toolResultsOf(answer.events).join('')).toContain(
       `"pullRequest":"${PULL_REQUEST}","waits":[]`
     )
+  })
+})
+
+describe('the finished tasks of the live view', () => {
+  beforeAll(() => {
+    return openWorkerTestbed()
   })
 
   it('shows the tasks that finished in the last seven days with their outcome and their cost, in the live view and in the line of list_workers', async () => {
@@ -393,6 +406,13 @@ describe('the live view of a worker', () => {
 
     const outcome = await outcomeOf(agent, recent.threadId)
 
+    await expect
+      .poll(async () => {
+        const shown = await agent.viewWorkers()
+
+        return shown.length
+      })
+      .toBe(1)
     const views = await agent.viewWorkers()
     const live = await agent.inspectWorkers()
     const answer = await askOrchestrator(agent)
@@ -407,8 +427,14 @@ describe('the live view of a worker', () => {
       }
     ])
     expect(live).toStrictEqual(views)
+    const endedAt = Temporal.Instant.fromEpochMilliseconds(
+      Number(outcome?.changedAt)
+    ).toString()
     expect(toolResultsOf(answer.events).join('')).toContain(
-      `"phase":"finished","spentUsd":${outcome?.costUsd}`
+      `"liveCount":0,"workers":[],"finished":[{"name":"${recent.name}"`
+    )
+    expect(toolResultsOf(answer.events).join('')).toContain(
+      `"outcome":{"value":"flawed","endedAt":"${endedAt}"}`
     )
   })
 })

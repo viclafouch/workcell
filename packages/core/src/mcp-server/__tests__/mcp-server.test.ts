@@ -47,9 +47,18 @@ describe('the MCP server of the host', () => {
 
     expect(result.isError).toBeUndefined()
     expect(result.structuredContent).toMatchObject({
+      liveCount: 1,
       workers: [
-        { name: 'Alpha', repository: REPOSITORY, subject: 'login fix' }
+        {
+          name: 'Alpha',
+          repository: REPOSITORY,
+          subject: 'login fix',
+          phase: 'idle',
+          status: 'Asleep'
+        }
       ],
+      finished: [],
+      queue: [],
       you: { isAllowedStarter: true }
     })
     expect(agent.model.state.callCount).toBe(modelCalls)

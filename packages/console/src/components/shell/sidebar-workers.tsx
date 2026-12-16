@@ -10,8 +10,19 @@ import {
 import { StatusDot } from '#/components/worker/status-dot.tsx'
 import { statusOfWorker } from '#/constants/worker-status.ts'
 
+type MenuWorker = Pick<
+  WorkerView,
+  | 'threadId'
+  | 'name'
+  | 'topic'
+  | 'phase'
+  | 'outcome'
+  | 'pullRequest'
+  | 'sandboxFailure'
+>
+
 type WorkerMenuItemProps = {
-  worker: WorkerView
+  worker: MenuWorker
   onNavigate: () => void
 }
 
@@ -53,7 +64,7 @@ const WorkerMenuItem = ({ worker, onNavigate }: WorkerMenuItemProps) => {
 
 type SidebarWorkerGroupProps = {
   label: string
-  workers: readonly WorkerView[] | undefined
+  workers: readonly MenuWorker[] | undefined
   onNavigate: () => void
 }
 

@@ -15,7 +15,6 @@ import { TimeAgo } from '#/components/time/time-ago.tsx'
 import { Tabs, TabsContent } from '#/components/ui/tabs.tsx'
 import {
   checksSummaryOf,
-  checkTotalOf,
   MERGE_QUEUE_ENTRY_STATES,
   MERGE_STATUSES
 } from '#/constants/pull-request-status.ts'
@@ -283,9 +282,7 @@ export const PullRequestArticle = ({
             className="w-auto min-w-0 flex-1"
           >
             <PanelTab value="summary">Summary</PanelTab>
-            <PanelTab value="checks" count={checkTotalOf(checkCounts)}>
-              Checks
-            </PanelTab>
+            <PanelTab value="checks">Checks</PanelTab>
             <PanelTab value="files" count={fileCount}>
               Files
             </PanelTab>

@@ -31,11 +31,13 @@ import type {
 import {
   createSetupSessions,
   endedSetup,
+  labelledStep,
   openWithRetry,
   setupSteps,
   untilStopped,
   type SandboxSetupStepState,
   type SetupAttempt,
+  type SetupLabels,
   type StepLog
 } from './sandbox-setup.ts'
 import { destroySandboxesUnderKeys, sandboxKeyOf } from './stop-sandboxes.ts'
@@ -169,6 +171,7 @@ function prebuildWaitOf(
 
 type CreateFreshParams = {
   sandbox: SandboxDefinition
+  setupLabels: SetupLabels | undefined
   waitForPrebuild: PrebuildWait | null
   run: RunContext
   attempt: SetupAttempt
@@ -179,6 +182,7 @@ type CreateFreshParams = {
 
 async function createFresh({
   sandbox,
+  setupLabels,
   waitForPrebuild,
   run,
   attempt: { steps, signal },
@@ -196,7 +200,9 @@ async function createFresh({
     runId: run.runId,
     store: instances,
     signal,
-    onStep: steps.start
+    onStep: (step) => {
+      steps.start(labelledStep(step, setupLabels))
+    }
   })
   const saved = await changes.load(run.threadId)
 
@@ -258,6 +264,7 @@ export function createWorkerSandbox({
       live ??
       (await createFresh({
         sandbox,
+        setupLabels: repositorySandbox.setupLabels,
         waitForPrebuild: prebuildWaitOf(repositorySandbox, prebuildReady, run),
         run,
         attempt,
@@ -489,6 +496,7 @@ export function createWorkerSandbox({
   return {
     workspace,
     plugin: setupSessions.plugin,
+    onSetupChange: setupSessions.onSetupChange,
     branchPlugin,
     rebind,
     save,

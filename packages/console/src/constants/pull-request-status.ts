@@ -19,7 +19,7 @@ import type {
   PullRequestMergeStatus,
   PullRequestReviewState
 } from '@workcell/core'
-import { formatCount } from '#/lib/count-words.ts'
+import { formatCount, formatOrdinal } from '#/lib/count-words.ts'
 
 export type Signal = 'success' | 'danger' | 'attention' | 'done' | 'neutral'
 
@@ -154,16 +154,58 @@ const checksSignalOf = (counts: PullRequestCheckCounts): Signal => {
   return counts.success > 0 ? 'success' : 'neutral'
 }
 
-export const checksSummaryOf = (counts: PullRequestCheckCounts): SignalLook => {
-  const total = checkTotalOf(counts)
+const CHECK_VERDICTS = {
+  danger: 'Checks failed',
+  attention: 'Checks running',
+  success: 'Checks passed',
+  done: 'Checks passed',
+  neutral: 'No checks reported'
+} as const satisfies Record<Signal, string>
 
-  if (total === 0) {
-    return { signal: 'neutral', label: 'No checks reported' }
+export const checksSummaryOf = (counts: PullRequestCheckCounts): SignalLook => {
+  const signal = checksSignalOf(counts)
+
+  return { signal, label: CHECK_VERDICTS[signal] }
+}
+
+export type PullRequestVerdict = {
+  stateKey: PullRequestStateKey
+  signal: Signal
+  detail?: string
+  hasRunningChecks: boolean
+}
+
+export const pullRequestVerdictOf = (
+  pullRequest: Pick<
+    PullRequestDetails,
+    'state' | 'mergeQueueEntry' | 'checkCounts'
+  >
+): PullRequestVerdict => {
+  const stateKey = pullRequestStateKeyOf(pullRequest)
+  const { mergeQueueEntry, checkCounts } = pullRequest
+  const hasRunningChecks = checkCounts.pending > 0
+
+  if (stateKey === 'merged' || stateKey === 'closed') {
+    return { stateKey, hasRunningChecks, signal: 'done' }
   }
 
+  if (stateKey === 'queued' && mergeQueueEntry !== undefined) {
+    const { signal } = MERGE_QUEUE_ENTRY_STATES[mergeQueueEntry.state]
+
+    return {
+      stateKey,
+      hasRunningChecks,
+      signal: signal === 'neutral' ? 'attention' : signal,
+      detail: `${formatOrdinal(mergeQueueEntry.position)} in line`
+    }
+  }
+
+  const checks = checksSummaryOf(checkCounts)
+
   return {
-    signal: checksSignalOf(counts),
-    label:
-      counts.success === total ? 'All checks passed' : checkCountLineOf(counts)
+    stateKey,
+    hasRunningChecks,
+    signal: checks.signal,
+    detail: checks.label
   }
 }

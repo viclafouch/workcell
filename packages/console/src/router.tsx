@@ -4,7 +4,7 @@ import { createRouter } from '@tanstack/react-router'
 import { DefaultPending } from '#/components/app/default-pending.tsx'
 import { NotFound } from '#/components/app/not-found.tsx'
 import { RouteError } from '#/components/app/route-error.tsx'
-import { createHostConnection } from '#/lib/host-connection.ts'
+import { hostConnection } from '#/stores/board.ts'
 import { routeTree } from './routeTree.gen.ts'
 
 const QUERY_STALE_TIME_MS = 30_000
@@ -23,7 +23,7 @@ export const getRouter = () => {
 
   return createRouter({
     routeTree,
-    context: { queryClient, hostConnection: createHostConnection() },
+    context: { queryClient, hostConnection },
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
     defaultStructuralSharing: true,

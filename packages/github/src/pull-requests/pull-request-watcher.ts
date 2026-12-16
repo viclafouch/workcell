@@ -39,7 +39,7 @@ export type WatchedWorker = {
   branch?: string
   pullRequest?: string
   pullRequestRevision?: unknown
-  redCommits?: unknown
+  redRounds?: unknown
   hostMerge?: unknown
   mergeRefusal?: unknown
   starterId?: string
@@ -66,10 +66,10 @@ type WorkerOnABranch = WatchedWorker & { branch: string }
 
 const changedRepositorySchema = z.object({ repository: z.string() })
 
-const redCommitsSchema = z.array(z.string())
+const redRoundsSchema = z.array(z.string())
 
-function redCommitsOf({ redCommits }: WatchedWorker) {
-  return redCommitsSchema.safeParse(redCommits).data ?? []
+function redRoundsOf({ redRounds }: WatchedWorker) {
+  return redRoundsSchema.safeParse(redRounds).data ?? []
 }
 
 const PULL_REQUEST_PATH = /\/pull\/(?<number>\d+)$/u
@@ -393,28 +393,28 @@ export function createPullRequestWatcher({
     }
   }
 
-  const recordRedCommit = async (
+  const recordRedRound = async (
     worker: WatchedWorker,
-    { redCommit }: PullRequestEvent
+    { redRound }: PullRequestEvent
   ) => {
     const { threadId } = worker
-    const redCommits = redCommitsOf(worker)
+    const redRounds = redRoundsOf(worker)
 
-    if (redCommit === undefined || redCommits.includes(redCommit)) {
+    if (redRound === undefined || redRounds.includes(redRound)) {
       return true
     }
 
     try {
       await updateWorker({
         threadId,
-        metadata: { redCommits: [...redCommits, redCommit] }
+        metadata: { redRounds: [...redRounds, redRound] }
       })
 
       return true
     } catch (error) {
       logger.error(
-        { threadId, redCommit, error },
-        'red commit not recorded: the next poll records it again'
+        { threadId, redRound, error },
+        'red round not recorded: the next poll records it again'
       )
 
       return false
@@ -477,12 +477,12 @@ export function createPullRequestWatcher({
       isAfterAGo: mergeAfterAGo.includes(worker.repository),
       mergeRefusal: mergeMetadata?.mergeRefusal,
       starterId: worker.starterId,
-      redCommits:
+      redRounds:
         maxRedRounds === undefined
           ? undefined
           : {
               max: maxRedRounds,
-              recorded: redCommitsOf(worker)
+              recorded: redRoundsOf(worker)
             }
     })
 
@@ -492,7 +492,7 @@ export function createPullRequestWatcher({
       const isSent =
         sentInputIds.has(event.inputId) ||
         // oxlint-disable-next-line no-await-in-loop -- the events of a pull request reach the worker in order
-        ((await recordRedCommit(worker, event)) &&
+        ((await recordRedRound(worker, event)) &&
           // oxlint-disable-next-line no-await-in-loop -- the red round is recorded before its event reaches the worker
           (await send(worker.threadId, pullRequest.url, event)))
 

@@ -31,6 +31,8 @@ export const SUBAGENT_TEXT = {
   description:
     'Run one task in a fresh context, such as one axis of a review that a skill asks for: the subagent reads the task you write and nothing else of this conversation, works with your tools in your sandbox, except finish_task and question, and its answer comes back as the result. Call it several times in one turn to run tasks in parallel.',
   task: 'The whole task, self-contained: what to do, the commands, files and rules it needs, and what to answer. The subagent sees only this text.',
+  skill:
+    'The skill whose procedure asked for this subagent, such as the review skill of the project. Leave it out for a task of your own.',
   noTurn:
     'The subagent stopped: the host restarted, and the tools of your turn are gone. Call it again.'
 }
@@ -49,7 +51,7 @@ export function successWithAPullRequestRefusal(pullRequest: string) {
 }
 
 export function reviewFirstRefusal(skill: string) {
-  return `The project requires its review before a pull request: load the skill ${skill} with load_skill, run it on your changes, apply its findings, then open the pull request.`
+  return `The project requires its review before a pull request: load the skill ${skill} with load_skill, run its review on your changes in subagents as it says, each called with skill set to ${skill}, apply its findings, then open the pull request. A review you run yourself, with no such subagent, does not count.`
 }
 
 export function budgetAnswerPrompt(question: string, answer: string) {

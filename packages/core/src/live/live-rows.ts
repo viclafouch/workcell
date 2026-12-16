@@ -11,6 +11,53 @@ type SyncParams<Row extends object> = Parameters<
   SyncConfig<Row, string>['sync']
 >[0]
 
+export type RowsChange<Row> =
+  | { type: 'snapshot'; rows: readonly Row[] }
+  | { type: 'upsert'; row: Row }
+  | { type: 'delete'; key: string }
+
+type RowsWriter<Row extends object> = Pick<
+  SyncParams<Row>,
+  'begin' | 'write' | 'commit' | 'markReady' | 'collection'
+>
+
+export function applyRowsChange<Row extends object>(
+  { begin, write, commit, markReady, collection }: RowsWriter<Row>,
+  change: RowsChange<Row>
+) {
+  if (change.type === 'snapshot') {
+    begin({ snapshot: true })
+
+    for (const row of change.rows) {
+      write({ type: 'insert', value: row })
+    }
+
+    void commit()
+    markReady()
+
+    return
+  }
+
+  if (change.type === 'delete' && !collection.has(change.key)) {
+    return
+  }
+
+  begin()
+
+  if (change.type === 'upsert') {
+    write({
+      type: collection.has(collection.getKeyFromItem(change.row))
+        ? 'update'
+        : 'insert',
+      value: change.row
+    })
+  } else {
+    write({ type: 'delete', key: change.key })
+  }
+
+  void commit()
+}
+
 export type LiveRows<Row extends object> = {
   rows: Pick<
     Collection<Row, string>,
@@ -71,28 +118,14 @@ export function createLiveRows<Row extends object>({
       return
     }
 
-    writer.begin({ snapshot: true })
-
-    for (const row of next) {
-      writer.write({ type: 'insert', value: row })
-    }
-
-    void writer.commit()
-    writer.markReady()
+    applyRowsChange(writer, { type: 'snapshot', rows: next })
     failure.set(null)
   }
 
   const upsert = (row: Row) => {
-    if (writer === null) {
-      return
+    if (writer !== null) {
+      applyRowsChange(writer, { type: 'upsert', row })
     }
-
-    writer.begin()
-    writer.write({
-      type: rows.has(getKey(row)) ? 'update' : 'insert',
-      value: row
-    })
-    void writer.commit()
   }
 
   const live: LiveRows<Row> = { rows, failure }

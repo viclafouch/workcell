@@ -7,7 +7,6 @@ import { WorkerAvatar } from '#/components/worker/worker-avatar.tsx'
 import { statusOfWorker } from '#/constants/worker-status.ts'
 import { useWorkerTicket } from '#/hooks/use-worker-ticket.ts'
 import { useBoardWorker } from '#/hooks/use-workers.ts'
-import { threadIdsIn } from '#/lib/board-order.ts'
 import { formatUsd } from '#/lib/money.ts'
 import {
   BoardCard,
@@ -80,26 +79,22 @@ const DoneCardOf = ({ threadId }: DoneCardOfProps) => {
 }
 
 type BoardDoneColumnProps = {
-  workers: readonly BoardWorker[]
-  shownThreadIds: string
+  workers: readonly Pick<BoardWorker, 'threadId'>[]
+  totals: { count: number; spentUsd: number }
   finishedDays: number
 }
 
 export const BoardDoneColumn = ({
   workers,
-  shownThreadIds,
+  totals,
   finishedDays
 }: BoardDoneColumnProps) => {
-  const spentUsd = workers.reduce((total, worker) => {
-    return total + worker.spentUsd
-  }, 0)
-
   return (
     <BoardColumn
       id="board-done"
       icon={CircleCheckIcon}
       title={`Done in ${finishedDays} days`}
-      count={`${workers.length}, ${formatUsd(spentUsd)}`}
+      count={`${totals.count}, ${formatUsd(totals.spentUsd)}`}
       footer={
         <BoardColumnLink to="/numbers" search={{ period: '30d' }}>
           All in Numbers
@@ -112,7 +107,7 @@ export const BoardDoneColumn = ({
         </BoardColumnEmpty>
       ) : (
         <ul aria-label="Tasks done lately" className="flex flex-col gap-2">
-          {threadIdsIn(shownThreadIds).map((threadId) => {
+          {workers.map(({ threadId }) => {
             return (
               <BoardCardMotion key={threadId} threadId={threadId}>
                 <DoneCardOf threadId={threadId} />

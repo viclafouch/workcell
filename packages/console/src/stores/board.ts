@@ -1,11 +1,9 @@
 import { AsyncRetryer } from '@tanstack/pacer'
-import {
-  createCollection,
-  type Collection,
-  type SyncConfig
-} from '@tanstack/react-db'
+import { createCollection, type Collection } from '@tanstack/react-db'
 import { createIsomorphicFn } from '@tanstack/react-start'
 import type { QueueRow, TicketDetails } from '@workcell/core'
+import { applyRowsChange, type RowsChange } from '@workcell/core/client'
+import { createHostConnection } from '#/lib/host-connection.ts'
 import {
   followBoard,
   type BoardMessage,
@@ -18,15 +16,6 @@ const FIRST_RECONNECT_DELAY_MS = 1000
 const LONGEST_RECONNECT_DELAY_MS = 10_000
 
 type RowsName = BoardMessage['collection']
-
-type SyncParams<Row extends object> = Parameters<
-  SyncConfig<Row, string>['sync']
->[0]
-
-type RowsChange<Row> =
-  | { type: 'snapshot'; rows: Row[] }
-  | { type: 'upsert'; row: Row }
-  | { type: 'delete'; key: string }
 
 type RowsWriter = {
   show: (message: BoardMessage) => void
@@ -42,64 +31,47 @@ class BoardClosedError extends Error {
 
 const writers = new Map<RowsName, RowsWriter>()
 
-const showRows = <Row extends object>(
-  {
-    begin,
-    write,
-    commit,
-    markReady,
-    reportHealthy,
-    collection
-  }: SyncParams<Row>,
-  change: RowsChange<Row>
-) => {
-  if (change.type === 'snapshot') {
-    begin({ snapshot: true })
+export const hostConnection = createHostConnection()
 
-    for (const row of change.rows) {
-      write({ type: 'insert', value: row })
+const markLost = () => {
+  hostConnection.set(hostConnection.get() === 'open' ? 'reconnecting' : 'lost')
+}
+
+const showMessage = (message: BoardMessage) => {
+  if (message.collection === 'build') {
+    if (message.buildId !== __CONSOLE_BUILD_ID__) {
+      window.location.reload()
     }
 
-    void commit()
-    markReady()
-    reportHealthy()
+    hostConnection.set('open')
 
     return
   }
 
-  begin()
-
-  if (change.type === 'upsert') {
-    const key = collection.getKeyFromItem(change.row)
-    write({
-      type: collection.has(key) ? 'update' : 'insert',
-      value: change.row
-    })
-  } else if (collection.has(change.key)) {
-    write({ type: 'delete', key: change.key })
-  }
-
-  void commit()
-}
-
-const showMessage = (message: BoardMessage) => {
   writers.get(message.collection)?.show(message)
 }
 
 const reportLost = (error: unknown) => {
+  markLost()
+
   for (const writer of writers.values()) {
     writer.reportLost(error)
   }
 }
 
 const followOnce = async (signal: AbortSignal) => {
-  const retryer = new AsyncRetryer(followBoard, {
-    maxAttempts: Infinity,
-    baseWait: FIRST_RECONNECT_DELAY_MS,
-    maxWait: LONGEST_RECONNECT_DELAY_MS,
-    throwOnError: false,
-    onError: reportLost
-  })
+  const retryer = new AsyncRetryer(
+    () => {
+      return followBoard({ signal })
+    },
+    {
+      maxAttempts: Infinity,
+      baseWait: FIRST_RECONNECT_DELAY_MS,
+      maxWait: LONGEST_RECONNECT_DELAY_MS,
+      throwOnError: false,
+      onError: reportLost
+    }
+  )
   const stopRetrying = () => {
     retryer.abort()
   }
@@ -107,13 +79,7 @@ const followOnce = async (signal: AbortSignal) => {
   const stream = await retryer.execute()
   signal.removeEventListener('abort', stopRetrying)
 
-  if (stream === undefined) {
-    return
-  }
-
-  if (signal.aborted) {
-    await stream.cancel()
-
+  if (stream === undefined || signal.aborted) {
     return
   }
 
@@ -186,7 +152,11 @@ const boardRows = <Row extends object>({
             const change = changeOf(message)
 
             if (change !== null) {
-              showRows(params, change)
+              applyRowsChange(params, change)
+
+              if (change.type === 'snapshot') {
+                params.reportHealthy()
+              }
             }
           },
           reportLost: (error) => {
