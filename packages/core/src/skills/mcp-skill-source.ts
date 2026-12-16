@@ -32,6 +32,7 @@ type LiveConnection = {
 export type McpSkillServer = {
   prefix: string
   server: StdioServerParameters | URL | (() => Transport)
+  repository?: string
 }
 
 type McpSkillSourceParams = McpSkillServer & {

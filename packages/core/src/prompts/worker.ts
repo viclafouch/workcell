@@ -18,7 +18,7 @@ export function shallowCloneFact(depth: number) {
 
 export const FINISH_TASK_TEXT = {
   description:
-    'End the task for good, only in the turn of a message where a person tells you to stop, or accepts work that opened no pull request. A task that needs no change, or names the wrong target, is a question for a person: ask whether to close it, retarget it or go on, then end your turn and wait for the answer. It posts your report when you give one, archives this worker and destroys its sandbox. Your turn ends right after it. Before you call it, if a tool, a skill or a limit got in your way during this task and you did not report it yet, report it once with send_feedback.',
+    'End the task for good, only in the turn of a message where a person tells you to stop, or accepts work that opened no pull request. A task that needs no change, or names the wrong target, is a question for a person: ask whether to close it, retarget it or go on, then end your turn and wait for the answer. It posts your report when you give one, archives this worker and destroys its sandbox. Your turn ends right after it. Before you call it, if a tool, a skill or a limit got in your way during this task and you did not report it yet, report it once with submit_feedback.',
   report:
     'A line in the thread, right under your last lines, that the person reads as any other line of yours: only what they have not read yet, such as the link of the pull request. Leave it out when your lines said it all, and the thread closes with no report.',
   outcome:

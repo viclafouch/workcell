@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import type { Client, Tool } from '@modelcontextprotocol/client'
+import { TOOL_ERROR_CODES } from '#/host/failure-codes.ts'
 import { mcpServerCard } from '#/mcp-server/server-card.ts'
-import { TOOL_ERROR_CODES } from '#/orchestrator/tool-errors.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
 import {
   openWorkers,

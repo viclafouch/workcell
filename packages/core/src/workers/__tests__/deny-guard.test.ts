@@ -9,7 +9,7 @@ import { runWorkerToolCall } from '#/testing/tool-call.ts'
 import { commandDenialItems } from '#/workers/deny-guard.ts'
 import { denyCommands } from '#/workers/permission-rules.ts'
 
-const RULE_DENIAL = 'A permission rule denies this tool.'
+const RULE_DENIAL = 'denied_by_rule: A permission rule denies this tool.'
 
 const SLOW_SUITE_REASON =
   'The slow suite runs in CI only: run vitest run in the folder of the package.'

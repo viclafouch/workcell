@@ -17,7 +17,9 @@ const reportNumbered = (index: number): FeedbackReport => {
     model: 'fake',
     threadId: 'thread-1',
     runId: 'run-1',
-    version: '0.0.0'
+    version: '0.0.0',
+    schemaVersion: 1,
+    fingerprint: 'fingerprint-of-the-report'
   }
 }
 

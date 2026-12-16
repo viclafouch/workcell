@@ -16,6 +16,8 @@ export {
   SchemaBehindError,
   SkillPrefixConflictError
 } from './workcell.ts'
+export { ScheduleConfigError } from './schedules/scheduled-work.ts'
+export type { Schedule } from './schedules/schedules.ts'
 export { StartRefusalError } from './host/start-refusal.ts'
 export { HOST_USER, workcellAccess } from './host/access.ts'
 export { mcpServerCard } from './mcp-server/server-card.ts'
@@ -35,7 +37,7 @@ export { joinCutOffAnswer, WORKER_DURABILITY } from './host/agent-durability.ts'
 export { startLoop } from './host/loop.ts'
 export {
   FEEDBACK_RECORD,
-  SEND_FEEDBACK,
+  SUBMIT_FEEDBACK,
   type DeliverFeedback,
   FEEDBACK_PLUGIN,
   type FeedbackOptions,

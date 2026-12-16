@@ -196,7 +196,9 @@ export const FIXTURE_FEEDBACK: FeedbackReport[] = [
     model: 'fake',
     threadId: 'worker-bravo-flaky-upload',
     runId: 'run-1',
-    version: '0.0.0'
+    version: '0.0.0',
+    schemaVersion: 1,
+    fingerprint: 'fingerprint-of-the-report'
   },
   {
     id: 'feedback-2',
@@ -211,7 +213,9 @@ export const FIXTURE_FEEDBACK: FeedbackReport[] = [
     model: 'fake',
     threadId: 'worker-echo-cache-key',
     runId: 'run-2',
-    version: '0.0.0'
+    version: '0.0.0',
+    schemaVersion: 1,
+    fingerprint: 'fingerprint-of-the-report'
   }
 ]
 

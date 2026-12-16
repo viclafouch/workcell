@@ -1,4 +1,4 @@
-import { TOOL_ERROR_CODES } from '#/orchestrator/tool-errors.ts'
+import { TOOL_ERROR_CODES } from '#/host/failure-codes.ts'
 
 export const MCP_SERVER_INSTRUCTIONS = [
   'This server drives the coding agents of a project: a bot that answers on its code and its work, and workers that each take one task to a merged pull request in a sandbox of their own.',

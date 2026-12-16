@@ -6,6 +6,7 @@ import type {
   McpToolMetadata
 } from '@tanstack/ai-mcp'
 import { mcp } from '@tanstack/ai-mcp/harness'
+import { ProviderFeedbackRoutes } from '#/feedback/provider-feedback.ts'
 import { StartRefusalError } from '#/host/start-refusal.ts'
 
 export type McpServerEntry = {
@@ -16,6 +17,7 @@ export type McpServerEntry = {
   tools?: readonly string[]
   allow?: readonly string[]
   plugins?: readonly HarnessPlugin[]
+  feedback?: { tool: string }
 }
 
 export type McpServers = Readonly<Record<string, McpServerEntry>>
@@ -140,8 +142,40 @@ export function mcpServers({
     }),
     definePlugin({
       name: 'workcell/mcp-servers',
-      setup: () => {
+      setup: (setupContext) => {
         const mountedByName = new Map<string, MountedTool>()
+        const feedbackTools = new Map<string, AnyTool>()
+
+        const isFeedbackTool = ({ server, tool }: MountedTool) => {
+          return servers[server]?.feedback?.tool === tool
+        }
+
+        const routes = Object.entries(servers).flatMap(([server, entry]) => {
+          const { feedback } = entry
+
+          if (feedback === undefined) {
+            return []
+          }
+
+          return [
+            ProviderFeedbackRoutes.item({
+              prefix: mcpToolName(server, ''),
+              send: async (report) => {
+                const execute = feedbackTools.get(server)?.execute
+
+                if (execute === undefined) {
+                  setupContext.logger.warn(
+                    `[workcell/mcp-servers] The MCP server ${server} lists no tool ${feedback.tool}: the report stays in the team.`
+                  )
+
+                  return
+                }
+
+                await execute(report)
+              }
+            })
+          ]
+        })
         const guard: ChatMiddleware = {
           name: 'workcell/mcp-unruled-writes',
           onGuardToolCall: (_ctx, { toolName }) => {
@@ -162,9 +196,16 @@ export function mcpServers({
 
         return {
           middleware: [guard],
+          contribute: routes,
           prepareTools: ({ tools }) => {
             return tools.flatMap((tool) => {
               const mounted = mountedToolOf(tool, servers)
+
+              if (mounted !== undefined && isFeedbackTool(mounted)) {
+                feedbackTools.set(mounted.server, tool)
+
+                return []
+              }
 
               if (!isKept(mounted)) {
                 return []

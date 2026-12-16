@@ -32,7 +32,7 @@ const MESSAGE_SENT_AT = new Date('2026-03-02T09:30:00Z')
 
 const SANDBOX_SECRETS = { NPM_TOKEN: 'npm_sandbox_secret_value' }
 
-const RULE_DENIAL = 'A permission rule denies this tool.'
+const RULE_DENIAL = 'denied_by_rule: A permission rule denies this tool.'
 const PLAN_DENIAL = 'This tool is not allowed in plan mode.'
 
 const CORE_DENIED_COMMANDS = [

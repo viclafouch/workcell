@@ -29,7 +29,7 @@ const OWN_PULL_REQUEST = 12
 
 const OTHER_PULL_REQUEST = 13
 
-const RULE_DENIAL = 'A permission rule denies this tool.'
+const RULE_DENIAL = 'denied_by_rule: A permission rule denies this tool.'
 
 const PLAN_DENIAL = 'This tool is not allowed in plan mode.'
 

@@ -44,7 +44,15 @@ const IMPACT_STATUSES = {
     label: 'Slowed it down',
     hint: 'The agent went on, slower.'
   }
-} as const satisfies Record<FeedbackReport['impact'], WorkerStatus>
+} as const satisfies Record<NonNullable<FeedbackReport['impact']>, WorkerStatus>
+
+type ImpactPillProps = Pick<FeedbackReport, 'impact'>
+
+const ImpactPill = ({ impact }: ImpactPillProps) => {
+  return impact === undefined ? null : (
+    <StatusPill status={IMPACT_STATUSES[impact]} />
+  )
+}
 
 type FeedbackItemProps = {
   report: FeedbackReport
@@ -65,7 +73,7 @@ export const FeedbackItem = ({
         <Hint label={KIND_HINTS[report.kind]}>
           <Badge variant="secondary">{KIND_LABELS[report.kind]}</Badge>
         </Hint>
-        <StatusPill status={IMPACT_STATUSES[report.impact]} />
+        <ImpactPill impact={report.impact} />
         {report.tool === undefined ? null : (
           <Hint label="The tool it reports on">
             <Badge variant="outline" className="font-mono">

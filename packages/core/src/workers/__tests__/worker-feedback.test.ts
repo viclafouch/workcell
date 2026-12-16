@@ -25,7 +25,7 @@ describe('the recent feedback of a host', () => {
     await runWorkerThenStop(
       url,
       [
-        { toolCalls: [{ name: 'send_feedback', input: REPORT }] },
+        { toolCalls: [{ name: 'submit_feedback', input: REPORT }] },
         { text: 'Done.' }
       ],
       { repository: REPOSITORY, task: 'Read the deploy logs.' }

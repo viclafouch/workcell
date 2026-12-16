@@ -9,7 +9,7 @@ const TRUNCATED_TOOL_RESULT =
   'The answer was cut off at the output limit before this tool call was complete. The call did not run.'
 
 const INTERRUPTED_TOOL_RESULT =
-  'The tool may or may not have run. Check before you retry. A send_feedback report that a host restart cut is never sent again.'
+  'The tool may or may not have run. Check before you retry. A submit_feedback report that a host restart cut is never sent again.'
 
 const CUT_OFF_TAIL_MESSAGES = 3
 
