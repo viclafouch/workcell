@@ -1,4 +1,5 @@
 import type { WorkerView } from '@workcell/core'
+import { WORKER_PHASES } from '@workcell/core/client'
 
 export type StatusTone = 'running' | 'waiting' | 'success' | 'failed' | 'idle'
 
@@ -12,43 +13,38 @@ export type WorkerStatus = {
   hint: string
 }
 
-const PHASE_STATUSES = {
-  setup: {
-    tone: 'running',
-    label: 'Setting up',
-    hint: 'Its sandbox starts: the repository is cloned and its tools are installed.'
-  },
-  queued: {
-    tone: 'idle',
-    label: 'Queued',
-    hint: 'It waits for a free slot: the host runs a few turns at once.'
-  },
-  model: {
-    tone: 'running',
-    label: 'Thinking',
-    hint: 'The model writes its next step.'
-  },
-  tool: {
-    tone: 'running',
-    label: 'Running',
-    hint: 'It runs a command or edits a file in its sandbox.'
-  },
-  waiting: {
-    tone: 'waiting',
-    label: 'Waits for you',
-    hint: 'It stopped to ask a person. Answer it in the chat.'
-  },
-  idle: {
-    tone: 'idle',
-    label: 'Asleep',
-    hint: 'No turn runs. It costs nothing, and wakes up on the next message or event.'
-  },
-  finished: {
-    tone: 'idle',
-    label: 'Finished',
-    hint: 'Its task ended.'
-  }
-} as const satisfies Record<Phase, WorkerStatus>
+const PHASE_TONES = {
+  setup: 'running',
+  queued: 'idle',
+  model: 'running',
+  tool: 'running',
+  waiting: 'waiting',
+  idle: 'idle',
+  finished: 'idle'
+} as const satisfies Record<Phase, StatusTone>
+
+export const phasesOfTone = (tone: StatusTone) => {
+  return Object.entries(PHASE_TONES).flatMap(([phase, phaseTone]) => {
+    return phaseTone === tone ? [phase] : []
+  })
+}
+
+const RESTING_PHASES = new Set<Phase>(['idle', 'finished'])
+
+export const matchIsActivePhase = (phase: Phase) => {
+  return !RESTING_PHASES.has(phase)
+}
+
+export const matchIsSandboxFailed = ({
+  phase,
+  sandboxFailure
+}: Pick<WorkerView, 'phase' | 'sandboxFailure'>) => {
+  return sandboxFailure !== undefined && phase === 'idle'
+}
+
+const phaseStatusOf = (phase: Phase): WorkerStatus => {
+  return { tone: PHASE_TONES[phase], ...WORKER_PHASES[phase] }
+}
 
 export const OUTCOME_STATUSES = {
   success: {
@@ -122,11 +118,15 @@ export const statusOfWorker = ({
   outcome,
   pullRequest,
   sandboxFailure
-}: WorkerView): WorkerStatus => {
+}: Pick<
+  WorkerView,
+  'phase' | 'outcome' | 'pullRequest' | 'sandboxFailure'
+>): WorkerStatus => {
   if (outcome === undefined) {
-    return sandboxFailure !== undefined && phase === 'idle'
+    return sandboxFailure !== undefined &&
+      matchIsSandboxFailed({ phase, sandboxFailure })
       ? sandboxFailedStatus(sandboxFailure)
-      : PHASE_STATUSES[phase]
+      : phaseStatusOf(phase)
   }
 
   const status = (
@@ -142,39 +142,4 @@ export const statusOfWorker = ({
 
 export const matchIsLiveTone = (tone: StatusTone) => {
   return tone === 'running'
-}
-
-const ATTENTION_ORDER = {
-  failed: 0,
-  waiting: 1,
-  running: 2,
-  idle: 3,
-  success: 4
-} as const satisfies Record<StatusTone, number>
-
-export const matchIsUnfinished = ({ phase }: Pick<WorkerView, 'phase'>) => {
-  return phase !== 'finished'
-}
-
-export const sortByLatestEnd = <Worker extends WorkerView>(
-  workers: readonly Worker[]
-) => {
-  return workers.toSorted((left, right) => {
-    return (
-      (right.outcome?.changedAt ?? right.startedAt) -
-      (left.outcome?.changedAt ?? left.startedAt)
-    )
-  })
-}
-
-export const sortByAttention = <Worker extends WorkerView>(
-  workers: readonly Worker[]
-) => {
-  return workers.toSorted((left, right) => {
-    return (
-      ATTENTION_ORDER[statusOfWorker(left).tone] -
-        ATTENTION_ORDER[statusOfWorker(right).tone] ||
-      right.startedAt - left.startedAt
-    )
-  })
 }

@@ -32,13 +32,13 @@ async function pushToOrigin(origin: SandboxHandle, file: string) {
 }
 
 async function runMaintenance(worker: SandboxHandle, home: string) {
-  const setup = maintenanceSetup({
+  const { commands } = maintenanceSetup({
     ref: 'dev',
     lockfile: 'app.lock',
     install: `echo installed >> "${home}/${INSTALLS_FILE}"`
   })
 
-  for (const command of setup) {
+  for (const command of commands) {
     // oxlint-disable-next-line no-await-in-loop -- the setup commands run in order
     await execInWorkspace(worker, `HOME="${home}" && export HOME && ${command}`)
   }

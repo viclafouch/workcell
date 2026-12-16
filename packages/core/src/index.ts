@@ -209,6 +209,7 @@ export {
   isPastItsUsualLength,
   runningSetupStepOf,
   WorkerSandboxSetup,
+  type SandboxSetupRun,
   type SandboxSetupState,
   type SandboxSetupStepState,
   type StepLimitsMs,

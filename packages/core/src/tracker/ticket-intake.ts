@@ -83,16 +83,6 @@ export function createTicketIntake({
   const ticketReads = new Map<string, Promise<TicketDetails | null>>()
   tickets.replace([])
 
-  const blockerOf = (ticket: IntakeTicket) => {
-    const failure = failedStarts.get(ticket.inputId)
-
-    if (failure !== undefined) {
-      return `Its worker failed to start, and the host tries again at its next start: ${failure}`
-    }
-
-    return 'blocker' in ticket ? ticket.blocker : undefined
-  }
-
   const keepNewestTickets = (read: readonly IntakeTicket[]) => {
     for (const { ticket } of read) {
       const known = tickets.live.rows.get(ticket.key)
@@ -130,7 +120,14 @@ export function createTicketIntake({
           return !started.has(inputId)
         })
         .map((ticket, place) => {
-          return { ...ticket.ticket, blocker: blockerOf(ticket), place }
+          const failure = failedStarts.get(ticket.inputId)
+
+          return {
+            ...ticket.ticket,
+            ...('blocker' in ticket && { blocker: ticket.blocker }),
+            ...(failure !== undefined && { startFailure: failure }),
+            place
+          }
         })
     )
   }
@@ -195,9 +192,7 @@ export function createTicketIntake({
     const untaken = await untakenTickets({ withStarted })
     const started = new Set<string>()
     const startable = untaken.flatMap((ticket) => {
-      return 'start' in ticket && blockerOf(ticket) === undefined
-        ? [{ ticket, start: ticket.start }]
-        : []
+      return 'start' in ticket ? [{ ticket, start: ticket.start }] : []
     })
 
     try {
@@ -226,6 +221,7 @@ export function createTicketIntake({
         // oxlint-disable-next-line no-await-in-loop -- the tickets start one at a time, in the order of the queue
         const isNew = await startTicket(ticket, start)
         started.add(ticket.inputId)
+        failedStarts.delete(ticket.inputId)
 
         if (isNew) {
           freePlaces -= 1
@@ -241,7 +237,7 @@ export function createTicketIntake({
         )
         logger.error(
           { ticket: ticket.ticket.key, error },
-          'ticket not taken: it keeps its state, and the host tries it again at its next start'
+          'ticket not taken: it keeps its state, and the host tries it again at its next poll'
         )
       }
     }
@@ -295,7 +291,7 @@ export function createTicketIntake({
 
         // oxlint-disable-next-line no-await-in-loop -- the poll waits for the next interval, or for a place that frees
         await Promise.race(
-          end === 'full' || pollIntervalMs === undefined
+          pollIntervalMs === undefined
             ? [placeFreed.promise]
             : [
                 placeFreed.promise,

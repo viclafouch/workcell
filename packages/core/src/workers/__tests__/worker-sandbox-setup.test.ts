@@ -78,7 +78,7 @@ function stepLine(
   return { message, step, commands, timed, failed }
 }
 
-function stepsOf(setup: SandboxSetupState | undefined) {
+function stepsOf(setup: Pick<SandboxSetupState, 'steps'> | undefined) {
   return (setup?.steps ?? []).map(({ step, commands }) => {
     return commands === undefined ? { step } : { step, commands }
   })
@@ -346,5 +346,60 @@ describe('the setup of a worker sandbox', () => {
     expect(view?.outcome?.value).toBe('blocked')
     expect(view?.outcome?.cause).toContain('setup')
     expect(view?.outcome?.cause).toContain('exit 3')
+  })
+})
+
+describe('the setup history of a worker sandbox', () => {
+  let origin: Awaited<ReturnType<typeof createOrigin>>
+
+  beforeAll(() => {
+    return openWorkerTestbed()
+  })
+
+  beforeEach(async () => {
+    origin = await createOrigin()
+
+    return async () => {
+      await origin.destroy()
+    }
+  })
+
+  it('keeps the steps of its first setup once a wake after a host restart binds its sandbox again', async () => {
+    const url = await createMigratedDatabase()
+    const options = { originUrl: origin.url, setup: ['true'] }
+    const first = await openWorkers(url, [{ text: 'Done.' }], options)
+    const worker = await first.workers.startWorker({
+      starter: TEST_STARTER,
+      repository: REPOSITORY,
+      task: 'Say done.'
+    })
+    await worker.firstTurn
+    await first.crash()
+
+    const recorded = recordSetupEvents()
+    await using restarted = await openWorkers(url, [{ text: 'Done again.' }], {
+      ...options,
+      plugins: [recorded.plugin]
+    })
+    await restarted.workers.messageWorker({
+      threadId: worker.threadId,
+      sender: TEST_STARTER,
+      inputId: 'slack:wake:1',
+      message: 'Say it again.'
+    })
+    await expect
+      .poll(() => {
+        return recorded.events.at(-1)?.earlierRuns?.length
+      })
+      .toBe(1)
+
+    const latest = recorded.events.at(-1)
+    expect(stepsOf(latest?.earlierRuns?.[0])).toStrictEqual([
+      { step: 'create' },
+      { step: 'clone' },
+      { step: 'setup', commands: ['true'] },
+      { step: 'bind' }
+    ])
+    expect(stepsOf(latest)).toStrictEqual([{ step: 'bind' }])
   })
 })

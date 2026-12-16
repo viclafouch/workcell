@@ -64,7 +64,7 @@ describe('the ways in of the orchestrator', () => {
     await using agent = await openWorkers(
       url,
       routedResponses([
-        recordSystemPromptsThen(systemPrompts, callTool('list_queue', {})),
+        recordSystemPromptsThen(systemPrompts, callTool('list_workers', {})),
         { text: 'acme/app#12 comes next.' }
       ])
     )
@@ -76,7 +76,7 @@ describe('the ways in of the orchestrator', () => {
 
     expect(systemPrompts.join('\n')).toContain(TRACKER_WAY_IN.fact)
     expect(toolResultsOf(answer.events).join('\n')).toContain(
-      'acme/app#12 "Fix the login" waits in the queue of Tracker.'
+      '"queue":[{"tracker":"Tracker","key":"acme/app#12","title":"Fix the login"'
     )
   })
 

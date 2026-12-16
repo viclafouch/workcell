@@ -1,5 +1,6 @@
 import { CircleSlashIcon, ExternalLinkIcon } from 'lucide-react'
 import type { QueuedTicket } from '@workcell/core'
+import { TicketCause } from '#/components/queue/ticket-cause.tsx'
 import { PersonLine } from '#/components/ticket/person-line.tsx'
 import { TicketLabelChip } from '#/components/ticket/ticket-label.tsx'
 import { Badge } from '#/components/ui/badge.tsx'
@@ -7,7 +8,6 @@ import {
   Item,
   ItemActions,
   ItemContent,
-  ItemDescription,
   ItemMedia,
   ItemTitle
 } from '#/components/ui/item.tsx'
@@ -20,8 +20,17 @@ type QueuedTicketItemProps = {
 }
 
 export const QueuedTicketItem = ({ ticket, rank }: QueuedTicketItemProps) => {
-  const { key, title, url, state, labels, assignees, priority, blocker } =
-    ticket
+  const {
+    key,
+    title,
+    url,
+    state,
+    labels,
+    assignees,
+    priority,
+    blocker,
+    startFailure
+  } = ticket
   const hiddenLabels = labels.length - SHOWN_LABELS
 
   return (
@@ -80,14 +89,11 @@ export const QueuedTicketItem = ({ ticket, rank }: QueuedTicketItemProps) => {
             return <PersonLine key={name} name={name} avatarUrl={avatarUrl} />
           })}
         </span>
-        {blocker === undefined ? null : (
-          <ItemDescription
-            data-status="failed"
-            className="line-clamp-none text-status"
-          >
-            {blocker}
-          </ItemDescription>
-        )}
+        <TicketCause
+          blocker={blocker}
+          startFailure={startFailure}
+          className="text-sm"
+        />
       </ItemContent>
       <ItemActions className="self-start pt-0.5 text-muted-foreground">
         <ExternalLinkIcon aria-hidden className="size-4" />

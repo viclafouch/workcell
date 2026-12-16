@@ -9,8 +9,10 @@ import { InMemoryLockStore } from '@tanstack/ai/locks'
 import { HOST_USER } from '#/host/access.ts'
 import { refusalOf, type IsStarter } from '#/host/allowed-senders.ts'
 import { logMcpServerChanges } from '#/host/mcp-server-log.ts'
+import { hostInputId } from '#/inputs/host-input.ts'
 import type { MessageReader } from '#/inputs/message-files.ts'
 import type { TaskEnd, WorkerMetadata } from '#/session/metadata.ts'
+import type { ServesSkill } from '#/skills/served-skills.ts'
 import type { WorkerHarness } from './harness.ts'
 import {
   recordIntervention,
@@ -18,6 +20,7 @@ import {
   type RecordInterventionParams
 } from './interventions.ts'
 import type { WorkerLifecycle, WorkerLogger } from './lifecycle.ts'
+import { whenCommandListed } from './listed-command.ts'
 import {
   listedWorkerOf,
   trackWorkerChanges,
@@ -54,6 +57,7 @@ type WorkersOptions = {
   readMessage: MessageReader
   capacity: number
   model: string
+  servesSkill: ServesSkill
   onWorkerStart?: OnWorkerStart
 }
 
@@ -294,6 +298,25 @@ async function finishIdleWorker(
   return true
 }
 
+async function sendFirstInput(
+  session: HarnessSession,
+  {
+    task,
+    entrySkill,
+    inputId
+  }: Pick<WorkerTask, 'task' | 'entrySkill' | 'inputId'>,
+  servesSkill: ServesSkill
+) {
+  if (entrySkill === undefined) {
+    await session.send(task, { inputId }).receipt
+
+    return
+  }
+
+  await whenCommandListed(session, entrySkill, servesSkill)
+  await session.runCommand({ name: entrySkill, input: task, inputId })
+}
+
 export function createWorkers({
   host,
   harness,
@@ -306,6 +329,7 @@ export function createWorkers({
   readMessage,
   capacity,
   model,
+  servesSkill,
   onWorkerStart = noStartMetadata
 }: WorkersOptions) {
   const locks = new InMemoryLockStore()
@@ -424,9 +448,7 @@ export function createWorkers({
 
     try {
       await session.setPluginSetting({ key: 'mode', value: permissionMode })
-      await (entrySkill === undefined
-        ? session.send(task, { inputId }).receipt
-        : session.runCommand({ name: entrySkill, input: task, inputId }))
+      await sendFirstInput(session, { task, entrySkill, inputId }, servesSkill)
     } catch (error) {
       await session.close()
       await host.sessions.delete({ user: HOST_USER, threadId })
@@ -513,7 +535,7 @@ export function createWorkers({
         threadId,
         user: { id: owner.userId },
         input: { op: delivery, message },
-        inputId
+        inputId: hostInputId(inputId)
       }
     )
   }

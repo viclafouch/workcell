@@ -80,13 +80,20 @@ function fakeTracker(firstTickets: IntakeTicket[]) {
   }
 }
 
-function fakeWorkers({ freePlaces = 0 } = {}) {
+function fakeWorkers({ freePlaces = 0, failedStarts = 0 } = {}) {
   const started: string[] = []
+  let failuresLeft = failedStarts
 
   return {
     started,
     workers: {
       startWorker: async ({ inputId }: { inputId?: string }) => {
+        if (failuresLeft > 0) {
+          failuresLeft -= 1
+
+          throw new Error('Unknown command: start-ticket')
+        }
+
         started.push(inputId ?? '')
 
         return { name: 'Alpha', isNew: true }
@@ -158,6 +165,79 @@ describe('the queue of a tracker', () => {
     await intake.pollOnce()
 
     expect(keysOf(intake.tracker.queue.rows.toArray)).toStrictEqual(['T-2'])
+  })
+})
+
+describe('a ticket whose worker failed to start', () => {
+  it('shows the cause, then starts at the next poll with no host restart', async () => {
+    const tracker = fakeTracker([startableTicket('T-1')])
+    const fake = fakeWorkers({ freePlaces: 1, failedStarts: 1 })
+    const intake = createTicketIntake({
+      source: tracker.source,
+      workers: fake.workers,
+      logger: SILENT_INTAKE_LOGGER
+    })
+
+    await intake.pollOnce()
+    const [failed] = intake.tracker.queue.rows.toArray
+
+    expect(failed?.startFailure).toBe('Unknown command: start-ticket')
+    expect(failed?.blocker).toBeUndefined()
+
+    await intake.pollOnce()
+
+    expect(fake.started).toStrictEqual(['T-1'])
+    expect(intake.tracker.queue.rows.toArray).toStrictEqual([])
+  })
+
+  it('starts at the first poll after a host restart, with no cause kept', async () => {
+    const tracker = fakeTracker([startableTicket('T-1')])
+    const failing = createTicketIntake({
+      source: tracker.source,
+      workers: fakeWorkers({ freePlaces: 1, failedStarts: 1 }).workers,
+      logger: SILENT_INTAKE_LOGGER
+    })
+    await failing.pollOnce()
+
+    const restarted = fakeWorkers({ freePlaces: 1 })
+    const intake = createTicketIntake({
+      source: tracker.source,
+      workers: restarted.workers,
+      logger: SILENT_INTAKE_LOGGER
+    })
+    await intake.readQueue()
+
+    expect(intake.tracker.queue.rows.toArray[0]?.startFailure).toBeUndefined()
+
+    await intake.pollOnce()
+
+    expect(restarted.started).toStrictEqual(['T-1'])
+  })
+})
+
+describe('the poll of a tracker', () => {
+  it('follows the tracker while every place is taken', async () => {
+    const tracker = fakeTracker([waitingTicket('T-1'), startableTicket('T-2')])
+    const intake = createTicketIntake({
+      source: tracker.source,
+      workers: fakeWorkers({ freePlaces: 0 }).workers,
+      logger: SILENT_INTAKE_LOGGER,
+      pollIntervalMs: 10
+    })
+    await using _loop = intake.start()
+    await expect
+      .poll(() => {
+        return keysOf(intake.tracker.queue.rows.toArray)
+      })
+      .toStrictEqual(['T-1', 'T-2'])
+
+    tracker.serve([startableTicket('T-2')])
+
+    await expect
+      .poll(() => {
+        return keysOf(intake.tracker.queue.rows.toArray)
+      })
+      .toStrictEqual(['T-2'])
   })
 })
 

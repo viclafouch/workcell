@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
+import type { Transport } from '@modelcontextprotocol/client'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
 import {
   skillFiles,
@@ -13,6 +14,31 @@ const OPS_SKILL_FILES = {
   ...skillFiles(),
   'ops/start/SKILL.md':
     '---\nname: start\ndescription: Take a ticket to a pull request.\n---\n\n# Start\n'
+}
+
+function answeringOnRelease(connect: () => Transport) {
+  const release = Promise.withResolvers<null>()
+  let isAsked = false
+
+  return {
+    connect: () => {
+      const transport = connect()
+      const start = transport.start.bind(transport)
+      transport.start = async () => {
+        isAsked = true
+        await release.promise
+        await start()
+      }
+
+      return transport
+    },
+    isAsked: () => {
+      return isAsked
+    },
+    release: () => {
+      release.resolve(null)
+    }
+  }
 }
 
 describe('a worker on an entry skill of a skills server', () => {
@@ -42,6 +68,39 @@ describe('a worker on an entry skill of a skills server', () => {
       task: 'TASK-1',
       entrySkill: 'ops:start'
     })
+    await worker.firstTurn
+
+    expect(firstMessages.join('\n')).toContain(
+      'Use the ops:start skill: TASK-1'
+    )
+  })
+
+  it('starts from that skill when its server answers after the worker opens', async () => {
+    const firstMessages: string[] = []
+    const server = await startSkillServer({ files: OPS_SKILL_FILES })
+    const slowServer = answeringOnRelease(server.connect)
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(
+      url,
+      [
+        ({ request }) => {
+          firstMessages.push(JSON.stringify(request.messages))
+
+          return { text: 'On it.' }
+        }
+      ],
+      { skillServers: [{ prefix: 'team', server: slowServer.connect }] }
+    )
+
+    const starting = agent.workers.startWorker({
+      repository: REPOSITORY,
+      starter: TEST_STARTER,
+      task: 'TASK-1',
+      entrySkill: 'ops:start'
+    })
+    await expect.poll(slowServer.isAsked).toBe(true)
+    slowServer.release()
+    const worker = await starting
     await worker.firstTurn
 
     expect(firstMessages.join('\n')).toContain(

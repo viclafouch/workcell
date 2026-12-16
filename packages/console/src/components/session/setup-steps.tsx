@@ -1,4 +1,5 @@
 import {
+  ChevronDownIcon,
   CircleCheckIcon,
   CircleXIcon,
   DownloadIcon,
@@ -17,7 +18,8 @@ import {
   TraceLine,
   TraceTitle
 } from '#/components/ui/trace.tsx'
-import type { SetupStepLine } from '#/lib/sandbox-setup.ts'
+import { formatDateTime } from '#/lib/dates.ts'
+import type { SetupRuns, SetupStepLine } from '#/lib/sandbox-setup.ts'
 
 const SETUP_STEPS = {
   prebuild: {
@@ -84,12 +86,91 @@ const StepIcon = ({ line, icon: Icon }: StepIconProps) => {
   )
 }
 
-type SetupStepsProps = {
+type StepTitleProps = {
+  line: SetupStepLine
+}
+
+const StepTitle = ({ line }: StepTitleProps) => {
+  const command = line.commands?.join(' && ') ?? ''
+  const step = SETUP_STEPS[line.step]
+  const stepWords = line.status === 'running' ? step.running : step.done
+
+  return line.label === undefined && command !== '' ? (
+    <TraceTitle className="font-mono text-xs">{command}</TraceTitle>
+  ) : (
+    <TraceTitle>{line.label ?? stepWords}</TraceTitle>
+  )
+}
+
+type StepListProps = {
   steps: readonly SetupStepLine[]
 }
 
-export const SetupSteps = ({ steps }: SetupStepsProps) => {
-  if (steps.length === 0) {
+const StepList = ({ steps }: StepListProps) => {
+  return (
+    <Trace>
+      {steps.map((line, index) => {
+        return (
+          // oxlint-disable-next-line react/no-array-index-key -- a setup step can repeat, so its position is its identity
+          <TraceLine key={index} status={TRACE_STATUS[line.status]}>
+            <TraceIcon>
+              <StepIcon line={line} icon={SETUP_STEPS[line.step].icon} />
+            </TraceIcon>
+            <StepTitle line={line} />
+            <TraceDescription>
+              <Elapsed
+                since={line.startedAt}
+                until={line.endedAt}
+                unit="second"
+              />
+            </TraceDescription>
+          </TraceLine>
+        )
+      })}
+    </Trace>
+  )
+}
+
+type EarlierRunProps = {
+  steps: readonly SetupStepLine[]
+}
+
+const EarlierRun = ({ steps }: EarlierRunProps) => {
+  const [first] = steps
+  const last = steps.at(-1)
+
+  return first === undefined ? null : (
+    <details className="disclosure">
+      <summary>
+        <ChevronDownIcon aria-hidden />
+        <span>
+          Earlier setup, at{' '}
+          <time dateTime={new Date(first.startedAt).toISOString()}>
+            {formatDateTime(first.startedAt)}
+          </time>
+          , took{' '}
+          <Elapsed
+            since={first.startedAt}
+            until={last?.endedAt}
+            unit="second"
+          />
+        </span>
+      </summary>
+      <div className="pt-2">
+        <StepList steps={steps} />
+      </div>
+    </details>
+  )
+}
+
+type SetupStepsProps = {
+  runs: SetupRuns
+}
+
+export const SetupSteps = ({
+  runs: { steps, earlierRuns }
+}: SetupStepsProps) => {
+  if (steps.length === 0 && earlierRuns.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
         Setup steps show here once the worker sets up its sandbox.
@@ -98,35 +179,11 @@ export const SetupSteps = ({ steps }: SetupStepsProps) => {
   }
 
   return (
-    <Trace>
-      {steps.map((line, index) => {
-        const step = SETUP_STEPS[line.step]
-        const isRunning = line.status === 'running'
-
-        return (
-          // oxlint-disable-next-line react/no-array-index-key -- a setup step can repeat, so its position is its identity
-          <div key={index} className="flex min-w-0 flex-col gap-0.5">
-            <TraceLine status={TRACE_STATUS[line.status]}>
-              <TraceIcon>
-                <StepIcon line={line} icon={step.icon} />
-              </TraceIcon>
-              <TraceTitle>{isRunning ? step.running : step.done}</TraceTitle>
-              <TraceDescription>
-                <Elapsed
-                  since={line.startedAt}
-                  until={line.endedAt}
-                  unit="second"
-                />
-              </TraceDescription>
-            </TraceLine>
-            {line.commands === undefined ? null : (
-              <span className="truncate pl-6 font-mono text-xs text-muted-foreground">
-                {line.commands.join(' && ')}
-              </span>
-            )}
-          </div>
-        )
+    <div className="flex flex-col gap-3">
+      <StepList steps={steps} />
+      {earlierRuns.map((run) => {
+        return <EarlierRun key={run[0]?.startedAt} steps={run} />
       })}
-    </Trace>
+    </div>
   )
 }

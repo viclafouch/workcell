@@ -5,17 +5,15 @@ import {
   type QueryClient
 } from '@tanstack/react-query'
 import { createHostClient } from '#/lib/harness.ts'
-import type { HostConnectionAtom } from '#/lib/host-connection.ts'
-import type { HarnessName } from '#/server/console-context.ts'
 import { BOT_THREADS_QUERY_KEY } from './bot-threads.ts'
 import { CHAT_THREADS_QUERY_KEY } from './chat.ts'
 import { FEEDBACK_QUERY_KEY } from './feedback.ts'
-import { FINISHED_TASKS_QUERY_KEY } from './numbers.ts'
 
-const REFRESHED_LISTS = {
-  worker: [FINISHED_TASKS_QUERY_KEY, FEEDBACK_QUERY_KEY],
-  bot: [BOT_THREADS_QUERY_KEY, FEEDBACK_QUERY_KEY, CHAT_THREADS_QUERY_KEY]
-} as const satisfies Record<HarnessName, readonly (readonly string[])[]>
+const REFRESHED_LISTS = [
+  BOT_THREADS_QUERY_KEY,
+  FEEDBACK_QUERY_KEY,
+  CHAT_THREADS_QUERY_KEY
+]
 
 const LIST_CHANGES = new Set<HostEvent['type']>([
   'status',
@@ -38,8 +36,8 @@ class HostStreamClosedError extends Error {
   }
 }
 
-const refreshLists = (client: QueryClient, harness: HarnessName) => {
-  for (const queryKey of REFRESHED_LISTS[harness]) {
+const refreshLists = (client: QueryClient) => {
+  for (const queryKey of REFRESHED_LISTS) {
     void client.invalidateQueries({ queryKey }, { cancelRefetch: false })
   }
 }
@@ -59,73 +57,42 @@ const withEvent = (status: HostStatus, event: HostEvent): HostStatus => {
   return status
 }
 
-type HostEventsParams = {
-  harness: HarnessName
+type BotEventsParams = {
   signal: AbortSignal
   client: QueryClient
-  connection: HostConnectionAtom | null
 }
 
-const markLost = (
-  connection: HostConnectionAtom | null,
-  signal: AbortSignal
-) => {
-  if (connection !== null && !signal.aborted) {
-    connection.set(connection.get() === 'open' ? 'reconnecting' : 'lost')
-  }
-}
-
-const markOpen = (connection: HostConnectionAtom | null) => {
-  const isReconnect = connection !== null && connection.get() !== 'connecting'
-  connection?.set('open')
-
-  return isReconnect
-}
-
-async function* hostEventsWhileOpen({
-  harness,
-  signal,
-  client,
-  connection
-}: HostEventsParams) {
-  const hostClient = createHostClient(harness, {
+async function* botEventsWhileOpen({ signal, client }: BotEventsParams) {
+  let hasOpened = false
+  const hostClient = createHostClient('bot', {
     onOpen: () => {
-      if (markOpen(connection)) {
-        refreshLists(client, harness)
+      if (hasOpened) {
+        refreshLists(client)
       }
+
+      hasOpened = true
     }
   })
 
-  try {
-    for await (const event of hostClient.hostEvents({ signal })) {
-      if (LIST_CHANGES.has(event.type)) {
-        refreshLists(client, harness)
-      }
-
-      yield event
+  for await (const event of hostClient.hostEvents({ signal })) {
+    if (LIST_CHANGES.has(event.type)) {
+      refreshLists(client)
     }
-  } catch (error) {
-    markLost(connection, signal)
-    throw error
+
+    yield event
   }
 
-  if (signal.aborted) {
-    return
+  if (!signal.aborted) {
+    throw new HostStreamClosedError()
   }
-
-  markLost(connection, signal)
-  throw new HostStreamClosedError()
 }
 
-export const getHostStatusQueryOpts = (
-  harness: HarnessName,
-  connection: HostConnectionAtom | null
-) => {
+export const getBotStatusQueryOpts = () => {
   return queryOptions({
-    queryKey: ['host-status', harness],
+    queryKey: ['host-status', 'bot'],
     queryFn: streamedQuery({
       streamFn: ({ signal, client }) => {
-        return hostEventsWhileOpen({ harness, signal, client, connection })
+        return botEventsWhileOpen({ signal, client })
       },
       reducer: withEvent,
       initialValue: new Map<string, ThreadStatus>()

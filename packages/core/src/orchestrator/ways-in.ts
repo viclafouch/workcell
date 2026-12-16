@@ -9,7 +9,7 @@ export type WayIn = {
   tracker: Pick<Tracker, 'name' | 'queue'>
 }
 
-export type QueuedOnAWay = { tracker: string; ticket: QueuedTicket }
+type QueuedOnAWay = { tracker: string; ticket: QueuedTicket }
 
 export function createWaysIn() {
   const ways = new Set<WayIn>()

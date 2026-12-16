@@ -354,7 +354,9 @@ export const FIXTURE_QUEUE: QueuedTicket[] = [
     state: { name: 'Backlog', category: 'open' },
     labels: [READY_LABEL, { name: 'repo:api', color: '#f2994a' }],
     assignees: [{ name: 'Grace Hopper' }],
-    priority: 'High'
+    priority: 'High',
+    startFailure:
+      'No skill named start-ticket: no skill folder or skill server of the project serves it.'
   },
   {
     key: 'ENG-120',

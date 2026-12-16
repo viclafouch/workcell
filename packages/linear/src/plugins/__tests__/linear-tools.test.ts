@@ -468,6 +468,9 @@ describe('the Linear tools', () => {
       workerNames: ['Alpha'],
       capacity: 1,
       model: 'fake',
+      servesSkill: async () => {
+        return true
+      },
       permissionMode: 'bypass',
       readMessage: createMessageReader({
         modalities: undefined,

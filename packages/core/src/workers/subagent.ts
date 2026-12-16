@@ -17,7 +17,7 @@ import { FINISH_TASK } from './lifecycle.ts'
 
 const SUBAGENT_PLUGIN = 'workcell/subagent'
 
-const SUBAGENT_TOOL_NAME = 'subagent'
+export const SUBAGENT_TOOL_NAME = 'subagent'
 
 const MAX_SUBAGENT_MODEL_CALLS = 50
 
@@ -40,6 +40,11 @@ const subagentRunSchema = z.object({
 })
 
 export type SubagentRun = z.infer<typeof subagentRunSchema>
+
+export const subagentInputSchema = z.object({
+  task: z.string().describe(SUBAGENT_TEXT.task),
+  skill: z.string().optional().describe(SUBAGENT_TEXT.skill)
+})
 
 const subagentLedgerSchema = z.object({
   runs: z.record(z.string(), subagentRunSchema)
@@ -204,9 +209,7 @@ export function workerSubagent({ adapter, pricing }: WorkerSubagentParams) {
           defineAgent({
             name: SUBAGENT_TOOL_NAME,
             description: SUBAGENT_TEXT.description,
-            inputSchema: z.object({
-              task: z.string().describe(SUBAGENT_TEXT.task)
-            }),
+            inputSchema: subagentInputSchema,
             run: (child) => {
               openRun(child.subagentRunId).task = child.input.task
 

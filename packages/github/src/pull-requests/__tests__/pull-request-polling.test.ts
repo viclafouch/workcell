@@ -165,8 +165,8 @@ describe('the pull request watch', () => {
         return inputId
       })
     ).toStrictEqual([
-      'github:acme/app#42:red-check:head-1:code/scan',
-      'github:acme/app#42:red-check:head-1:code/scan'
+      'github:acme/app#42:red-check:head-1:https://checks.example.com/code/scan',
+      'github:acme/app#42:red-check:head-1:https://checks.example.com/code/scan'
     ])
   })
 })

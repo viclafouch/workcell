@@ -53,6 +53,7 @@ import {
   mcpSkillSources,
   type McpSkillServer
 } from './skills/mcp-skill-source.ts'
+import { servedSkills } from './skills/served-skills.ts'
 import type { Database } from './store/database.ts'
 import { createHarnessPersistence } from './store/harness-persistence.ts'
 import { createSandboxInstanceStore } from './store/sandbox-instance-store.ts'
@@ -72,7 +73,11 @@ import {
 import { createPrebuilds } from './workers/prebuilds.ts'
 import { destroyWorkerSandboxes } from './workers/stop-sandboxes.ts'
 import { createWorkerActivity } from './workers/worker-activity.ts'
-import { openWorkerBoard } from './workers/worker-board.ts'
+import {
+  boardReader,
+  openWorkerBoard,
+  type WorkerSources
+} from './workers/worker-board.ts'
 import { createWorkerSandbox } from './workers/worker-sandbox.ts'
 import { createWorkerView } from './workers/worker-view-reader.ts'
 import { createWorkers, type OnWorkerStart } from './workers/workers.ts'
@@ -554,6 +559,10 @@ export async function openWorkcell({
     skillServers,
     logger: logger.child({ module: 'schedules' })
   })
+  const workerSkills = scheduledWork.withRetroSkill({
+    ...skills,
+    sources: skillSources.of(skills.servers)
+  })
   const harness = defineWorkerHarness({
     adapter: models.worker,
     reasoning: models.reasoning,
@@ -561,10 +570,7 @@ export async function openWorkcell({
     subagentAdapter: subagentModel,
     workspace: workerSandbox.workspace,
     lifecycle: lifecycle.plugin,
-    skills: scheduledWork.withRetroSkill({
-      ...skills,
-      sources: skillSources.of(skills.servers)
-    }),
+    skills: workerSkills,
     redactedSecretNames: Object.keys(secrets),
     pricing,
     defaultLimits,
@@ -592,23 +598,28 @@ export async function openWorkcell({
     readMessage: messageReaderOf(models.worker),
     capacity,
     model: String(models.worker.model),
+    servesSkill: servedSkills(workerSkills),
     onWorkerStart
   })
   const waysIn = createWaysIn()
-  const workerView = createWorkerView({
+  const workerSources = {
     host,
     harness,
-    readWorkers: workers.readWorkers,
-    readFinishedWorkers: workers.readFinishedWorkers,
     finishedTaskDays,
     lifecycle,
     activity,
-    workerSandbox,
+    workerSandbox
+  } satisfies WorkerSources
+  const workerView = createWorkerView({
+    ...workerSources,
+    readWorkers: workers.readWorkers,
+    readFinishedWorkers: workers.readFinishedWorkers,
     pricing,
     defaultLimits,
     secretValues
   })
-  const board = openWorkerBoard({ host, harness, workerView, activity, logger })
+  const board = openWorkerBoard({ ...workerSources, workerView, logger })
+  const viewWorkers = boardReader(board)
   const orchestrator =
     orchestratorOptions === undefined || library === undefined
       ? undefined
@@ -618,7 +629,7 @@ export async function openWorkcell({
           shared: {
             workers,
             waysIn,
-            viewWorkers: workerView.viewWorkers,
+            viewWorkers,
             isStarter,
             repositories,
             pricing,
@@ -652,10 +663,11 @@ export async function openWorkcell({
       orchestrator,
       host,
       workers,
-      viewWorkers: workerView.viewWorkers
+      viewWorkers
     }),
     board,
     ...workerView,
+    viewWorkers,
     finishedTaskDays,
     listRecentFeedback: workcellFeedback.recentReader(host, agentHarnesses),
     [Symbol.asyncDispose]: async () => {

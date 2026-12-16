@@ -434,6 +434,26 @@
     --status: var(--status-idle);
   }
 
+  .verdict {
+    display: flex;
+    align-items: center;
+    gap: --spacing(2);
+    min-block-size: --spacing(8);
+    padding-inline: --spacing(2.5);
+    border-radius: var(--radius-md);
+    background-color: color-mix(
+      in oklch,
+      var(--status, var(--status-idle)) 12%,
+      transparent
+    );
+    font-size: var(--text-sm);
+    font-weight: 500;
+
+    @media (forced-colors: active) {
+      border: 1px solid CanvasText;
+    }
+  }
+
   .place-pip {
     flex-shrink: 0;
     inline-size: --spacing(2.5);

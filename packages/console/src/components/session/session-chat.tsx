@@ -1,6 +1,12 @@
 import React from 'react'
 import { cn } from 'cn'
-import { CheckIcon, CopyIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react'
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  CopyIcon,
+  InfoIcon,
+  TriangleAlertIcon
+} from 'lucide-react'
 import type { ViewMessage } from '@tanstack/ai-harness/view'
 import { ChatMarkdown } from '#/components/markdown/chat-markdown.tsx'
 import { Alert, AlertDescription } from '#/components/ui/alert.tsx'
@@ -15,11 +21,13 @@ import {
 } from '#/components/ui/message-scroller.tsx'
 import type { ChatSpeaker, ChatSpeakers } from '#/hooks/use-chat-speakers.ts'
 import { useNow } from '#/hooks/use-now.ts'
+import { matchIsHostMessage } from '#/lib/chat-input.ts'
 import {
   groupChatTurns,
   lastActivityOf,
   splitAgentWork,
-  type ChatTurn
+  type ChatTurn,
+  type PersonMessage
 } from '#/lib/chat-turns.ts'
 import { formatDateTime, formatMessageTime } from '#/lib/dates.ts'
 import { matchIsLiveMessage } from '#/lib/live-turn.ts'
@@ -126,6 +134,56 @@ const TurnRow = ({ speaker, time, copyText, children }: TurnRowProps) => {
   )
 }
 
+type HostLineProps = {
+  text: string
+  time: number | undefined
+}
+
+const HostLine = ({ text, time }: HostLineProps) => {
+  const [summary = '', ...details] = text.split('\n')
+  const rest = details.join('\n').trim()
+
+  return (
+    <article className="flex min-w-0 items-start gap-3 ps-9 text-sm text-muted-foreground">
+      <details className="disclosure min-w-0 flex-1">
+        <summary className="max-w-full">
+          <ChevronDownIcon aria-hidden />
+          <span dir="auto" className="truncate font-normal">
+            {summary}
+          </span>
+        </summary>
+        {rest === '' ? null : (
+          <div className="max-w-measure pt-2">
+            <ChatMarkdown text={rest} />
+          </div>
+        )}
+      </details>
+      <MessageTime value={time} />
+    </article>
+  )
+}
+
+type PersonTurnProps = {
+  message: PersonMessage
+  speakers: ChatSpeakers
+}
+
+const PersonTurn = ({ message, speakers }: PersonTurnProps) => {
+  if (matchIsHostMessage(message.id)) {
+    return <HostLine text={message.text} time={message.createdAt} />
+  }
+
+  const person = speakers.personOf(message)
+
+  return (
+    <TurnRow speaker={person} time={person.sentAt} copyText={message.text}>
+      <div dir="auto">
+        <ChatMarkdown text={message.text} />
+      </div>
+    </TurnRow>
+  )
+}
+
 const textOfParts = (parts: readonly { type: string; text?: string }[]) => {
   return parts
     .flatMap((part) => {
@@ -148,19 +206,7 @@ const TurnView = ({
   speakers
 }: TurnViewProps) => {
   if (turn.kind === 'person') {
-    const person = speakers.personOf(turn.message)
-
-    return (
-      <TurnRow
-        speaker={person}
-        time={person.sentAt}
-        copyText={turn.message.text}
-      >
-        <div dir="auto">
-          <ChatMarkdown text={turn.message.text} />
-        </div>
-      </TurnRow>
-    )
+    return <PersonTurn message={turn.message} speakers={speakers} />
   }
 
   if (turn.kind === 'notice') {

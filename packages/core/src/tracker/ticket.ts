@@ -30,6 +30,7 @@ export type Ticket = {
 
 export type QueuedTicket = Ticket & {
   blocker?: string
+  startFailure?: string
 }
 
 export type QueueRow = QueuedTicket & {

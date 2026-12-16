@@ -13,8 +13,14 @@ export function maintenanceSetup({
 }: MaintenanceSetupParams) {
   const lockfileBlob = `git rev-parse HEAD:${lockfile}`
 
-  return [
-    `git fetch --quiet origin ${ref} && git reset --quiet --hard FETCH_HEAD`,
-    `[ "$(${lockfileBlob})" = "$(cat ${INSTALLED_LOCKFILE} 2>/dev/null)" ] || { ${install} && ${lockfileBlob} > ${INSTALLED_LOCKFILE}; }`
-  ]
+  const catchUp = `git fetch --quiet origin ${ref} && git reset --quiet --hard FETCH_HEAD`
+  const installOnNewLockfile = `[ "$(${lockfileBlob})" = "$(cat ${INSTALLED_LOCKFILE} 2>/dev/null)" ] || { ${install} && ${lockfileBlob} > ${INSTALLED_LOCKFILE}; }`
+
+  return {
+    commands: [catchUp, installOnNewLockfile],
+    labels: {
+      [catchUp]: `Caught up with ${ref}`,
+      [installOnNewLockfile]: 'Installed the dependencies of a new lockfile'
+    }
+  }
 }

@@ -9,6 +9,8 @@ import {
   STARTER_RULE,
   WORKER_NEXT
 } from '#/prompts/orchestrator.ts'
+import { taskOutcomeSchema } from '#/session/metadata.ts'
+import { WORKER_PHASES } from '#/workers/worker-phases.ts'
 import { sleepsOnAReply } from '#/workers/worker-reply.ts'
 import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
 import { workerViewSchema } from '#/workers/worker-view.ts'
@@ -53,6 +55,48 @@ const workerSummarySchema = workerViewSchema.pick({
 })
 
 const workerHandleSchema = workerSummarySchema.pick({ name: true })
+
+const liveSummarySchema = workerSummarySchema.omit({
+  outcome: true,
+  report: true
+})
+
+const liveWorkerSchema = liveSummarySchema.extend({
+  status: z.string(),
+  lastReply: z.string().optional()
+})
+
+const finishedWorkerSchema = workerSummarySchema
+  .pick({
+    name: true,
+    repository: true,
+    topic: true,
+    subject: true,
+    spentUsd: true,
+    budgetUsd: true,
+    branch: true,
+    pullRequest: true,
+    report: true
+  })
+  .extend({
+    outcome: taskOutcomeSchema
+      .pick({ value: true, cause: true })
+      .extend({ endedAt: z.iso.datetime() })
+  })
+
+const queuedTicketSchema = z.object({
+  tracker: z.string(),
+  key: z.string(),
+  title: z.string(),
+  url: z.string(),
+  place: z.number(),
+  blocker: z.string().optional(),
+  startFailure: z.string().optional()
+})
+
+function instantOf(epochMilliseconds: number) {
+  return Temporal.Instant.fromEpochMilliseconds(epochMilliseconds).toString()
+}
 
 function writeAnnotations(effect: {
   destructive: boolean
@@ -120,6 +164,7 @@ function liveWorkerFinder(workers: Workers) {
 
 function listWorkersTool({
   workers,
+  waysIn,
   viewWorkers,
   isStarter
 }: WorkerToolsParams) {
@@ -129,9 +174,11 @@ function listWorkersTool({
     replay: 'safe',
     inputSchema: z.strictObject({}),
     outputSchema: z.object({
-      workers: z.array(
-        workerSummarySchema.extend({ lastReply: z.string().optional() })
-      ),
+      liveCount: z.number(),
+      workers: z.array(liveWorkerSchema),
+      finished: z.array(finishedWorkerSchema),
+      queue: z.array(queuedTicketSchema),
+      freePlaces: z.number(),
       you: z.object({ isAllowedStarter: z.boolean() })
     }),
     metadata: {
@@ -144,18 +191,57 @@ function listWorkersTool({
     }
   }).server<HarnessRunContext>(async (_input, { context }) => {
     const views = await viewWorkers()
-
-    return {
-      workers: await Promise.all(
-        views.map(async (view) => {
+    const live = await Promise.all(
+      views
+        .filter(({ outcome }) => {
+          return outcome === undefined
+        })
+        .map(async (view) => {
           return {
-            ...workerSummarySchema.parse(view),
+            ...liveSummarySchema.parse(view),
+            status: WORKER_PHASES[view.phase].label,
             lastReply: sleepsOnAReply(view)
               ? await workers.lastReply(view.threadId)
               : undefined
           }
         })
-      ),
+    )
+    const finished = views.flatMap(({ outcome, ...view }) => {
+      return outcome === undefined
+        ? []
+        : [
+            {
+              ...finishedWorkerSchema.omit({ outcome: true }).parse(view),
+              outcome: {
+                value: outcome.value,
+                cause: outcome.cause,
+                endedAt: instantOf(outcome.changedAt)
+              }
+            }
+          ]
+    })
+    const placesTaken = new Map<string, number>()
+    const queue = waysIn.queued().map(({ tracker, ticket }) => {
+      const place = (placesTaken.get(tracker) ?? 0) + 1
+      placesTaken.set(tracker, place)
+
+      return {
+        tracker,
+        key: ticket.key,
+        title: ticket.title,
+        url: ticket.url,
+        place,
+        blocker: ticket.blocker,
+        startFailure: ticket.startFailure
+      }
+    })
+
+    return {
+      liveCount: live.length,
+      workers: live,
+      finished,
+      queue,
+      freePlaces: await workers.freePlaces(),
       you: { isAllowedStarter: isStarter(context.run.user) }
     }
   })

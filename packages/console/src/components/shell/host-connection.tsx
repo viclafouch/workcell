@@ -1,10 +1,8 @@
-import { useLiveQuery } from '@tanstack/react-db'
 import { useRouteContext } from '@tanstack/react-router'
 import { useSelector } from '@tanstack/react-store'
 import { StatusPill } from '#/components/status/status-pill.tsx'
 import type { WorkerStatus } from '#/constants/worker-status.ts'
 import type { HostConnection as Connection } from '#/lib/host-connection.ts'
-import { workersCollection } from '#/stores/board.ts'
 
 const CONNECTION_STATUSES = {
   connecting: {
@@ -38,20 +36,9 @@ const CONNECTIONS = [
 
 export const HostConnection = () => {
   const { hostConnection } = useRouteContext({ from: '__root__' })
-  const hostEvents = useSelector(hostConnection, (connection) => {
+  const current = useSelector(hostConnection, (connection) => {
     return connection
   })
-  const { isSyncError: isBoardLost } = useLiveQuery({
-    query: (builder) => {
-      return builder
-        .from({ worker: workersCollection })
-        .select(({ worker }) => {
-          return { threadId: worker.threadId }
-        })
-    }
-  })
-  const current =
-    hostEvents === 'open' && isBoardLost ? 'reconnecting' : hostEvents
 
   return (
     <output className="grid justify-items-end [grid-template-areas:'pill'] *:[grid-area:pill]">

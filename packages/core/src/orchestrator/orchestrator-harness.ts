@@ -140,7 +140,7 @@ export function defineOrchestratorHarness({
         workspaceTools({ workspace: library.workspace }),
         boundToolOutput(),
         libraryMap(library.map),
-        orchestratorTools({ workers, waysIn, isStarter }),
+        orchestratorTools({ waysIn, isStarter }),
         starterOnlyGuard(isStarter),
         orchestratorSkills,
         usage({ model: pricing.modelCost }),

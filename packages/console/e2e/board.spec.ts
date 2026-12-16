@@ -22,7 +22,7 @@ test.describe('the board', () => {
     )
     await expect(inProgress.getByRole('listitem')).toContainText([
       'Sandbox failed',
-      'Waits for you',
+      'Waits for a person',
       'Asleep'
     ])
     await expect(inProgress).toContainText('Foxtrot')

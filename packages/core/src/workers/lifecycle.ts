@@ -40,7 +40,11 @@ import {
 import { blockedSetupEnd, finishSteps, type WorkerEnd } from './finish-steps.ts'
 import { createPersonTurn } from './person-turn.ts'
 import type { Prebuild } from './prebuilds.ts'
-import { SandboxSetupBlocked, type StepLimitsMs } from './sandbox-setup.ts'
+import {
+  SandboxSetupBlocked,
+  type SetupLabels,
+  type StepLimitsMs
+} from './sandbox-setup.ts'
 import { destroyOwnedSandboxes, sandboxKeysOf } from './stop-sandboxes.ts'
 import type { WorkerSandbox } from './worker-sandbox.ts'
 
@@ -64,6 +68,7 @@ export type ListedSandboxProvider = Pick<SandboxProvider, 'destroy'> & {
 export type RepositorySandbox = {
   sandbox: SandboxDefinition
   stepLimitsMs?: StepLimitsMs
+  setupLabels?: SetupLabels
   prebuild?: Prebuild
 }
 

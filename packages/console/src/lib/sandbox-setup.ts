@@ -1,11 +1,16 @@
-import type { SandboxSetupState, SandboxSetupStepState } from '@workcell/core'
+import type { SandboxSetupRun, SandboxSetupStepState } from '@workcell/core'
 
 export const SANDBOX_SETUP_PLUGIN = 'workcell/worker-sandbox-setup'
 
 export type SetupStepLine = Pick<
   SandboxSetupStepState,
-  'step' | 'commands' | 'startedAt' | 'endedAt'
+  'step' | 'commands' | 'label' | 'startedAt' | 'endedAt'
 > & { status: 'done' | 'failed' | 'running' }
+
+export type SetupRuns = {
+  steps: SetupStepLine[]
+  earlierRuns: SetupStepLine[][]
+}
 
 const matchIsSetupStep = (value: unknown): value is SandboxSetupStepState => {
   return (
@@ -18,7 +23,7 @@ const matchIsSetupStep = (value: unknown): value is SandboxSetupStepState => {
   )
 }
 
-const matchIsSandboxSetup = (value: unknown): value is SandboxSetupState => {
+const matchIsSetupRun = (value: unknown): value is SandboxSetupRun => {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -36,18 +41,33 @@ const statusOf = ({ endedAt, failed }: SandboxSetupStepState) => {
   return failed === true ? 'failed' : 'done'
 }
 
-export const setupStepsOf = (setup: unknown): SetupStepLine[] => {
-  if (!matchIsSandboxSetup(setup)) {
-    return []
+const stepLineOf = (step: SandboxSetupStepState): SetupStepLine => {
+  return {
+    step: step.step,
+    commands: step.commands,
+    ...(step.label === undefined ? {} : { label: step.label }),
+    status: statusOf(step),
+    startedAt: step.startedAt,
+    endedAt: step.endedAt
+  }
+}
+
+const stepLinesOf = (run: SandboxSetupRun) => {
+  return run.steps.map(stepLineOf)
+}
+
+export const setupRunsOf = (setup: unknown): SetupRuns => {
+  if (!matchIsSetupRun(setup)) {
+    return { steps: [], earlierRuns: [] }
   }
 
-  return setup.steps.map((step) => {
-    return {
-      step: step.step,
-      commands: step.commands,
-      status: statusOf(step),
-      startedAt: step.startedAt,
-      endedAt: step.endedAt
-    }
-  })
+  const earlierRuns =
+    'earlierRuns' in setup && Array.isArray(setup.earlierRuns)
+      ? setup.earlierRuns.filter(matchIsSetupRun)
+      : []
+
+  return {
+    steps: stepLinesOf(setup),
+    earlierRuns: earlierRuns.map(stepLinesOf).toReversed()
+  }
 }

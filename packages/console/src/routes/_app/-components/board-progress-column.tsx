@@ -9,7 +9,6 @@ import { WorkerState } from '#/components/worker/worker-state.tsx'
 import { statusOfWorker } from '#/constants/worker-status.ts'
 import { useWorkerTicket } from '#/hooks/use-worker-ticket.ts'
 import { useBoardWorker } from '#/hooks/use-workers.ts'
-import { threadIdsIn } from '#/lib/board-order.ts'
 import { getCapacityQueryOpts } from '#/queries/workers.ts'
 import {
   BoardCard,
@@ -77,14 +76,10 @@ const ProgressCardOf = ({ threadId }: ProgressCardOfProps) => {
 }
 
 type BoardProgressColumnProps = {
-  workers: readonly BoardWorker[]
-  shownThreadIds: string
+  workers: readonly Pick<BoardWorker, 'threadId'>[]
 }
 
-export const BoardProgressColumn = ({
-  workers,
-  shownThreadIds
-}: BoardProgressColumnProps) => {
+export const BoardProgressColumn = ({ workers }: BoardProgressColumnProps) => {
   const capacityQuery = useSuspenseQuery(getCapacityQueryOpts())
 
   return (
@@ -100,7 +95,7 @@ export const BoardProgressColumn = ({
         </BoardColumnEmpty>
       ) : (
         <ul aria-label="Workers in progress" className="flex flex-col gap-2">
-          {threadIdsIn(shownThreadIds).map((threadId) => {
+          {workers.map(({ threadId }) => {
             return (
               <BoardCardMotion key={threadId} threadId={threadId}>
                 <ProgressCardOf threadId={threadId} />

@@ -1,5 +1,6 @@
 import { CircleSlashIcon, InboxIcon } from 'lucide-react'
 import type { QueuedTicket } from '@workcell/core'
+import { TicketCause } from '#/components/queue/ticket-cause.tsx'
 import { QUEUE_TICKETS_SHOWN } from '#/constants/board.ts'
 import { useQueueRead } from '#/hooks/use-queue.ts'
 import {
@@ -58,11 +59,11 @@ const QueueCard = ({ ticket, rank }: QueueCardProps) => {
       >
         {ticket.title}
       </a>
-      {ticket.blocker === undefined ? null : (
-        <span data-status="failed" className="text-label text-status">
-          {ticket.blocker}
-        </span>
-      )}
+      <TicketCause
+        blocker={ticket.blocker}
+        startFailure={ticket.startFailure}
+        className="text-label"
+      />
     </BoardCard>
   )
 }

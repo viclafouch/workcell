@@ -6,7 +6,8 @@ import { AppSidebar } from '#/components/shell/app-sidebar.tsx'
 import { SidebarInset, SidebarProvider } from '#/components/ui/sidebar.tsx'
 import { TooltipProvider } from '#/components/ui/tooltip.tsx'
 import { DEFAULT_BRAND_NAME, pageTitleOf } from '#/constants/brand.ts'
-import { useHostStatus } from '#/hooks/use-host-status.ts'
+import { useBotStatus } from '#/hooks/use-host-status.ts'
+import { useListsFollowTheBoard } from '#/hooks/use-lists-follow-the-board.ts'
 import { readIsSidebarOpen } from '#/lib/sidebar-state.ts'
 import { getHasBotQueryOpts } from '#/queries/bot-threads.ts'
 import { getBrandQueryOpts } from '#/queries/brand.ts'
@@ -16,7 +17,7 @@ import { getIntegrationMarksQueryOpts } from '#/queries/marks.ts'
 const TOOLTIP_DELAY_MS = 400
 
 const BotHostEvents = () => {
-  useHostStatus('bot')
+  useBotStatus()
 
   return null
 }
@@ -24,7 +25,7 @@ const BotHostEvents = () => {
 const AppLayout = () => {
   const brand = Route.useLoaderData()
   const hasBotQuery = useSuspenseQuery(getHasBotQueryOpts())
-  useHostStatus('worker')
+  useListsFollowTheBoard()
 
   return (
     <TooltipProvider delay={TOOLTIP_DELAY_MS}>
