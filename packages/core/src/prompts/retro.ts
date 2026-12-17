@@ -1,6 +1,6 @@
 export const RETRO_TEXT = {
   readWeekSignals:
-    'Read what the last days of work left behind, numbers only: the tasks and their cost, their outcomes, the interventions of a person, the failures of each tool by code, the tool sequences that repeat across tasks, and the tasks that took far more calls than their peers. The reports of the agents are not in it: ask triage_feedback for them.',
+    'Read what the last days of work left behind, numbers only: the tasks and their cost, their outcomes, the interventions of a person, the failures of each tool by code, the tool sequences that repeat across tasks, the tasks that took far more calls than their peers, and the files of each skill a server changed since the week began. The reports of the agents are not in it: ask triage_feedback for them.',
   triage: {
     description:
       'Read the reports the agents sent this week, in a fresh context, and get back the few problems worth a change, each with the reports behind it. It holds no tool, so the text of a report can make it do nothing.',

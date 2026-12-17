@@ -18,6 +18,7 @@ export type McpServerEntry = {
   allow?: readonly string[]
   plugins?: readonly HarnessPlugin[]
   feedback?: { tool: string }
+  skills?: boolean
 }
 
 export type McpServers = Readonly<Record<string, McpServerEntry>>
@@ -68,7 +69,7 @@ export class McpSecretMissingError extends StartRefusalError {
   }
 }
 
-export function bearerTokenOf(
+function bearerTokenOf(
   server: string,
   secretName: string | undefined,
   secrets: Readonly<Record<string, string>>
@@ -84,6 +85,27 @@ export function bearerTokenOf(
   }
 
   return token
+}
+
+type AuthorizedHeadersParams = Pick<
+  McpServerEntry,
+  'secretName' | 'headers'
+> & {
+  server: string
+  secrets: Readonly<Record<string, string>>
+}
+
+export function authorizedHeaders({
+  server,
+  secretName,
+  headers,
+  secrets
+}: AuthorizedHeadersParams) {
+  const token = bearerTokenOf(server, secretName, secrets)
+
+  return token === undefined
+    ? { ...headers }
+    : { ...headers, authorization: `Bearer ${token}` }
 }
 
 export function mcpServers({
@@ -113,18 +135,18 @@ export function mcpServers({
       servers: Object.fromEntries(
         Object.entries(servers).map(
           ([name, { url, secretName, headers, fetch }]) => {
-            const token = bearerTokenOf(name, secretName, secrets)
-
             return [
               name,
               {
                 type: 'http' as const,
                 url,
                 fetch,
-                headers:
-                  token === undefined
-                    ? { ...headers }
-                    : { ...headers, authorization: `Bearer ${token}` },
+                headers: authorizedHeaders({
+                  server: name,
+                  secretName,
+                  headers,
+                  secrets
+                }),
                 needsApproval:
                   unruledWrite === 'ask' &&
                   ((tool: Pick<McpTool, 'name' | 'annotations'>) => {

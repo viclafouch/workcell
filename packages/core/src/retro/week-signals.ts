@@ -11,6 +11,7 @@ import {
 } from '#/feedback/feedback.ts'
 import { HOST_USER } from '#/host/access.ts'
 import { workerMetadataSchema, type TaskOutcome } from '#/session/metadata.ts'
+import type { SkillVersions } from '#/skills/skill-versions.ts'
 
 const SEQUENCE_LENGTH = 3
 
@@ -33,6 +34,7 @@ type TaskSignals = {
 type ReadWeekSignalsParams = {
   host: HarnessHost
   harnesses: readonly AnyHarness[]
+  skillVersions: SkillVersions
   since: Temporal.Instant
 }
 
@@ -218,6 +220,7 @@ function countsOf(values: readonly string[]) {
 export async function readWeekSignals({
   host,
   harnesses,
+  skillVersions,
   since
 }: ReadWeekSignalsParams) {
   const perHarness = await Promise.all(
@@ -257,7 +260,8 @@ export async function readWeekSignals({
     toolFailures: toolFailuresOf(tasks),
     repeatedSequences: repeatedSequencesOf(tasks),
     heavyTasks: heavyTasksOf(tasks),
-    feedbackGroups: feedbackGroupsOf(tasks)
+    feedbackGroups: feedbackGroupsOf(tasks),
+    skillChanges: await skillVersions.changedSince(since)
   }
 }
 

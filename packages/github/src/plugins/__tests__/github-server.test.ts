@@ -1,11 +1,17 @@
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { toolDefinition } from '@tanstack/ai'
 import { definePlugin, type PermissionMode } from '@tanstack/ai-harness'
 import { createMCPServer } from '@tanstack/ai-mcp/server'
-import { mcpServers, WorkerBranch, type WorkerMetadata } from '@workcell/core'
+import {
+  handSkillServers,
+  mcpServers,
+  mcpSkillSource,
+  WorkerBranch,
+  type WorkerMetadata
+} from '@workcell/core'
 import {
   createHostFreeSandbox,
   runWorkerToolCall,
@@ -203,12 +209,17 @@ function workerBranchOn(branch: string) {
   })
 }
 
-function workerServer() {
+function workerServer(skills?: boolean) {
   return githubServer({
     secretName: GITHUB_SECRET,
     access: 'pull-request',
-    reader: createGithubReader(testOctokit(GITHUB_TOKEN))
+    reader: createGithubReader(testOctokit(GITHUB_TOKEN)),
+    skills
   })
+}
+
+function quietLog() {
+  return { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }
 
 async function runWorkerCall(toolCall: ToolCall, mode: PermissionMode) {
@@ -531,6 +542,45 @@ describe('the GitHub server of a worker', () => {
       'pull_request_review_write'
     ])
     expect(mcpHeaders.get('x-mcp-lockdown')).toBe('true')
+    expect(mcpHeaders.get('x-mcp-features')).toBeNull()
+  })
+
+  it('asks the GitHub server for its skills when the distribution turns them on, and keeps its tools when the server serves none', async () => {
+    const servers = workerServer(true)
+    const secrets = { [GITHUB_SECRET]: GITHUB_TOKEN }
+    const log = quietLog()
+    await using stack = new AsyncDisposableStack()
+    const skillSources = handSkillServers({ servers, secrets }).map((hand) => {
+      return stack.use(mcpSkillSource({ ...hand, log }))
+    })
+
+    const run = await runWorkerToolCall({
+      hostFree,
+      toolCall: {
+        name: 'github_create_pull_request',
+        input: OWN_PULL_REQUEST_CREATION
+      },
+      mode: 'bypass',
+      search: 'github pull request file',
+      metadata: WORKER_METADATA,
+      plugins: mcpServers({ servers, secrets, unruledWrite: 'deny' }),
+      skillSources
+    })
+
+    expect(mcpHeaders.get('x-mcp-features')).toBe('skills')
+    expect(githubCalls).toStrictEqual([
+      { tool: 'create_pull_request', input: OWN_PULL_REQUEST_CREATION }
+    ])
+    expect(run.systemPrompt).not.toContain('github:')
+    expect(log.warn).toHaveBeenCalledWith(
+      {
+        error: new Error(
+          'The MCP server of the github skills does not serve the Skills extension.'
+        ),
+        prefix: 'github'
+      },
+      'The skills server is unavailable: the agents run without its skills.'
+    )
   })
 })
 

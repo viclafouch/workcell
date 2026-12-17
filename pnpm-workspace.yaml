@@ -42,6 +42,7 @@ catalog:
   '@octokit/request-error': ^7.1.2
   '@octokit/types': ^18.0.0
   '@opentelemetry/api': ^1.10.0
+  '@opentelemetry/context-async-hooks': ^3.1.1
   '@opentelemetry/core': ^3.1.1
   '@opentelemetry/sdk-node': ^0.301.1
   '@opentelemetry/sdk-trace': ^3.1.1

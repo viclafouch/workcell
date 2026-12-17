@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { createHarnessHost } from '@tanstack/ai-harness'
+import { memoryPersistence } from '@tanstack/ai-persistence'
 import { fakeText } from '@tanstack/ai/testing'
 import {
   openScheduledWork,
   ScheduleConfigError
 } from '#/schedules/scheduled-work.ts'
 import type { Schedule } from '#/schedules/schedules.ts'
+import { skillVersions } from '#/skills/skill-versions.ts'
 import { SILENT_HOST_LOGGER, TEST_STARTER } from '#/testing/test-doubles.ts'
 
 const RETRO: Schedule = {
@@ -27,7 +29,10 @@ function openWith(schedules: readonly Schedule[]) {
         return id === TEST_STARTER.id
       },
       repositories: ['acme/app'],
-      skillServers: [],
+      workcellSkills: {
+        projectServers: [],
+        versions: skillVersions(memoryPersistence().stores.metadata)
+      },
       logger: { warn: () => {} }
     })
   }

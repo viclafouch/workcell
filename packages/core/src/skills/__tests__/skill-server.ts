@@ -16,6 +16,8 @@ const SKILL_SCHEME = 'skill://'
 
 const SKILL_FILE = 'SKILL.md'
 
+const UNAUTHORIZED = 401
+
 export const REVIEW_BODY =
   '# Review\n\nRead `STANDARDS.md`, then `skill://break/SIGNATURES.md`.\n'
 
@@ -62,13 +64,16 @@ type StartSkillServerParams = {
   files?: SkillFiles
   served?: SkillFiles
   dynamicSkills?: readonly string[]
+  failedLists?: number
 }
 
 export async function startSkillServer({
   files = skillFiles(),
   served = files,
-  dynamicSkills = []
+  dynamicSkills = [],
+  failedLists = 0
 }: StartSkillServerParams = {}) {
+  const failures = { left: failedLists }
   const skillNames = Object.keys(files).flatMap((path) => {
     return path.endsWith(`/${SKILL_FILE}`)
       ? [path.slice(0, -SKILL_FILE.length - 1)]
@@ -86,6 +91,11 @@ export async function startSkillServer({
   const extension = new SkillsExtension({
     source: {
       list: async () => {
+        if (failures.left > 0) {
+          failures.left -= 1
+          throw new Error('The session of the skills server expired.')
+        }
+
         return { skills: entries }
       },
       get: async (uri) => {
@@ -161,7 +171,11 @@ function relayTo(handler: ReturnType<typeof createMcpHandler>) {
   }
 }
 
-export async function serveSkillsOnHttp() {
+type ServeSkillsOnHttpParams = { token?: string }
+
+export async function serveSkillsOnHttp({
+  token
+}: ServeSkillsOnHttpParams = {}) {
   const catalog = await loadSkillCatalog()
   const relay = relayTo(
     createMcpHandler(() => {
@@ -169,6 +183,15 @@ export async function serveSkillsOnHttp() {
     })
   )
   const server = createServer((request, response) => {
+    if (
+      token !== undefined &&
+      request.headers.authorization !== `Bearer ${token}`
+    ) {
+      response.writeHead(UNAUTHORIZED).end()
+
+      return
+    }
+
     void relay(request, response)
   })
   await new Promise<void>((resolve) => {

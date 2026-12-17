@@ -9,7 +9,7 @@ import {
   requireCron,
   type Schedule
 } from '#/schedules/schedules.ts'
-import type { McpSkillServer } from '#/skills/mcp-skill-source.ts'
+import type { WorkcellSkills } from '#/skills/workcell-skills.ts'
 import type { Workers } from '#/workers/workers.ts'
 
 type ScheduledWorkParams = {
@@ -18,7 +18,7 @@ type ScheduledWorkParams = {
   schedules: readonly Schedule[]
   isStarter: Parameters<typeof createSchedules>[0]['isStarter']
   repositories: readonly string[]
-  skillServers: readonly McpSkillServer[]
+  workcellSkills: Pick<WorkcellSkills, 'projectServers' | 'versions'>
   logger: Pick<LeveledLog, 'warn'>
 }
 
@@ -93,7 +93,7 @@ export function openScheduledWork({
   schedules,
   isStarter,
   repositories,
-  skillServers,
+  workcellSkills,
   logger
 }: ScheduledWorkParams) {
   requireRunnableSchedules(schedules, { isStarter, repositories })
@@ -114,12 +114,13 @@ export function openScheduledWork({
         harnesses: (attached.harnesses ?? []).flatMap((harness) => {
           return harness ?? []
         }),
+        skillVersions: workcellSkills.versions,
         since
       })
     },
     repositories,
     skillRepositories: Object.fromEntries(
-      skillServers.flatMap(({ prefix, repository }) => {
+      workcellSkills.projectServers.flatMap(({ prefix, repository }) => {
         return repository === undefined ? [] : [[prefix, repository]]
       })
     ),

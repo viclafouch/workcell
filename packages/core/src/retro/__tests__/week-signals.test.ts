@@ -3,6 +3,7 @@ import { createHarnessHost } from '@tanstack/ai-harness'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { fakeText, type FakeResponseStep } from '@tanstack/ai/testing'
 import { readWeekSignals } from '#/retro/week-signals.ts'
+import { skillVersions } from '#/skills/skill-versions.ts'
 import { createHostFreeSandbox } from '#/testing/host-free-sandbox.ts'
 import { SILENT_HOST_LOGGER, TEST_STARTER } from '#/testing/test-doubles.ts'
 import { defineTestWorker } from '#/testing/tool-call.ts'
@@ -97,6 +98,7 @@ describe('the signals of the week', () => {
     const signals = await readWeekSignals({
       host,
       harnesses,
+      skillVersions: skillVersions(memoryPersistence().stores.metadata),
       since: EVERY_SESSION
     })
 
@@ -120,6 +122,7 @@ describe('the signals of the week', () => {
     const signals = await readWeekSignals({
       host,
       harnesses,
+      skillVersions: skillVersions(memoryPersistence().stores.metadata),
       since: EVERY_SESSION
     })
 
@@ -137,6 +140,7 @@ describe('the signals of the week', () => {
     const signals = await readWeekSignals({
       host,
       harnesses,
+      skillVersions: skillVersions(memoryPersistence().stores.metadata),
       since: EVERY_SESSION
     })
 

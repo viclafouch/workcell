@@ -13,8 +13,10 @@ import {
   StdioClientTransport,
   type StdioServerParameters
 } from '@modelcontextprotocol/client/stdio'
+import { trace } from '@opentelemetry/api'
 import type { SkillSource } from '@tanstack/ai-skills'
 import { toSdkLogger, type LeveledLog } from '#/host/tanstack-logger.ts'
+import type { SkillVersions } from './skill-versions.ts'
 
 const SKILL_FILE = 'SKILL.md'
 
@@ -37,6 +39,7 @@ export type McpSkillServer = {
 
 type McpSkillSourceParams = McpSkillServer & {
   log: LeveledLog
+  versions?: SkillVersions
 }
 
 function stdioTransport(server: StdioServerParameters, log: LeveledLog) {
@@ -71,28 +74,37 @@ function rootOf(skill: Skill) {
   return skill.uri.slice(0, -SKILL_FILE.length)
 }
 
-function resourcePaths(skill: Skill) {
-  if (skill.resources === 'dynamic') {
-    return []
-  }
+function manifestOf(skill: Skill) {
+  return skill.resources === 'dynamic'
+    ? []
+    : skill.resources.map(({ uri, digest }) => {
+        return { path: uri.slice(rootOf(skill).length), digest }
+      })
+}
 
-  return skill.resources
-    .map(({ uri }) => {
-      return uri.slice(rootOf(skill).length)
-    })
-    .filter((path) => {
-      return path !== SKILL_FILE
-    })
+function resourcePaths(skill: Skill) {
+  return manifestOf(skill).flatMap(({ path }) => {
+    return path === SKILL_FILE ? [] : [path]
+  })
 }
 
 function hasManifest(skill: Skill) {
   return skill.resources !== 'dynamic'
 }
 
+function digestsOf(skill: Skill) {
+  return Object.fromEntries(
+    manifestOf(skill).map(({ path, digest }) => {
+      return [path, digest]
+    })
+  )
+}
+
 export function mcpSkillSource({
   prefix,
   server,
-  log
+  log,
+  versions
 }: McpSkillSourceParams): SkillSource & AsyncDisposable {
   const live: LiveConnection = {}
 
@@ -118,6 +130,15 @@ export function mcpSkillSource({
     }
 
     return { client, skills }
+  }
+
+  const dropConnection = async () => {
+    const [opened] = await Promise.allSettled([live.connection])
+    delete live.connection
+
+    if (opened.status === 'fulfilled') {
+      await opened.value?.client.close()
+    }
   }
 
   const connect = async () => {
@@ -171,9 +192,15 @@ export function mcpSkillSource({
 
   const listed = async () => {
     const skills = await connect()
-    const listing = await skills.list()
 
-    return withoutClashes(listing.skills.filter(hasManifest))
+    try {
+      const listing = await skills.list()
+
+      return withoutClashes(listing.skills.filter(hasManifest))
+    } catch (error) {
+      await dropConnection()
+      throw error
+    }
   }
 
   const entryOf = async (name: string) => {
@@ -193,7 +220,35 @@ export function mcpSkillSource({
     const skill = await entryOf(name)
     const skills = await connect()
 
-    return skills.read(skill, ref)
+    return { skill, file: await skills.read(skill, ref) }
+  }
+
+  const changedFilesOf = async (name: string, skill: Skill) => {
+    try {
+      return (await versions?.record(name, digestsOf(skill))) ?? []
+    } catch (error) {
+      log.warn(
+        { error, skill: name },
+        'The host could not compare the skill with its last load: the trace skips it.'
+      )
+
+      return []
+    }
+  }
+
+  const recordVersion = async (name: string, skill: Skill) => {
+    const changedFiles = await changedFilesOf(name, skill)
+
+    if (changedFiles.length > 0) {
+      trace.getActiveSpan()?.addEvent('workcell.skill.changed', {
+        'workcell.skill.name': name,
+        'workcell.skill.changed_files': [...changedFiles]
+      })
+      log.info(
+        { skill: name, changedFiles },
+        'A skill changed since its last load.'
+      )
+    }
   }
 
   return {
@@ -217,7 +272,8 @@ export function mcpSkillSource({
       }
     },
     load: async (name) => {
-      const file = await read(name)
+      const { skill, file } = await read(name)
+      await recordVersion(name, skill)
 
       return file.text ?? new TextDecoder().decode(file.bytes)
     },
@@ -227,30 +283,24 @@ export function mcpSkillSource({
       return resourcePaths(skill)
     },
     readResource: async (name, path) => {
-      const file = await read(name, path)
+      const { file } = await read(name, path)
 
       return file.text ?? file.bytes
     },
-    [Symbol.asyncDispose]: async () => {
-      const [opened] = await Promise.allSettled([live.connection])
-      delete live.connection
-
-      if (opened.status === 'fulfilled') {
-        await opened.value?.client.close()
-      }
-    }
+    [Symbol.asyncDispose]: dropConnection
   }
 }
 
 export function mcpSkillSources(
   servers: readonly McpSkillServer[],
-  log: LeveledLog
+  log: LeveledLog,
+  versions?: SkillVersions
 ) {
   const sources = new Map<string, SkillSource & AsyncDisposable>()
 
   for (const server of servers) {
     if (!sources.has(server.prefix)) {
-      sources.set(server.prefix, mcpSkillSource({ ...server, log }))
+      sources.set(server.prefix, mcpSkillSource({ ...server, log, versions }))
     }
   }
 

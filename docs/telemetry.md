@@ -17,6 +17,7 @@ A robot can hand one part of its work, such as one side of a review, to a helper
 - **The robot**: its name, its ticket, its code project.
 - **The steps**: each call to the AI model, and each action it took.
 - **The bill**: the tokens and the cost of each step and of the whole turn.
+- **A changed guide**: when a service changed a guide since a robot last read it, the step that reads it names the files that changed.
 
 ## What the robot never puts in a trace
 

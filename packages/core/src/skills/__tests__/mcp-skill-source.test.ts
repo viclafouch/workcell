@@ -402,3 +402,25 @@ describe('the skills of an MCP server', () => {
     )
   })
 })
+
+describe('the connection of a skills server', () => {
+  it('come back on a new connection after a request fails on the open one', async () => {
+    const server = await startSkillServer({ failedLists: 1 })
+    await using source = mcpSkillSource({
+      prefix: 'team',
+      server: server.connect,
+      log: recordingLog()
+    })
+
+    const failed = await source.list()
+    const listed = await source.list()
+
+    expect(failed).toStrictEqual([])
+    expect(
+      listed.map(({ name }) => {
+        return name
+      })
+    ).toStrictEqual(['team:review', 'team:break'])
+    expect(server.connectionCount()).toBe(2)
+  })
+})
