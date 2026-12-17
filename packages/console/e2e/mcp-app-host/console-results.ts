@@ -1,5 +1,64 @@
+import type { PullRequestDetails } from '@workcell/core'
 import type { Board } from '#/server/board-read.ts'
 import type { WorkerPanel } from '#/server/worker-panel.ts'
+
+const MINUTE_MS = 60_000
+
+const NOW = Date.now()
+
+const STARTED_AGO_MINUTES = 42
+
+const STARTED_AGO_MS = STARTED_AGO_MINUTES * MINUTE_MS
+
+const DONE_STARTED_AGO_MINUTES = 200
+
+const DONE_STARTED_AGO_MS = DONE_STARTED_AGO_MINUTES * MINUTE_MS
+
+const DONE_TOOK_MINUTES = 20
+
+const DONE_TOOK_MS = DONE_TOOK_MINUTES * MINUTE_MS
+
+const DONE_ENDED_AGO_MS = DONE_STARTED_AGO_MS - DONE_TOOK_MS
+
+const PULL_REQUEST: PullRequestDetails = {
+  key: '#7',
+  title: 'Keep the requested path through sign-in',
+  url: 'https://example.com/acme/app/pull/7',
+  description: 'Sends the visitor back to the page they asked for.',
+  state: 'open',
+  assignees: [],
+  labels: [],
+  reviewers: [],
+  base: 'main',
+  head: 'task-7-fix',
+  headCommit: 'a1b2c3d',
+  commitCount: 2,
+  commentCount: 0,
+  updatedAt: '2026-12-17T09:00:00Z',
+  additions: 12,
+  deletions: 3,
+  checks: [
+    { name: 'lint', state: 'failure' },
+    { name: 'unit tests', state: 'success' }
+  ],
+  checkCounts: {
+    pending: 0,
+    success: 1,
+    failure: 1,
+    cancelled: 0,
+    skipped: 0,
+    neutral: 0
+  },
+  files: [
+    {
+      path: 'src/auth/redirect.ts',
+      status: 'modified',
+      additions: 12,
+      deletions: 3
+    }
+  ],
+  fileCount: 1
+}
 
 const RUNNING_PANEL: WorkerPanel = {
   worker: {
@@ -8,7 +67,7 @@ const RUNNING_PANEL: WorkerPanel = {
     repository: 'acme/app',
     topic: 'TASK-7',
     subject: 'TASK-7',
-    startedAt: 0,
+    startedAt: NOW - STARTED_AGO_MS,
     phase: 'tool',
     command: 'pnpm test',
     turnUsd: 0.4,
@@ -35,47 +94,7 @@ const RUNNING_PANEL: WorkerPanel = {
       description: 'The sign-in page drops the requested path.'
     }
   },
-  pullRequest: {
-    pullRequest: {
-      key: '#7',
-      title: 'Keep the requested path through sign-in',
-      url: 'https://example.com/acme/app/pull/7',
-      description: 'Sends the visitor back to the page they asked for.',
-      state: 'open',
-      assignees: [],
-      labels: [],
-      reviewers: [],
-      base: 'main',
-      head: 'task-7-fix',
-      headCommit: 'a1b2c3d',
-      commitCount: 2,
-      commentCount: 0,
-      updatedAt: '2026-12-17T09:00:00Z',
-      additions: 12,
-      deletions: 3,
-      checks: [
-        { name: 'lint', state: 'failure' },
-        { name: 'unit tests', state: 'success' }
-      ],
-      checkCounts: {
-        pending: 0,
-        success: 1,
-        failure: 1,
-        cancelled: 0,
-        skipped: 0,
-        neutral: 0
-      },
-      files: [
-        {
-          path: 'src/auth/redirect.ts',
-          status: 'modified',
-          additions: 12,
-          deletions: 3
-        }
-      ],
-      fileCount: 1
-    }
-  },
+  pullRequest: { pullRequest: PULL_REQUEST },
   marks: { tracker: null, pullRequests: null }
 }
 
@@ -108,7 +127,7 @@ const BOARD: Board = {
         assignees: [],
         description: ''
       },
-      pullRequest: null
+      pullRequest: PULL_REQUEST
     }
   ],
   queue: {
@@ -144,7 +163,8 @@ const BOARD: Board = {
         phase: 'finished',
         spentUsd: 0.8,
         pullRequest: undefined,
-        outcome: { value: 'success', changedAt: 0 }
+        startedAt: NOW - DONE_STARTED_AGO_MS,
+        outcome: { value: 'success', changedAt: NOW - DONE_ENDED_AGO_MS }
       },
       ticket: null,
       pullRequest: null
