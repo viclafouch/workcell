@@ -13,6 +13,7 @@ import {
   status,
   checks,
   rollup,
+  SUCCEEDED_CHECK_RUNS,
   workflowRuns,
   openWatcher,
   serveGithubPerTest,
@@ -80,6 +81,53 @@ describe('the pull request watch', () => {
       expect.stringContaining(
         'The job "shard 101" failed: https://github.com/acme/app/actions/runs/1/job/shard%20101.'
       )
+    ])
+  })
+
+  it('merges at the next poll once a workflow runs green again on the same head commit, while GitHub keeps its red run in the rollup', async () => {
+    const redRun = {
+      workflow: 'tests',
+      conclusion: 'failure',
+      jobs: [{ name: 'unit tests', conclusion: 'failure' }]
+    }
+    githubFake.pullRequests = [
+      {
+        repository: REPOSITORY,
+        branch: WORKER.branch,
+        pullRequest: openPullRequest({
+          statusCheckRollup: rollup('FAILURE', 1),
+          mergeStateStatus: 'BLOCKED'
+        })
+      }
+    ]
+    githubFake.workflowRuns = workflowRuns(redRun)
+    const { watcher, wakes } = openWatcher()
+
+    await pollTwice(watcher)
+    githubFake.pullRequests = [
+      {
+        repository: REPOSITORY,
+        branch: WORKER.branch,
+        pullRequest: openPullRequest({
+          statusCheckRollup: rollup('FAILURE', 1, SUCCEEDED_CHECK_RUNS + 1)
+        })
+      }
+    ]
+    githubFake.workflowRuns = workflowRuns(redRun, {
+      workflow: 'tests',
+      conclusion: 'success',
+      jobs: [{ name: 'unit tests', conclusion: 'success' }]
+    })
+    await watcher.pollOnce()
+
+    expect(inputIdsAndDeliveries(wakes)).toStrictEqual([
+      [
+        'github:acme/app#42:red-check:head-1:https://github.com/acme/app/actions/runs/1/job/unit%20tests',
+        'steer'
+      ]
+    ])
+    expect(githubFake.mergeRequests).toStrictEqual([
+      { number: 42, body: { sha: 'head-1', merge_method: 'squash' } }
     ])
   })
 

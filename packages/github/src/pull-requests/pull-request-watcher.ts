@@ -367,14 +367,12 @@ export function createPullRequestWatcher({
     pullRequest: WatchedPullRequest,
     redHeadsRead: Map<string, readonly FailedJob[]>
   ) => {
-    const failedCheckRuns = failedCheckRunCount(pullRequest)
-
-    if (failedCheckRuns === 0) {
+    if (failedCheckRunCount(pullRequest) === 0) {
       return []
     }
 
-    const { headRefOid, url } = pullRequest
-    const redHead = `${repository}:${headRefOid}:${failedCheckRuns}`
+    const { headRefOid, url, statusCheckRollup } = pullRequest
+    const redHead = `${repository}:${headRefOid}:${JSON.stringify(statusCheckRollup?.contexts.checkRunCountsByState)}`
 
     try {
       const failedJobs =

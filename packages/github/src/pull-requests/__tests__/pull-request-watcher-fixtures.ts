@@ -203,9 +203,12 @@ export function status(
   }
 }
 
+export const SUCCEEDED_CHECK_RUNS = 5
+
 export function rollup(
   state: StatusState,
-  failedCheckRuns = 0
+  failedCheckRuns = 0,
+  succeededCheckRuns = SUCCEEDED_CHECK_RUNS
 ): WatchedPullRequest['statusCheckRollup'] {
   return {
     state,
@@ -213,7 +216,7 @@ export function rollup(
       checkRunCountsByState: [
         { state: 'CANCELLED', count: 2 },
         { state: 'FAILURE', count: failedCheckRuns },
-        { state: 'SUCCESS', count: 5 }
+        { state: 'SUCCESS', count: succeededCheckRuns }
       ]
     }
   }
