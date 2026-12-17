@@ -130,6 +130,19 @@ jobs:
       - name: Run the unit tests of the packages that the change touches
         run: pnpm turbo run test --continue $AFFECTED ${{ matrix.filter }} | node scripts/github-annotations.ts
 
+  conformance:
+    name: MCP conformance
+    runs-on: *runner
+    timeout-minutes: 10
+    steps:
+      - *full-checkout
+      - name: Install Node, pnpm and the dependencies
+        uses: $/.github/actions/setup
+        with:
+          turbo-cache: conformance
+      - name: Run the official MCP conformance suite against the MCP server of the host
+        run: pnpm turbo run test:conformance $AFFECTED | node scripts/github-annotations.ts
+
   e2e:
     name: End-to-end tests (Playwright)
     runs-on: *runner
