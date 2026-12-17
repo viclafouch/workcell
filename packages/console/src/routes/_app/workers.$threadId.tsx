@@ -10,7 +10,7 @@ import { getPullRequestQueryOpts } from '#/queries/pull-requests.ts'
 import { getTicketQueryOpts } from '#/queries/tickets.ts'
 import { getWorkerQueryOpts } from '#/queries/workers.ts'
 import { workersCollection } from '#/stores/board.ts'
-import { WorkerHeader } from './-components/worker-header.tsx'
+import { WorkerPageHeader } from './-components/worker-header.tsx'
 
 const WorkerPage = () => {
   const { threadId } = Route.useParams()
@@ -34,7 +34,7 @@ const WorkerPage = () => {
       threadId={threadId}
       isThreadActive={isThreadActive}
       agentName={worker.name}
-      header={<WorkerHeader worker={worker} />}
+      header={<WorkerPageHeader worker={worker} />}
       ticket={<TicketPanel subject={worker.subject} />}
       pullRequest={
         <PullRequestPanel

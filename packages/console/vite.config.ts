@@ -6,7 +6,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
 import { buildIdOf } from './scripts/build-id.ts'
 
-const BROWSER_FLOOR_TARGETS = [
+export const BROWSER_FLOOR_TARGETS = [
   'chrome123',
   'edge123',
   'firefox121',
@@ -34,7 +34,7 @@ const SOURCE_DIRECTORY = fileURLToPath(new URL('src/', import.meta.url))
 
 const BUILD_ID = buildIdOf(SOURCE_DIRECTORY)
 
-const THEME_AWARE_CLASS_MERGE = {
+export const THEME_AWARE_CLASS_MERGE = {
   find: /^cn$/u,
   replacement: fileURLToPath(new URL('src/lib/cn.ts', import.meta.url))
 }

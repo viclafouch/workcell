@@ -36,11 +36,13 @@
     "srvx": "catalog:"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "catalog:",
     "@modelcontextprotocol/conformance": "catalog:",
     "@opentelemetry/api": "catalog:",
     "@tanstack/ai": "catalog:",
     "@tanstack/ai-anthropic": "catalog:",
     "@tanstack/ai-harness": "catalog:",
+    "@tanstack/ai-mcp": "catalog:",
     "@tanstack/ai-openai": "catalog:",
     "@tanstack/ai-persistence": "catalog:",
     "@tanstack/ai-sandbox": "catalog:",

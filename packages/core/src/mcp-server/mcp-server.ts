@@ -1,5 +1,8 @@
 import type { AnyHarness, HarnessHost, HarnessUser } from '@tanstack/ai-harness'
-import { createHarnessMcpServer } from '@tanstack/ai-mcp/harness'
+import {
+  createHarnessMcpServer,
+  type HarnessMcpServerOptions
+} from '@tanstack/ai-mcp/harness'
 import { mcpThreadOf } from '#/host/allowed-senders.ts'
 import { StartRefusalError } from '#/host/start-refusal.ts'
 import { MCP_SERVER_INSTRUCTIONS } from '#/prompts/mcp-server.ts'
@@ -42,7 +45,9 @@ export function mcpPeople(
   }
 }
 
-type OpenMcpServerParams = {
+export type OpenMcpServerOptions = Pick<HarnessMcpServerOptions, 'setup'>
+
+type McpServerSources = {
   mcp: McpServerOptions | undefined
   orchestrator: { harness: AnyHarness } | undefined
   host: HarnessHost
@@ -50,12 +55,15 @@ type OpenMcpServerParams = {
   viewWorkers: ViewWorkers
 }
 
-export async function openMcpServer({
+type OpenMcpServerParams = McpServerSources & OpenMcpServerOptions
+
+async function openMcpServer({
   mcp,
   orchestrator,
   host,
   workers,
-  viewWorkers
+  viewWorkers,
+  setup
 }: OpenMcpServerParams) {
   if (mcp === undefined || orchestrator === undefined) {
     return
@@ -67,6 +75,7 @@ export async function openMcpServer({
     name: MCP_SERVER_IDENTITY.name,
     version: MCP_SERVER_IDENTITY.version,
     instructions: MCP_SERVER_INSTRUCTIONS,
+    setup,
     extensions: [
       workerTasks({
         workers,
@@ -84,4 +93,10 @@ export async function openMcpServer({
       return mcpThreadOf(user)
     }
   })
+}
+
+export function mcpServerOpener(sources: McpServerSources) {
+  return (options: OpenMcpServerOptions = {}) => {
+    return openMcpServer({ ...sources, ...options })
+  }
 }

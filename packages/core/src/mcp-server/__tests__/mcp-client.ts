@@ -8,6 +8,7 @@ import {
   InputRequiredTaskV2Schema,
   TASKS_EXTENSION_ID_V2
 } from '@modelcontextprotocol/ext-tasks/core/v2'
+import type { OpenMcpServerOptions } from '#/mcp-server/mcp-server.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import { COLLEAGUE } from '#/workers/__tests__/worker-fixtures.ts'
 
@@ -42,13 +43,18 @@ export function textOf({ content }: ToolResultParams) {
 }
 
 type ServedMcp = {
-  mcpServer?: { fetch: (request: Request) => Promise<Response> }
+  openMcpServer: (
+    options?: OpenMcpServerOptions
+  ) => Promise<{ fetch: (request: Request) => Promise<Response> } | undefined>
 }
 
 export async function connectMcpClient(
-  { mcpServer }: ServedMcp,
-  token: McpToken
+  { openMcpServer }: ServedMcp,
+  token: McpToken,
+  options?: OpenMcpServerOptions
 ) {
+  const mcpServer = await openMcpServer(options)
+
   if (mcpServer === undefined) {
     throw new Error('This Workcell serves no MCP server.')
   }
@@ -78,10 +84,13 @@ type WireRequestParams = {
   params: Record<string, unknown>
 }
 
-export function wireClient({ mcpServer }: ServedMcp, token: McpToken) {
+export function wireClient({ openMcpServer }: ServedMcp, token: McpToken) {
   let requestId = 0
+  const opened = openMcpServer()
 
   return async ({ method, name, params }: WireRequestParams) => {
+    const mcpServer = await opened
+
     if (mcpServer === undefined) {
       throw new Error('This Workcell serves no MCP server.')
     }

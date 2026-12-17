@@ -29,6 +29,7 @@ Pass the task as the arguments of each skill: with none, a skill answers with a 
 - Steering stays in the chat and over MCP, where the code checks the starter. A route answers `GET` alone, and the harness route refuses `describe`, the read that opens a session and mounts its plugins.
 - The page reads what the host hands it through the request context of the server entry, never the database. A server function opens on its verb and reads the context, a query option is its function name plus `QueryOpts`.
 - A list arrives as rows on the one board stream of the host, kept in a TanStack DB collection, and each component reads its rows through a live query, so a change renders only what shows it. Nothing refetches a whole list on a status change, and nothing polls on a timer. A live panel keeps its stream while its tab is hidden, closes it once its thread sleeps, and opens it again when the thread wakes. A new stream replaces the shown one only once it is ready, so the panel never empties.
+- The MCP App is the one exception to the stream: no stream of the host reaches the frame of a client, so the App reads its view again through its own read-only tool on a timer, and stops once the worker it shows has finished.
 - A read that needs a sandbox reads one sandbox, on demand. A list never reads a sandbox per worker.
 
 ## The theme decides

@@ -64,10 +64,10 @@ export const workersInProgressQuery = <Row extends WorkerView>(
 
 export const doneThreadIdsQuery = <Row extends WorkerView>(
   workers: Collection<Row, string>,
-  limit: number
+  limit?: number
 ) => {
   return (builder: InitialQueryBuilder) => {
-    return builder
+    const latestFirst = builder
       .from({ worker: workers })
       .where(({ worker }) => {
         return eq(worker.phase, 'finished')
@@ -75,10 +75,12 @@ export const doneThreadIdsQuery = <Row extends WorkerView>(
       .orderBy(({ worker }) => {
         return coalesce(worker.outcome?.changedAt, worker.startedAt)
       }, 'desc')
-      .limit(limit)
-      .select(({ worker }) => {
-        return { threadId: worker.threadId }
-      })
+
+    return (
+      limit === undefined ? latestFirst : latestFirst.limit(limit)
+    ).select(({ worker }) => {
+      return { threadId: worker.threadId }
+    })
   }
 }
 

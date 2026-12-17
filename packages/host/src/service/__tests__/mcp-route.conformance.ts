@@ -99,15 +99,16 @@ async function openConformanceWorkcell() {
     mcp: { tokens: { [TOKEN_SECRET_NAME]: TEST_STARTER.id } }
   })
   stack.use(workcell)
+  const mcpServer = await workcell.openMcpServer()
 
-  if (workcell.mcpServer === undefined) {
+  if (mcpServer === undefined) {
     throw new Error('The Workcell under test serves no MCP server.')
   }
 
   const opened = stack.move()
 
   return {
-    mcpServer: workcell.mcpServer,
+    mcpServer,
     [Symbol.asyncDispose]: async () => {
       await opened.disposeAsync()
     }

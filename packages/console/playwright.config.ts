@@ -4,6 +4,10 @@ const E2E_PORT = 7419
 
 const E2E_URL = `http://localhost:${E2E_PORT}`
 
+const MCP_APP_HOST_PORT = 7420
+
+const MCP_APP_HOST_URL = `http://localhost:${MCP_APP_HOST_PORT}`
+
 const IS_CI = Boolean(process.env.CI)
 
 const LIVE_TURN_SPEC = /worker-panel\.spec\.ts/u
@@ -20,12 +24,20 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     reducedMotion: 'reduce'
   },
-  webServer: {
-    command: `pnpm exec vite dev --port ${E2E_PORT}`,
-    url: E2E_URL,
-    reuseExistingServer: false,
-    timeout: 120_000
-  },
+  webServer: [
+    {
+      command: `pnpm exec vite dev --port ${E2E_PORT}`,
+      url: E2E_URL,
+      reuseExistingServer: false,
+      timeout: 120_000
+    },
+    {
+      command: `pnpm exec vite build --config mcp-app/vite.config.ts && pnpm exec vite e2e/mcp-app-host --port ${MCP_APP_HOST_PORT} --strictPort`,
+      url: MCP_APP_HOST_URL,
+      reuseExistingServer: false,
+      timeout: 120_000
+    }
+  ],
   projects: [
     {
       name: 'live-turn',

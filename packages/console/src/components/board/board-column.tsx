@@ -1,7 +1,6 @@
 import React from 'react'
-import { cn } from 'cn'
-import { ChevronRightIcon, type LucideIcon } from 'lucide-react'
-import { createLink, type LinkComponent } from '@tanstack/react-router'
+import type { LucideIcon } from 'lucide-react'
+import type { WorkerView } from '@workcell/core'
 
 type BoardColumnProps = {
   id: string
@@ -93,25 +92,22 @@ export const BoardColumnEmpty = ({ children }: BoardColumnEmptyProps) => {
   )
 }
 
-type ColumnAnchorProps = React.ComponentProps<'a'>
-
-const ColumnAnchor = ({ className, children, ...props }: ColumnAnchorProps) => {
-  return (
-    <a
-      {...props}
-      className={cn(
-        'press inline-flex items-center gap-1 rounded-sm text-label text-muted-foreground hover:text-foreground focus-visible:focus-ring',
-        className
-      )}
-    >
-      {children}
-      <ChevronRightIcon aria-hidden className="size-3.5" />
-    </a>
-  )
+export type WorkerLinkProps = {
+  worker: Pick<WorkerView, 'threadId' | 'name'>
+  className: string
+  children: React.ReactNode
 }
 
-const CreatedColumnLink = createLink(ColumnAnchor)
+export type WorkerLinkComponent = React.ComponentType<WorkerLinkProps>
 
-export const BoardColumnLink: LinkComponent<typeof ColumnAnchor> = (props) => {
-  return <CreatedColumnLink {...props} />
+type BoardGridProps = {
+  children: React.ReactNode
+}
+
+export const BoardGrid = ({ children }: BoardGridProps) => {
+  return (
+    <div className="grid items-start gap-(--spacing-gutter) @5xl/main:grid-cols-3 @5xl/main:*:row-start-1 @5xl/main:*:first:col-start-2">
+      {children}
+    </div>
+  )
 }

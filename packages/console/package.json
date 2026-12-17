@@ -18,7 +18,7 @@
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "vite build && vite build --config mcp-app/vite.config.ts",
     "preview": "vite preview",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
@@ -32,6 +32,7 @@
     "@base-ui/react": "catalog:",
     "@fontsource-variable/atkinson-hyperlegible-mono": "catalog:",
     "@fontsource-variable/atkinson-hyperlegible-next": "catalog:",
+    "@modelcontextprotocol/ext-apps": "catalog:",
     "@pierre/diffs": "catalog:",
     "@pierre/highlights": "catalog:",
     "@pierre/words": "catalog:",
@@ -55,6 +56,7 @@
     "tw-animate-css": "catalog:"
   },
   "devDependencies": {
+    "@modelcontextprotocol/server": "catalog:",
     "@opentelemetry/api": "catalog:",
     "@oxlint/plugins": "catalog:",
     "@playwright/test": "catalog:",
@@ -82,10 +84,12 @@
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
+    "vite-plugin-singlefile": "catalog:",
     "vitest": "catalog:",
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "@modelcontextprotocol/server": "catalog:",
     "@opentelemetry/api": "catalog:",
     "@tanstack/ai-harness": "catalog:",
     "@workcell/core": "workspace:*",

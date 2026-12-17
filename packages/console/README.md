@@ -32,6 +32,12 @@ A distribution that runs a tracker passes the tracker its integration builds. Th
 
 A distribution passes the pull requests its code host integration reads. The panel of each worker then shows its pull request: its state, its checks, its description, its files, its diff on demand and its merge. The page reads it again each time the watcher of the host records a change of the pull request, never on a timer. A check the token of the host cannot read counts as hidden, and the panel says how many.
 
+## Open the console in any MCP client
+
+`consoleRoute` also gives `mcpApp`. A distribution that serves the MCP server of the host passes it to `openMcpServer`, and the server gains two read-only tools, read from the same sources as the page: `show_board`, the workers at work, the queue and the tasks done, and `show_worker`, the panel of one worker with its ticket, its pull request, its checks and its spend. A client that renders MCP Apps draws them inside its own frame, from one HTML file that holds its scripts and styles and reaches no network, and the board opens the panel of a worker in place. The frame reads them again through the same tools every few seconds, since no stream of the host reaches it. Any other client gets the same facts as text.
+
+The page carries the brand of the distribution, its stylesheets and the assets they reach under `/brand/assets/` included, since the frame reaches no file of the host. The frame runs no WebAssembly, so the descriptions show as plain text there, without the Markdown of the page.
+
 ## Work on it
 
 `pnpm --filter @workcell/console dev` serves the page on a fixture context: a real worker harness of the core on TanStack's fake model, with no host, no database and no model key. `AGENTS.md` holds the rules of the package.

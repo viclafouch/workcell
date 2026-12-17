@@ -9,7 +9,7 @@ import {
   type BoardMessage,
   type TrackerRow
 } from '#/server/board.functions.ts'
-import type { WorkerWithLinks } from '#/server/workers.functions.ts'
+import type { WorkerWithLinks } from '#/server/worker-links.ts'
 
 const FIRST_RECONNECT_DELAY_MS = 1000
 

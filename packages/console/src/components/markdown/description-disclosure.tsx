@@ -1,5 +1,5 @@
 import { ChevronDownIcon } from 'lucide-react'
-import { ChatMarkdown } from './chat-markdown.tsx'
+import { ChatMarkdown } from '#/components/markdown/chat-markdown.tsx'
 
 type DescriptionDisclosureProps = {
   text: string

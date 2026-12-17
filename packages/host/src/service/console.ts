@@ -59,11 +59,14 @@ const handlerOf = (host: HarnessHost, harness: AnyHarness) => {
   })
 }
 
+type ConsoleRoute = HttpRoute &
+  Pick<Awaited<ReturnType<typeof openConsole>>, 'mcpApp'>
+
 export async function consoleRoute({
   workcell,
   ...options
-}: ConsoleRouteParams): Promise<HttpRoute> {
-  const fetch = await openConsole({
+}: ConsoleRouteParams): Promise<ConsoleRoute> {
+  const { fetch, mcpApp } = await openConsole({
     ...options,
     harness: {
       worker: handlerOf(workcell.host, workcell.harness),
@@ -87,5 +90,5 @@ export async function consoleRoute({
     feedback: { recent: workcell.listRecentFeedback }
   })
 
-  return { path: '/', fetch }
+  return { path: '/', fetch, mcpApp }
 }

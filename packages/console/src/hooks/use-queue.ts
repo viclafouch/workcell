@@ -1,10 +1,6 @@
 import { eq, useLiveQuery } from '@tanstack/react-db'
-import type { QueuedTicket } from '@workcell/core'
+import type { QueueRead } from '#/server/board-read.ts'
 import { queueCollection, trackerCollection } from '#/stores/board.ts'
-
-type QueueRead =
-  | { tracker: string; tickets: QueuedTicket[] }
-  | { tracker: string; failure: string }
 
 export const useTracker = () => {
   const { data } = useLiveQuery({

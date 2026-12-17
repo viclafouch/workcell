@@ -1,34 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { createHarnessHost, defineHarness } from '@tanstack/ai-harness'
-import { memoryPersistence } from '@tanstack/ai-persistence'
-import { fakeText } from '@tanstack/ai/testing'
-import { createCollection, localOnlyCollectionOptions } from '@tanstack/db'
-import {
-  workcellAccess,
-  type FeedbackReport,
-  type WorkerView
-} from '@workcell/core'
-import { createLogger } from '#/logger.ts'
+import type { FeedbackReport, WorkerView } from '@workcell/core'
 import { consoleRoute, type ConsoleOptions } from '#/service/console.ts'
 import { openHttpLayer } from '#/service/http-layer.ts'
 import { liveViewUrl, readLiveView } from '#/service/live-view.ts'
-
-const WORKER_VIEW: WorkerView = {
-  threadId: 'live-thread',
-  name: 'Alpha',
-  repository: 'acme/app',
-  topic: 'TASK-7',
-  startedAt: 0,
-  phase: 'tool',
-  command: 'pnpm test',
-  turnUsd: 0.4,
-  spentUsd: 1.5,
-  budgetUsd: 5,
-  branch: 'task-7-fix',
-  pullRequest: 'https://example.com/acme/app/pull/7',
-  waits: [],
-  interventions: []
-}
+import {
+  silentLogger,
+  testConsoleWorkcell,
+  WORKER_VIEW
+} from './console-workcell.ts'
 
 const OK = 200
 
@@ -36,70 +15,22 @@ const NOT_FOUND = 404
 
 const METHOD_NOT_ALLOWED = 405
 
-const silentLogger = createLogger({ level: 'silent' })
-
 type OpenConsoleParams = {
   viewWorkers?: () => Promise<WorkerView[]>
   feedback?: FeedbackReport[]
   brand?: ConsoleOptions['brand']
 }
 
-async function shownWorkers(viewWorkers: () => Promise<WorkerView[]>) {
-  try {
-    return await viewWorkers()
-  } catch {
-    return []
-  }
-}
-
 async function openServedConsole({
-  viewWorkers = async () => {
-    return [WORKER_VIEW]
-  },
-  feedback = [],
+  viewWorkers,
+  feedback,
   brand
 }: OpenConsoleParams = {}) {
-  const host = createHarnessHost({
-    persistence: memoryPersistence(),
-    access: workcellAccess({ starterIds: [] })
-  })
-  const harness = defineHarness({ name: 'test/bot', adapter: fakeText() })
+  const testWorkcell = await testConsoleWorkcell({ viewWorkers, feedback })
   const route = await consoleRoute({
     logger: silentLogger,
     brand,
-    workcell: {
-      host,
-      harness,
-      workers: { capacity: 2 },
-      board: createCollection(
-        localOnlyCollectionOptions({
-          getKey: ({ threadId }: WorkerView) => {
-            return threadId
-          },
-          initialData: await shownWorkers(viewWorkers)
-        })
-      ),
-      orchestrator: { harness },
-      viewWorkers,
-      viewWorker: async (threadId) => {
-        const workers = await viewWorkers()
-
-        return (
-          workers.find((worker) => {
-            return worker.threadId === threadId
-          }) ?? null
-        )
-      },
-      viewFinishedWorkers: viewWorkers,
-      finishedTaskDays: 7,
-      inspectWorkers: viewWorkers,
-      readWorkerDiff: async () => {
-        return null
-      },
-      listRecentFeedback: async () => {
-        return feedback
-      }
-    }
+    workcell: testWorkcell.workcell
   })
   const layer = await openHttpLayer({
     operator: { port: 0, routes: [route] },
@@ -112,7 +43,7 @@ async function openServedConsole({
     liveView: liveViewUrl(Number(origin.port)),
     [Symbol.asyncDispose]: async () => {
       await layer[Symbol.asyncDispose]()
-      await host.close()
+      await testWorkcell[Symbol.asyncDispose]()
     }
   }
 }

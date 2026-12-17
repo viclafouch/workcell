@@ -1,17 +1,11 @@
+import type React from 'react'
 import { CircleSlashIcon, InboxIcon } from 'lucide-react'
 import type { QueuedTicket } from '@workcell/core'
 import { TicketCause } from '#/components/queue/ticket-cause.tsx'
 import { QUEUE_TICKETS_SHOWN } from '#/constants/board.ts'
-import { useQueueRead } from '#/hooks/use-queue.ts'
-import {
-  BoardCard,
-  BoardColumn,
-  BoardColumnEmpty,
-  BoardColumnLink
-} from './board-column.tsx'
-
-const STRETCHED_LINK =
-  'outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:outline-ring'
+import { STRETCHED_LINK } from '#/constants/link-classes.ts'
+import type { QueueRead } from '#/server/board-read.ts'
+import { BoardCard, BoardColumn, BoardColumnEmpty } from './board-column.tsx'
 
 const withRanks = (tickets: readonly QueuedTicket[]) => {
   let rank = 0
@@ -68,9 +62,12 @@ const QueueCard = ({ ticket, rank }: QueueCardProps) => {
   )
 }
 
-export const BoardQueueColumn = () => {
-  const queue = useQueueRead()
+type BoardQueueColumnProps = {
+  queue: QueueRead | null | undefined
+  footer?: React.ReactNode
+}
 
+export const BoardQueueColumn = ({ queue, footer }: BoardQueueColumnProps) => {
   if (queue === undefined || queue === null) {
     return null
   }
@@ -96,7 +93,7 @@ export const BoardQueueColumn = () => {
       icon={InboxIcon}
       title={`Waiting in ${queue.tracker}`}
       count={String(queue.tickets.length)}
-      footer={<BoardColumnLink to="/queue">Whole queue</BoardColumnLink>}
+      footer={footer}
     >
       {queue.tickets.length === 0 ? (
         <BoardColumnEmpty>

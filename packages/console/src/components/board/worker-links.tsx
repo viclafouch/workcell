@@ -1,14 +1,14 @@
 import type React from 'react'
-import { useQuery } from '@tanstack/react-query'
-import type { IntegrationMark as IntegrationMarkShape } from '@workcell/core'
+import type {
+  IntegrationMark as IntegrationMarkShape,
+  TicketDetails
+} from '@workcell/core'
 import { ChatMarkIcon } from '#/components/chat/chat-mark-icon.tsx'
 import { IntegrationMark } from '#/components/marks/integration-mark.tsx'
 import { Hint } from '#/components/status/hint.tsx'
-import { useWorkerTicket } from '#/hooks/use-worker-ticket.ts'
 import { chatAdapterOf } from '#/lib/chat-input.ts'
-import { getChatMarksQueryOpts } from '#/queries/chat.ts'
-import { getIntegrationMarksQueryOpts } from '#/queries/marks.ts'
-import type { BoardWorker } from './board-worker.ts'
+import type { ChatMark, IntegrationMarks } from '#/server/console-context.ts'
+import type { WorkerWithLinks } from '#/server/worker-links.ts'
 
 type OutLinkProps = {
   href: string
@@ -48,18 +48,23 @@ const Mark = ({ mark, fallback }: MarkProps) => {
 }
 
 type WorkerLinksProps = {
-  worker: BoardWorker
+  worker: WorkerWithLinks
+  ticket: TicketDetails | null
+  marks: IntegrationMarks | undefined
+  chatMarks: readonly ChatMark[] | undefined
 }
 
-export const WorkerLinks = ({ worker }: WorkerLinksProps) => {
-  const ticket = useWorkerTicket(worker)
-  const marksQuery = useQuery(getIntegrationMarksQueryOpts())
-  const chatMarksQuery = useQuery(getChatMarksQueryOpts())
+export const WorkerLinks = ({
+  worker,
+  ticket,
+  marks,
+  chatMarks
+}: WorkerLinksProps) => {
   const chatAdapter =
     worker.chatThreadId === undefined
       ? null
       : chatAdapterOf(worker.chatThreadId)
-  const chatMark = chatMarksQuery.data?.find(({ adapter }) => {
+  const chatMark = chatMarks?.find(({ adapter }) => {
     return adapter === chatAdapter
   })
 
@@ -68,14 +73,14 @@ export const WorkerLinks = ({ worker }: WorkerLinksProps) => {
       {ticket === null ? null : (
         <OutLink
           href={ticket.url}
-          label={`${ticket.key} in ${marksQuery.data?.tracker?.name ?? 'the tracker'}`}
+          label={`${ticket.key} in ${marks?.tracker?.name ?? 'the tracker'}`}
         >
-          <Mark mark={marksQuery.data?.tracker} fallback="T" />
+          <Mark mark={marks?.tracker} fallback="T" />
         </OutLink>
       )}
       {worker.pullRequest === undefined ? null : (
         <OutLink href={worker.pullRequest} label="Its pull request">
-          <Mark mark={marksQuery.data?.pullRequests} fallback="PR" />
+          <Mark mark={marks?.pullRequests} fallback="PR" />
         </OutLink>
       )}
       {worker.chatThreadUrl === null ? null : (

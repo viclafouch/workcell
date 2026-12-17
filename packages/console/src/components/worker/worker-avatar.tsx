@@ -1,7 +1,5 @@
 import { cn } from 'cn'
 import { CpuIcon } from 'lucide-react'
-import { useQuery } from '@tanstack/react-query'
-import { listWorkerIdentitiesQueryOpts } from '#/queries/workers.ts'
 
 const SIZES = {
   sm: 'size-6',
@@ -9,16 +7,11 @@ const SIZES = {
 } as const
 
 type WorkerAvatarProps = {
-  name: string
+  iconUrl: string | undefined
   size?: keyof typeof SIZES
 }
 
-export const WorkerAvatar = ({ name, size = 'md' }: WorkerAvatarProps) => {
-  const identitiesQuery = useQuery(listWorkerIdentitiesQueryOpts())
-  const iconUrl = identitiesQuery.data?.find((identity) => {
-    return identity.name === name
-  })?.iconUrl
-
+export const WorkerAvatar = ({ iconUrl, size = 'md' }: WorkerAvatarProps) => {
   if (iconUrl === undefined) {
     return (
       <span

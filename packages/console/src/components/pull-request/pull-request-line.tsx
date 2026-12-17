@@ -1,5 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
-import type { WorkerView } from '@workcell/core'
+import type { PullRequestDetails, WorkerView } from '@workcell/core'
 import { StatusDot } from '#/components/worker/status-dot.tsx'
 import {
   PULL_REQUEST_STATES,
@@ -9,8 +8,6 @@ import {
 } from '#/constants/pull-request-status.ts'
 import type { StatusTone } from '#/constants/worker-status.ts'
 import { nowLineOf } from '#/lib/worker-now.ts'
-import { getPullRequestQueryOpts } from '#/queries/pull-requests.ts'
-import type { PullRequestRead } from '#/server/pull-requests.functions.ts'
 
 const TONES_OF_SIGNALS = {
   success: 'success',
@@ -20,10 +17,7 @@ const TONES_OF_SIGNALS = {
   neutral: 'idle'
 } as const satisfies Record<Signal, StatusTone>
 
-const verdictOfRead = (read: PullRequestRead | null) => {
-  const pullRequest =
-    read !== null && 'pullRequest' in read ? read.pullRequest : null
-
+const verdictOfPullRequest = (pullRequest: PullRequestDetails | null) => {
   return pullRequest === null
     ? null
     : { key: pullRequest.key, verdict: pullRequestVerdictOf(pullRequest) }
@@ -64,7 +58,7 @@ const Verdict = ({ pullRequestKey, verdict }: VerdictProps) => {
   )
 }
 
-type VerdictRead = ReturnType<typeof verdictOfRead> | undefined
+type VerdictRead = ReturnType<typeof verdictOfPullRequest> | undefined
 
 type VerdictOrWaitProps = {
   read: VerdictRead | 'none'
@@ -87,16 +81,29 @@ const VerdictOrWait = ({ read }: VerdictOrWaitProps) => {
   return <Verdict pullRequestKey={read.key} verdict={read.verdict} />
 }
 
-type PullRequestLineProps = {
-  worker: WorkerView
+const readOf = (
+  { pullRequest: url }: Pick<WorkerView, 'pullRequest'>,
+  pullRequest: PullRequestDetails | null | undefined
+): VerdictRead | 'none' => {
+  if (url === undefined) {
+    return 'none'
+  }
+
+  return pullRequest === undefined
+    ? undefined
+    : verdictOfPullRequest(pullRequest)
 }
 
-export const PullRequestLine = ({ worker }: PullRequestLineProps) => {
-  const pullRequestQuery = useQuery({
-    ...getPullRequestQueryOpts(worker.pullRequest, worker.pullRequestRevision),
-    select: verdictOfRead
-  })
-  const read = worker.pullRequest === undefined ? 'none' : pullRequestQuery.data
+type PullRequestLineProps = {
+  worker: WorkerView
+  pullRequest: PullRequestDetails | null | undefined
+}
+
+export const PullRequestLine = ({
+  worker,
+  pullRequest
+}: PullRequestLineProps) => {
+  const read = readOf(worker, pullRequest)
   const verdict = typeof read === 'object' ? (read?.verdict ?? null) : null
 
   return (

@@ -137,3 +137,74 @@ export const createBrandServer = ({
 export const matchIsBrandPath = (pathname: string) => {
   return pathname.startsWith(`${BRAND_PATH}/`)
 }
+
+const BRAND_ASSET_URL = /url\((['"]?)\/brand\/assets\/([^'")?#]+)\1\)/gu
+
+const ASSET_TYPES = new Map([
+  ['.woff2', 'font/woff2'],
+  ['.woff', 'font/woff'],
+  ['.ttf', 'font/ttf'],
+  ['.otf', 'font/otf'],
+  ['.svg', 'image/svg+xml'],
+  ['.png', 'image/png'],
+  ['.webp', 'image/webp'],
+  ['.jpg', 'image/jpeg']
+])
+
+const dataUrlOf = async (folder: URL, path: string) => {
+  const file = new URL(path, folder)
+  const type = ASSET_TYPES.get(extname(path))
+
+  if (type === undefined || !file.href.startsWith(folder.href)) {
+    return null
+  }
+
+  const bytes = await readFile(file)
+
+  return `data:${type};base64,${bytes.toString('base64')}`
+}
+
+const withInlineAssets = async (css: string, assets: URL | undefined) => {
+  if (assets === undefined) {
+    return css
+  }
+
+  const folder = new URL(assets.href.endsWith('/') ? assets : `${assets.href}/`)
+  const paths = new Set(
+    css.matchAll(BRAND_ASSET_URL).map((match) => {
+      return match[2] ?? ''
+    })
+  )
+  const dataUrls = new Map(
+    await Promise.all(
+      [...paths].map(async (path) => {
+        return [path, await dataUrlOf(folder, path)] as const
+      })
+    )
+  )
+
+  return css.replaceAll(BRAND_ASSET_URL, (match, _quote, path: string) => {
+    const dataUrl = dataUrls.get(path)
+
+    return dataUrl === undefined || dataUrl === null
+      ? match
+      : `url("${dataUrl}")`
+  })
+}
+
+export const inlineBrandStyleOf = async ({
+  stylesheets = [],
+  assets
+}: ConsoleBrandOptions) => {
+  if (stylesheets.length === 0) {
+    return ''
+  }
+
+  const styles = await Promise.all(
+    stylesheets.map(async (stylesheet) => {
+      return withInlineAssets(await readFile(stylesheet, 'utf8'), assets)
+    })
+  )
+
+  return `<style>@layer brand {${styles.join('\n')}}</style>`
+}
