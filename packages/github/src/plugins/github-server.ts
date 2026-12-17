@@ -193,7 +193,7 @@ function ownPullRequestRules(tools: readonly string[]) {
   })
 }
 
-type GithubServerParams = { secretName?: string } & (
+type GithubServerParams = { secretName?: string; skills?: boolean } & (
   | { access: 'pull-request'; reader: GithubReader }
   | { access: 'read'; repositories: readonly string[] }
 )
@@ -323,6 +323,8 @@ function accessOf(params: GithubServerParams): GithubAccess {
       }
 }
 
+const SKILLS_HEADERS = { 'X-MCP-Features': 'skills' }
+
 export function githubServer(params: GithubServerParams) {
   const { kept, headers, rules } = accessOf(params)
 
@@ -332,12 +334,14 @@ export function githubServer(params: GithubServerParams) {
       secretName: params.secretName ?? GITHUB_TOKEN_NAME,
       headers: {
         ...headers,
+        ...(params.skills === true ? SKILLS_HEADERS : {}),
         'X-MCP-Tools': kept.join(','),
         'X-MCP-Lockdown': 'true'
       },
       tools: kept,
       allow: kept,
-      plugins: [rules]
+      plugins: [rules],
+      skills: params.skills
     } satisfies McpServerEntry
   }
 }

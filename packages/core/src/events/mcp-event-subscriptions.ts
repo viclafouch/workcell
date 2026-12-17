@@ -7,7 +7,7 @@ import {
   type MCPEventSubscribeResult
 } from '@tanstack/ai-mcp/events'
 import { toSdkLogger, type LeveledLog } from '#/host/tanstack-logger.ts'
-import { bearerTokenOf } from '#/mcp/mcp-servers.ts'
+import { authorizedHeaders } from '#/mcp/mcp-servers.ts'
 import type { Database } from '#/store/database.ts'
 import { createMcpEventStore } from '#/store/mcp-event-store.ts'
 import type { EventIntake } from './event-intake.ts'
@@ -98,13 +98,11 @@ export async function openMcpEventSubscriptions({
   const clients = new Map<string, MCPEvents>(
     await Promise.all(
       Object.entries(servers).map(async ([server, { url, secretName }]) => {
-        const token = bearerTokenOf(server, secretName, secrets)
         const client = await createMCPClient({
           transport: {
             type: 'http',
             url,
-            headers:
-              token === undefined ? {} : { authorization: `Bearer ${token}` }
+            headers: authorizedHeaders({ server, secretName, secrets })
           },
           clientOptions: { logger: toSdkLogger(logger), openTelemetry: true },
           experimental_events: { store }

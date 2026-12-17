@@ -32,6 +32,14 @@ It only reads, and only the projects your team connected. It says no to any othe
 
 Both robots reach GitHub through GitHub's MCP server, with the token of your team kept by the agent, never in a box. The lead robot uses its read-only side. A robot sees the tools your team keeps, and the agent asks the server in lockdown mode, which hides from public projects what people with no write access wrote. Every tool the robots need comes from that server today: Workcell keeps no GitHub tool of its own.
 
+## The robot follows GitHub's own guides
+
+Your team can let the robots read the guides GitHub writes for its server, such as how to open a review page or how to answer the comments on it. GitHub picks the guides that fit the tools your team keeps, so the lead robot, which only reads, gets none.
+
+- The robot reads the newest version of each guide, on the same token, kept by the agent.
+- When GitHub changes a guide, the trace of the robot names the files that changed.
+- A guide your team writes under the same name wins over GitHub's.
+
 ## The robot wakes up on its own
 
 GitHub tells the agent each time something happens on the review page of a robot, and the agent looks at the page then. Each event wakes the robot once, even after a restart:

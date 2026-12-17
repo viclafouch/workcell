@@ -49,11 +49,12 @@ import {
 import { openScheduledWork } from './schedules/scheduled-work.ts'
 import type { Schedule } from './schedules/schedules.ts'
 import { workerMetadataSchema } from './session/metadata.ts'
-import {
-  mcpSkillSources,
-  type McpSkillServer
-} from './skills/mcp-skill-source.ts'
+import type { McpSkillServer } from './skills/mcp-skill-source.ts'
 import { servedSkills } from './skills/served-skills.ts'
+import {
+  openWorkcellSkills,
+  type WorkcellSkills
+} from './skills/workcell-skills.ts'
 import type { Database } from './store/database.ts'
 import { createHarnessPersistence } from './store/harness-persistence.ts'
 import { createSandboxInstanceStore } from './store/sandbox-instance-store.ts'
@@ -281,7 +282,12 @@ function checkStartConfig({
   requireOneServerPerPrefix(skillServers)
 
   return {
-    skillServers,
+    skillsConfig: {
+      projectServers: skillServers,
+      workerHands: workerMcpServers,
+      orchestratorHands: orchestratorOptions?.mcpServers ?? {},
+      secrets
+    },
     workerMcp: mcpServers({
       servers: workerMcpServers,
       secrets,
@@ -312,7 +318,7 @@ type OpenOrchestratorParams = {
     | 'observability'
   >
   host: HarnessHost
-  skillSources: ReturnType<typeof mcpSkillSources>
+  skillSourcesOf: WorkcellSkills['orchestrator']
   compactionAdapter: AnyTextAdapter
   titleModel: AnyTextAdapter
   sendFilesFrom: (readFile: ReadAgentFile) => HarnessPlugin[]
@@ -335,7 +341,7 @@ function openOrchestrator({
   library,
   shared,
   host,
-  skillSources,
+  skillSourcesOf,
   compactionAdapter,
   titleModel,
   sendFilesFrom,
@@ -350,7 +356,7 @@ function openOrchestrator({
     limits,
     skills: {
       dirs: skills?.dirs ?? [],
-      sources: skillSources.of(skills?.servers)
+      sources: skillSourcesOf(skills?.servers)
     },
     plugins: [
       ...mcpPlugins,
@@ -413,20 +419,23 @@ function createWorkcellHost({
   logger,
   observability
 }: CreateWorkcellHostParams) {
-  return createHarnessHost({
+  const persistence = createHarnessPersistence({
+    database,
+    logger: logger.child({ module: 'store' })
+  })
+  const host = createHarnessHost({
     access: workcellAccess({
       ...senders,
       personOfToken: mcp === undefined ? undefined : mcpPeople(mcp, secrets)
     }),
     acceptInput: acceptAllowedSenders(senders),
     observability,
-    persistence: createHarnessPersistence({
-      database,
-      logger: logger.child({ module: 'store' })
-    }),
+    persistence,
     credentials: readOnlyCredentials(secrets),
     logger: toTanStackLogger(logger.child({ module: 'harness' }))
   })
+
+  return { host, metadata: persistence.stores.metadata }
 }
 
 export async function openWorkcell({
@@ -459,7 +468,7 @@ export async function openWorkcell({
   mcp,
   schedules = []
 }: OpenWorkcellParams) {
-  const { skillServers, workerMcp, orchestratorMcp } = checkStartConfig({
+  const { skillsConfig, workerMcp, orchestratorMcp } = checkStartConfig({
     sandboxes,
     orchestratorOptions,
     skills,
@@ -491,18 +500,19 @@ export async function openWorkcell({
       : [sendFiles({ sentFiles, readFile, secretValues })]
   }
   const activity = createWorkerActivity({ pricing, secretValues })
-  const skillSources = mcpSkillSources(
-    skillServers,
-    logger.child({ module: 'skills' })
-  )
   const tracer = workcellTracer(observability)
-  const host = createWorkcellHost({
+  const { host, metadata } = createWorkcellHost({
     senders,
     mcp,
     secrets,
     database,
     logger,
     observability: { tracer, onOperation: activity.onOperation }
+  })
+  const workcellSkills = openWorkcellSkills({
+    ...skillsConfig,
+    store: metadata,
+    log: logger.child({ module: 'skills' })
   })
   const repositoryOf = async (threadId: string) => {
     const entry = await host.sessions.get({ user: HOST_USER, threadId })
@@ -556,12 +566,12 @@ export async function openWorkcell({
     schedules,
     isStarter,
     repositories,
-    skillServers,
+    workcellSkills,
     logger: logger.child({ module: 'schedules' })
   })
   const workerSkills = scheduledWork.withRetroSkill({
     ...skills,
-    sources: skillSources.of(skills.servers)
+    sources: workcellSkills.worker(skills.servers)
   })
   const harness = defineWorkerHarness({
     adapter: models.worker,
@@ -637,7 +647,7 @@ export async function openWorkcell({
             observability
           },
           host,
-          skillSources,
+          skillSourcesOf: workcellSkills.orchestrator,
           compactionAdapter: models.compaction,
           titleModel,
           sendFilesFrom,
@@ -675,7 +685,7 @@ export async function openWorkcell({
       await board.cleanup()
       await host.close({ recoverable: true })
       await prebuilds[Symbol.asyncDispose]()
-      await skillSources[Symbol.asyncDispose]()
+      await workcellSkills[Symbol.asyncDispose]()
       await lifecycle.stopIdleTimers()
       await destroyWorkerSandboxes(sandboxProvider, sharedSandboxKeys, logger)
     }

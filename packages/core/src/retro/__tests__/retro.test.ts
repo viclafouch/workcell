@@ -42,7 +42,8 @@ const WEEK_SIGNALS: WeekSignals = {
         }
       ]
     }
-  ]
+  ],
+  skillChanges: []
 }
 
 let hostFree: Awaited<ReturnType<typeof createHostFreeSandbox>>
