@@ -1,36 +1,35 @@
+import type React from 'react'
 import { CircleCheckIcon } from 'lucide-react'
-import { Link } from '@tanstack/react-router'
 import { StatusPill } from '#/components/status/status-pill.tsx'
 import { Elapsed } from '#/components/time/elapsed.tsx'
 import { TimeAgo } from '#/components/time/time-ago.tsx'
 import { WorkerAvatar } from '#/components/worker/worker-avatar.tsx'
+import { STRETCHED_LINK } from '#/constants/link-classes.ts'
 import { statusOfWorker } from '#/constants/worker-status.ts'
-import { useWorkerTicket } from '#/hooks/use-worker-ticket.ts'
-import { useBoardWorker } from '#/hooks/use-workers.ts'
 import { formatUsd } from '#/lib/money.ts'
+import type { BoardCardFacts } from '#/server/board-read.ts'
 import {
   BoardCard,
-  BoardCardMotion,
   BoardColumn,
   BoardColumnEmpty,
-  BoardColumnLink
+  type WorkerLinkComponent
 } from './board-column.tsx'
-import type { BoardWorker } from './board-worker.ts'
 
-const STRETCHED_LINK =
-  'outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:outline-ring'
-
-type DoneCardProps = {
-  worker: BoardWorker
+type DoneCardProps = Pick<BoardCardFacts, 'worker' | 'ticket'> & {
+  iconUrl: string | undefined
+  WorkerLink: WorkerLinkComponent
 }
 
-const DoneCard = ({ worker }: DoneCardProps) => {
-  const ticket = useWorkerTicket(worker)
-
+export const DoneCard = ({
+  worker,
+  ticket,
+  iconUrl,
+  WorkerLink
+}: DoneCardProps) => {
   return (
     <BoardCard>
       <span className="flex items-center gap-2 text-label text-muted-foreground">
-        <WorkerAvatar name={worker.name} size="sm" />
+        <WorkerAvatar iconUrl={iconUrl} size="sm" />
         <span dir="auto" className="font-semibold text-foreground">
           {worker.name}
         </span>
@@ -41,14 +40,12 @@ const DoneCard = ({ worker }: DoneCardProps) => {
           <StatusPill status={statusOfWorker(worker)} />
         </span>
       </span>
-      <Link
-        to="/workers/$threadId"
-        params={{ threadId: worker.threadId }}
-        dir="auto"
+      <WorkerLink
+        worker={worker}
         className={`line-clamp-2 text-card-title ${STRETCHED_LINK}`}
       >
         {ticket?.title ?? worker.topic}
-      </Link>
+      </WorkerLink>
       <span className="flex items-center gap-3 text-label text-muted-foreground">
         {worker.outcome === undefined ? null : (
           <span>
@@ -68,26 +65,20 @@ const DoneCard = ({ worker }: DoneCardProps) => {
   )
 }
 
-type DoneCardOfProps = {
-  threadId: string
-}
-
-const DoneCardOf = ({ threadId }: DoneCardOfProps) => {
-  const worker = useBoardWorker(threadId)
-
-  return worker === undefined ? null : <DoneCard worker={worker} />
-}
-
 type BoardDoneColumnProps = {
-  workers: readonly Pick<BoardWorker, 'threadId'>[]
+  count: number
   totals: { count: number; spentUsd: number }
   finishedDays: number
+  children: React.ReactNode
+  footer?: React.ReactNode
 }
 
 export const BoardDoneColumn = ({
-  workers,
+  count,
   totals,
-  finishedDays
+  finishedDays,
+  footer,
+  children
 }: BoardDoneColumnProps) => {
   return (
     <BoardColumn
@@ -95,25 +86,15 @@ export const BoardDoneColumn = ({
       icon={CircleCheckIcon}
       title={`Done in ${finishedDays} days`}
       count={`${totals.count}, ${formatUsd(totals.spentUsd)}`}
-      footer={
-        <BoardColumnLink to="/numbers" search={{ period: '30d' }}>
-          All in Numbers
-        </BoardColumnLink>
-      }
+      footer={footer}
     >
-      {workers.length === 0 ? (
+      {count === 0 ? (
         <BoardColumnEmpty>
           {`No task ended in the last ${finishedDays} days.`}
         </BoardColumnEmpty>
       ) : (
         <ul aria-label="Tasks done lately" className="flex flex-col gap-2">
-          {workers.map(({ threadId }) => {
-            return (
-              <BoardCardMotion key={threadId} threadId={threadId}>
-                <DoneCardOf threadId={threadId} />
-              </BoardCardMotion>
-            )
-          })}
+          {children}
         </ul>
       )}
     </BoardColumn>

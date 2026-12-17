@@ -23,7 +23,8 @@ export { HOST_USER, workcellAccess } from './host/access.ts'
 export { mcpServerCard } from './mcp-server/server-card.ts'
 export {
   McpTokenMissingError,
-  type McpServerOptions
+  type McpServerOptions,
+  type OpenMcpServerOptions
 } from './mcp-server/mcp-server.ts'
 export { WorkerBranch } from './workers/worker-branch.ts'
 export {

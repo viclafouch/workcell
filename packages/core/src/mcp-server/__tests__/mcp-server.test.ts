@@ -344,4 +344,30 @@ describe('what a client learns of the MCP server', () => {
       'unknown_wait: Alpha has no open wait wait-gone. Its open waits: interrupt-'
     )
   })
+
+  it('serves a tool that the host registers on top of its own, to the same callers', async () => {
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(url, [])
+    await using client = await connectMcpClient(agent, COLLEAGUE_TOKEN, {
+      setup: (server) => {
+        server.registerTool(
+          'show_time',
+          { description: 'Show the time of the host.' },
+          () => {
+            return { content: [{ type: 'text', text: 'Noon.' }] }
+          }
+        )
+      }
+    })
+
+    const { tools } = await client.listTools()
+    const result = await client.callTool({ name: 'show_time', arguments: {} })
+
+    expect(
+      tools.map(({ name }) => {
+        return name
+      })
+    ).toStrictEqual(expect.arrayContaining(['tool_list_workers', 'show_time']))
+    expect(textOf(result)).toBe('Noon.')
+  })
 })

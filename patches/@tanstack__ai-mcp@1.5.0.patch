@@ -10,7 +10,7 @@ index 772edee..fa2c723 100644
  export { mcp } from './harness-plugin.js';
  export type { McpServerConfig, McpServerStatus } from './harness-plugin.js';
  /** Options for {@link createHarnessMcpServer}. */
-@@ -23,8 +24,15 @@ export interface HarnessMcpServerOptions<U extends HarnessUser = HarnessUser> {
+@@ -23,8 +24,17 @@ export interface HarnessMcpServerOptions<U extends HarnessUser = HarnessUser> {
       * every thread to everyone by mistake.
       */
      openAccess?: OpenAccess<U>;
@@ -25,6 +25,8 @@ index 772edee..fa2c723 100644
 +    instructions?: string;
 +    /** MCP extensions this server serves, as `createMCPServer` takes them. */
 +    extensions?: MCPServerOptions['extensions'];
++    /** Runs on every SDK `McpServer` this server builds, as `createMCPServer` takes it. */
++    setup?: MCPServerOptions['setup'];
      /**
       * What happens when a turn stops for a tool call that needs approval.
       * - `'ask'` (default): ask the user in the MCP client (elicitation). A
@@ -126,12 +128,13 @@ index 37699dc..24906d3 100644
  		user: fixed
  	});
  	const defined = [...harness.agents ?? [], ...harness.subagents?.agents ?? []];
-@@ -512,6 +520,8 @@ async function createHarnessMcpServer(options) {
+@@ -512,6 +520,9 @@ async function createHarnessMcpServer(options) {
  		name: options.name ?? harness.name,
  		version: options.version ?? "1.0.0",
  		sessions: "memory",
 +		...options.instructions === void 0 ? {} : { instructions: options.instructions },
 +		...options.extensions === void 0 ? {} : { extensions: options.extensions },
++		...options.setup === void 0 ? {} : { setup: options.setup },
  		resources: [mediaResource],
  		tools: [
  			chat,

@@ -1,5 +1,6 @@
 import type {
   FeedbackReport,
+  IntegrationMark,
   PullRequests,
   Tracker,
   WorkerBoard,
@@ -15,6 +16,11 @@ type HarnessRoute = (request: Request) => Promise<Response>
 export type ConsoleBrand = {
   name: string
   logoUrl?: string
+}
+
+export type IntegrationMarks = {
+  tracker: IntegrationMark | null
+  pullRequests: IntegrationMark | null
 }
 
 export type ChatMark = {

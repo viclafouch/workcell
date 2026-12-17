@@ -1,1 +1,1 @@
-export type { WorkerWithLinks as BoardWorker } from '#/server/workers.functions.ts'
+export type { WorkerWithLinks as BoardWorker } from '#/server/worker-links.ts'

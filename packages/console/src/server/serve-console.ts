@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { staticMiddleware } from 'srvx/static'
 import { StartRefusalError } from '@workcell/core'
 import { DEFAULT_BRAND_NAME } from '#/constants/brand.ts'
+import { consoleApp, loadConsoleAppPage } from './console-app.ts'
 import type { ConsoleContext } from './console-context.ts'
 import { methodNotAllowed, notFound, READ_METHODS } from './responses.ts'
 import {
@@ -134,9 +135,10 @@ export const openConsole = async ({
   brand: brandOptions = DEFAULT_BRAND,
   ...context
 }: OpenConsoleParams) => {
-  const [entry, defaultShell] = await Promise.all([
+  const [entry, defaultShell, consoleAppPage] = await Promise.all([
     loadServerEntry(),
-    readFile(SHELL, 'utf8')
+    readFile(SHELL, 'utf8'),
+    loadConsoleAppPage(brandOptions)
   ])
   const shell = brandShellOf(defaultShell, brandOptions)
   const requestContext: ConsoleContext = {
@@ -191,7 +193,10 @@ export const openConsole = async ({
     })
   }
 
-  return async (request: Request) => {
-    return withSecurityHeaders(await respond(request))
+  return {
+    fetch: async (request: Request) => {
+      return withSecurityHeaders(await respond(request))
+    },
+    mcpApp: consoleApp({ context: requestContext, page: consoleAppPage })
   }
 }

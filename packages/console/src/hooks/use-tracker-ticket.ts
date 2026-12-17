@@ -1,7 +1,7 @@
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useQuery } from '@tanstack/react-query'
 import { getTicketQueryOpts } from '#/queries/tickets.ts'
-import type { TicketRead } from '#/server/tickets.functions.ts'
+import type { TicketRead } from '#/server/ticket-read.ts'
 import { ticketsCollection } from '#/stores/board.ts'
 import { useTracker } from './use-queue.ts'
 

@@ -20,6 +20,7 @@ minimumReleaseAgeExclude:
   - '@fallow-cli/win32-arm64-msvc@3.58.0'
   - '@fallow-cli/win32-x64-msvc@3.58.0'
   - fallow@3.58.0
+  - '@modelcontextprotocol/ext-apps@2.2.0'
 
 catalog:
   '@base-ui/react': ^1.9.0
@@ -31,6 +32,7 @@ catalog:
   '@linear/sdk': 104.0.0
   '@modelcontextprotocol/client': 2.5.0
   '@modelcontextprotocol/conformance': 0.2.0-alpha.12
+  '@modelcontextprotocol/ext-apps': 2.2.0
   '@modelcontextprotocol/ext-tasks': 0.2.3
   '@modelcontextprotocol/server': 2.5.0
   '@octokit/core': ^7.0.8
@@ -125,6 +127,7 @@ catalog:
   typescript: ^7.0.2
   undici: 8.14.0
   vite: ^8.3.8
+  vite-plugin-singlefile: ^2.3.4
   vitest: ^5.1.0
   vitest-evals: 0.18.1
   zod: ^4.6.7

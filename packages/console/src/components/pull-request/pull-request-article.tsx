@@ -1,3 +1,4 @@
+import type React from 'react'
 import { cn } from 'cn'
 import {
   ExternalLinkIcon,
@@ -176,13 +177,13 @@ const MergeLine = ({ pullRequest }: MergeLineProps) => {
 type PullRequestArticleProps = {
   pullRequest: PullRequestDetails
   repository: string
-  revision: string | undefined
+  diff?: React.ReactNode
 }
 
 export const PullRequestArticle = ({
   pullRequest,
   repository,
-  revision
+  diff
 }: PullRequestArticleProps) => {
   const {
     key,
@@ -305,8 +306,7 @@ export const PullRequestArticle = ({
           <PullRequestFiles
             files={pullRequest.files}
             fileCount={fileCount}
-            url={url}
-            revision={revision}
+            diff={diff}
           />
         </TabsContent>
       </Tabs>

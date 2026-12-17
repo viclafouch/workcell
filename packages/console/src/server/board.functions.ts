@@ -8,7 +8,7 @@ import {
   type RowsChange
 } from '@workcell/core/live'
 import type { ConsoleContext } from './console-context.ts'
-import { withLinks, type WorkerWithLinks } from './workers.functions.ts'
+import { withLinks, type WorkerWithLinks } from './worker-links.ts'
 
 export type TrackerRow = {
   id: 'tracker'

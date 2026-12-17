@@ -35,7 +35,7 @@ import {
 } from './inputs/message-files.ts'
 import {
   mcpPeople,
-  openMcpServer,
+  mcpServerOpener,
   type McpServerOptions
 } from './mcp-server/mcp-server.ts'
 import { mcpServers, type McpServers } from './mcp/mcp-servers.ts'
@@ -668,7 +668,7 @@ export async function openWorkcell({
     waysIn,
     library,
     orchestrator,
-    mcpServer: await openMcpServer({
+    openMcpServer: mcpServerOpener({
       mcp,
       orchestrator,
       host,

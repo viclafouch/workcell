@@ -9,7 +9,7 @@ import {
 } from '@viclafouch/oxc-config'
 import { workcellLint } from '@workcell/oxlint-config'
 
-const FILES_RUN_BY_NODE = ['*.ts', 'e2e/**', 'scripts/**']
+const FILES_RUN_BY_NODE = ['*.ts', 'e2e/**', 'scripts/**', 'mcp-app/**']
 
 export default defineConfig({
   extends: [
@@ -61,7 +61,11 @@ export default defineConfig({
       }
     },
     {
-      files: ['src/server/serve-console.ts'],
+      files: [
+        'src/server/serve-console.ts',
+        'src/server/console-app.ts',
+        'src/server/board-read.ts'
+      ],
       rules: {
         'workcell-console/no-core-runtime-import': 'off'
       }
