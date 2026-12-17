@@ -437,6 +437,58 @@ describe('the finished tasks of the live view', () => {
       `"outcome":{"value":"flawed","endedAt":"${endedAt}"}`
     )
   })
+
+  it('lists the finished tasks in list_workers latest end first, whatever order they started in', async () => {
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(
+      url,
+      routedResponses(
+        [callTool('list_workers'), { text: 'Both merged.' }],
+        [{ text: 'On it.' }]
+      ),
+      { workerNames: TWO_NAMES }
+    )
+    const first = await agent.workers.startWorker(TICKET_START)
+    await first.firstTurn
+    const second = await agent.workers.startWorker({
+      ...TICKET_START,
+      subject: 'TASK-8',
+      inputId: 'TASK-8'
+    })
+    await second.firstTurn
+    await agent.workers.finishWorker({
+      threadId: first.threadId,
+      report: 'Merged.',
+      outcome: { value: 'success' }
+    })
+    const firstEnd = await outcomeOf(agent, first.threadId)
+    await expect
+      .poll(() => {
+        return Temporal.Now.instant().epochMilliseconds
+      })
+      .toBeGreaterThan(Number(firstEnd?.changedAt))
+    await agent.workers.finishWorker({
+      threadId: second.threadId,
+      report: 'Merged.',
+      outcome: { value: 'success' }
+    })
+    await expect
+      .poll(async () => {
+        const shown = await agent.viewWorkers()
+
+        return shown.filter(({ outcome }) => {
+          return outcome !== undefined
+        }).length
+      })
+      .toBe(TWO_NAMES.length)
+
+    const answer = await askOrchestrator(agent)
+    const listed = toolResultsOf(answer.events).join('')
+
+    expect(listed.indexOf('"subject":"TASK-8"')).toBeLessThan(
+      listed.indexOf(`"subject":"${TICKET_START.subject}"`)
+    )
+  })
 })
 
 describe('the setup steps of a worker', () => {

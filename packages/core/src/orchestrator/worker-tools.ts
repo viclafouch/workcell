@@ -206,20 +206,23 @@ function listWorkersTool({
           }
         })
     )
-    const finished = views.flatMap(({ outcome, ...view }) => {
-      return outcome === undefined
-        ? []
-        : [
-            {
-              ...finishedWorkerSchema.omit({ outcome: true }).parse(view),
-              outcome: {
-                value: outcome.value,
-                cause: outcome.cause,
-                endedAt: instantOf(outcome.changedAt)
-              }
-            }
-          ]
-    })
+    const finished = views
+      .flatMap(({ outcome, ...view }) => {
+        return outcome === undefined ? [] : [{ ...view, outcome }]
+      })
+      .toSorted((left, right) => {
+        return right.outcome.changedAt - left.outcome.changedAt
+      })
+      .map(({ outcome, ...view }) => {
+        return {
+          ...finishedWorkerSchema.omit({ outcome: true }).parse(view),
+          outcome: {
+            value: outcome.value,
+            cause: outcome.cause,
+            endedAt: instantOf(outcome.changedAt)
+          }
+        }
+      })
     const placesTaken = new Map<string, number>()
     const queue = waysIn.queued().map(({ tracker, ticket }) => {
       const place = (placesTaken.get(tracker) ?? 0) + 1
