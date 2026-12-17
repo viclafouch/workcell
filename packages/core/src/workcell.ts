@@ -571,7 +571,7 @@ export async function openWorkcell({
     workspace: workerSandbox.workspace,
     lifecycle: lifecycle.plugin,
     skills: workerSkills,
-    redactedSecretNames: Object.keys(secrets),
+    secretValues: [...secretValues, ...workerSandbox.secretValues],
     pricing,
     defaultLimits,
     plugins: [

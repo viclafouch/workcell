@@ -1,144 +1,100 @@
-# TanStack audit, 14 December 2026
+# TanStack audit, 17 December 2026
 
-The audit of the upgrade that moved fourteen `@tanstack` packages, together with the MCP SDK 2.5 bump of Workcell #154. The next run starts from here: each **keep**, each patch and each upstream gap faces its release again.
+The audit of the upgrade that moved twelve `@tanstack` packages, once TanStack/ai#2472 shipped: `ai` went from 1.13.1 to 1.15.0, past the 1.14.0 that never reached npm. The next run starts from here: each **keep**, each patch and each upstream gap faces its release again.
 
 ## Pins
 
 | Package | Pin before | Pin now |
 | --- | --- | --- |
-| `@tanstack/ai` | 1.11.0 | 1.13.1 |
-| `@tanstack/ai-anthropic` | 1.2.4 | 1.3.1 |
-| `@tanstack/ai-harness` | 0.6.2 | 0.8.0 |
-| `@tanstack/ai-harness-cli` | 0.1.5 | 0.1.7 |
-| `@tanstack/ai-mcp` | 1.3.3 | 1.4.0 |
-| `@tanstack/ai-openai` | 1.2.1 | 1.3.0 |
-| `@tanstack/ai-sandbox` | 1.7.0 | 1.7.2 |
-| `@tanstack/ai-skills` | 1.0.5 | 1.0.7 |
-| `@tanstack/eslint-plugin-query` | 5.108.4 | 5.108.7 |
-| `@tanstack/eslint-plugin-router` | 1.162.0 | 1.163.0 |
-| `@tanstack/react-query` | 5.108.4 | 5.108.7 |
-| `@tanstack/react-router` | 1.170.46 | 1.171.0 |
-| `@tanstack/react-start` | 1.170.0 | 1.170.1 |
-| `@modelcontextprotocol/client`, `/server` | 2.4.0 | 2.5.0 |
-| Workspace root: `@tanstack/intent` | 0.5.6 | 0.5.7 |
-| Workspace root: `@tanstack/ai-typesafe` | 1.0.0 | 1.1.0 |
+| `@tanstack/ai` | 1.13.1 | 1.15.0 |
+| `@tanstack/ai-anthropic` | 1.3.1 | 1.4.1 |
+| `@tanstack/ai-compaction` | 1.1.0 | 1.1.2 |
+| `@tanstack/ai-harness` | 0.8.0 | 0.9.0 |
+| `@tanstack/ai-harness-cli` | 0.1.7 | 0.1.8 |
+| `@tanstack/ai-mcp` | 1.4.0 | 1.5.0 |
+| `@tanstack/ai-openai` | 1.3.0 | 1.5.0 |
+| `@tanstack/ai-sandbox` | 1.7.2 | 1.7.3 |
+| `@tanstack/ai-skills` | 1.0.7 | 1.0.8 |
+| `@tanstack/charts` | 1.5.0 | 1.5.1 |
+| `@tanstack/db`, `@tanstack/react-db` | 1.0.0-rc.1.8 | 1.0.0-rc.1.10 |
 
-Unchanged: `ai-compaction` 1.1.0, `ai-persistence` 1.2.0, `ai-sandbox-docker` 1.1.1, `ai-sandbox-local-process` 1.0.1, `pacer` 0.23.1, `charts`, `react-store`, `react-table`.
+Unchanged, already the latest: `ai-persistence` 1.2.0, `ai-sandbox-docker` 1.1.1, `ai-sandbox-local-process` 1.0.1, `pacer` 0.23.1, `eslint-plugin-query` and `react-query` 5.108.7, `eslint-plugin-router` 1.163.0, `react-router` 1.171.0, `react-start` 1.170.1, `react-store` 0.11.4, `store` 0.11.3, `react-table` 9.3.1, the MCP SDK 2.5.0, and at the workspace root `intent` 0.5.7 and `ai-typesafe` 1.1.0.
 
-**Not the latest on npm, on purpose.** `ai-mcp` 1.4.1, `ai-anthropic` 1.4.0 and `ai-compaction` 1.1.1 (published 11 December) need `@tanstack/ai@^1.14.0` and `ai-harness@^0.8.1`, which never reached npm: TanStack/ai#2472, open. The next run takes them, with ai 1.14 and harness 0.8.1, as soon as they install. Their changelog entries are in the digest below, marked **next**.
+`ai` 1.14.0 and `ai-harness` 0.8.1 never reached npm: their changelog entries ship in 1.15.0 and 0.9.0. GitHub releases of TanStack/ai still stop at 20 November 2026: the window comes from npm and the changelogs on `main`.
 
-GitHub releases of TanStack/ai still stop at 20 November 2026: the window comes from npm and the changelogs on `main`. `pnpm peers check`: no new line, and the old `vitest ^4` peer line is gone. The only line left (`typescript <6.1` of `@typescript-eslint/*`, through the eslint plugins of `@viclafouch/oxc-config`) was there before.
+`pnpm peers check`: no new line. The `@tanstack/ai ^1.14.0` line of `@tanstack/openai-base` under `host` is gone; the `typescript <6.1` line of `@typescript-eslint/*` and the `vitest ^4` lines of `ai-persistence`, `ai-sandbox` and `ai-skills` were there before.
 
 ## Traps seen this run
 
-- **A second copy of the MCP SDK at the workspace root.** After the bump, the root lockfile kept `@modelcontextprotocol/client` and `/server` 2.4.0 under `ai-mcp` and `ai-sandbox`, whose `^2.0.0` range let pnpm keep the old version. Workcell's own lockfile was clean. The tests passed on the old copy. `pnpm dedupe --check` at the root shows it; `pnpm dedupe` fixed it, touching only the SDK. Run it on every bump of a package that other packages take in a wide range.
-- **`npm view` fails inside the repositories** with `EBADDEVENGINES` when the shell's Node.js is older than `devEngines`. Run npm from `/tmp`.
-- The module cache of Vitest (both `.vitest-cache` folders) still needs clearing before the test run of an upgrade; the root `postinstall` does it.
+- **A second copy of `@tanstack/ai-utils`.** `ai` 1.15 takes `ai-utils ^1.2.0`, while `ai-persistence`, `ai-typesafe` and `ai-sandbox-local-process` kept 1.1.0 in both lockfiles. `pnpm dedupe` at the root, and `pnpm dedupe --lockfile-only` in Workcell, which needs no install of its own. The two other doubles of the root lockfile (`pacer` 0.22 under `react-pacer`, `devtools-event-client`) were there before and sit outside the catalog.
+- **`npm view` fails inside the repositories** with `EBADDEVENGINES`: run npm from `/tmp`.
+- **A closed upstream issue is not a whole fix.** TanStack/ai#2498 closed with #2535, which fixed its first ask only. Read the merged pull request against each ask of the issue before a patch goes.
 
 ## The patches
 
-All four came back on the new versions with no hand port (`patch -p1` applied each one clean), none covered upstream.
-
-- `@tanstack/ai`: the `.d.ts` bare directory imports (TanStack/ai#2173, still open), and a runtime part that rediscovers the lazy tools of a history that a middleware loads in `onConfig` (draft 32). The last audit missed this part: Workcell #142 adopted `lazyToolsConfig: { catalog: 'search' }` for the MCP tools, with this hunk and the `lazyToolsConfig` hunk of the harness patch (draft 26).
-- `@tanstack/ai-harness`: the `.d.ts` paths; `onReleased` when offers land during a release (draft 29); `createdAt` on a user message; `createdAt`, `updatedAt`, `operationId` on each view message, and the user message of `harness.input.accepted` (draft 22); `lazyToolsConfig` (draft 26). 0.7 added `resultMetadata` to the view, which retires none of it.
-- `@tanstack/ai-sandbox`: setup steps through `onStep`, the signal, a loud clone failure, the clone `filter` (draft 23). 1.7.1 and 1.7.2 changed dependencies only.
-- `@tanstack/ai-skills`: the `sources` option (draft 24). 1.0.6 and 1.0.7 changed dependencies only.
+- `@tanstack/ai`: **retired.** Its `.d.ts` paths shipped in #2339 (TanStack/ai#2173), and its runtime part in #2499 as `LazyToolManager.rescan()`, called at the same place after the `init` `onConfig` (TanStack/ai#2490).
+- `@tanstack/ai-harness`: the `.d.ts` paths shipped in #2339. Kept: `onReleased` when offers land during a release (draft 29); `createdAt` on a user message; `createdAt`, `updatedAt`, `operationId` on each view message, and the user message of `harness.input.accepted` (draft 22); `lazyToolsConfig` (draft 26). The runtime hunks applied clean.
+- `@tanstack/ai-mcp`: `tool_<name>` answers with the output of its tool and keeps its `metadata` and `outputSchema` since #2535 (`toolOutputOf`, `toCallToolResult`), so `toolResultOf`, `toolCallResultOf` and `parsedContent` left the patch. Upstream drops the media of the turn from a `tool_<name>` answer, which no Workcell tool makes. Kept, as draft 44 (TanStack/ai#2555): `instructions` and `extensions` on `createHarnessMcpServer` and `createMCPServer`, `threadId` as a function of the user, and the annotations of the built-in tools. `mcp-surface.json` did not change.
+- `@tanstack/ai-sandbox`: setup steps through `onStep`, the signal, a loud clone failure, the clone `filter` (draft 23). Applied clean; 1.7.3 changed a skill only.
+- `@tanstack/ai-skills`: the `sources` option (draft 24). Applied clean; 1.0.8 fixed the Vite catalog plugin only.
 
 ## Release digest
 
-- `ai` 1.12 #2254: `defaultModelOptions` on every first-party adapter, merged one level deep under each call's `modelOptions`. Workcell sets no `modelOptions` anywhere.
-- `ai` 1.12 #2242: `offOnlyOptions`; Opus 5 and 5.5 refuse `temperature`, `top_p`, `top_k`; OpenAI reasoning models take them only with `reasoning: 'off'`. Workcell sends none of them.
-- `ai` 1.12 #2300: `chat({ stream: false }).text` leaves out the text of a subagent that a tool started. Nothing of ours relied on it.
-- `ai` 1.12: #2308 `StreamProcessor` memory, #2352 one encrypted reasoning value per message, #2239 realtime relay, #2179 streamed transcription.
-- `ai` 1.13 #2375: a tool reads the `_meta` of the request that called it as `ctx.meta`; `createMCPServer` fills it from `tools/call`, `createMCPClient({ server }).callTool` takes `{ meta }`, `chat()` does not set it.
-- `ai` 1.13.1 #2391: the usage of a subagent whose `run` returns a plain value reaches the parent. Ours returns a stream, which already counted; the budget counts each call through `onUsage`. No double count.
-- `ai-harness` 0.7 #2259: `resultMetadata` on view tool calls. No tool of Workcell or of the harness sets it yet (draft 41).
-- `ai-harness` 0.8 #1898: `session.seed({ messages })` for an empty thread. 0.8: `host.sessions.fork({ before })` through `forkInto`, revert and fork pick the last message of a shared id.
-- `ai-mcp` 1.3.4 #2309: `createMCPServer` parses a tool's own `inputSchema` first. 1.4.0: `ctx.meta`. `createMCPClient` passes `clientOptions` to the SDK `Client`; the `mcp()` plugin does not (draft 35).
-- `ai-anthropic` 1.3: `defaultModelOptions`, tool `input_schema` keeps top-level keywords, text documents sent as plain text, 1.3.1 a charset check.
-- `ai-openai` 1.3: `defaultModelOptions`, GPT-Live, reasoning levels of `gpt-6.1-terra`.
-- `react-router` 1.171: `useRouteContext` takes `structuralSharing`; `preloadIntentProximity` removed. The console uses neither.
-- `eslint-plugin-router` 1.163: `no-unselected-router-state`, and the type-aware `prefer-structural-sharing`, which does nothing under oxlint (its plugins get an empty `parserServices`).
-- MCP SDK 2.5: `logger` on `Client`, `McpServer`, `createMcpHandler` and the OAuth providers; `openTelemetry: true` (spans, histograms, W3C trace context in `_meta`, SEP-414), off by default, with `@opentelemetry/api ~1.9` as a new dependency beside our 1.10; experimental `extensions` and `Protocol.use`; typed `outputSchema` results; a JSON text block for `structuredContent` with no `content`.
-- **Next** (1.14 / 0.8.1 / 1.4.1, blocked by #2472): harness #2374 a cancelled turn ends `RUN_FINISHED cancelled`, #2378 `host.close()` waits for running releases, #2418 an input id runs once across two hosts, #2420 `host.events()` running-for-good, #2416 approval after compaction, #2381 the `continueCutOff` note marked synthetic, #2385 `projectInstructions()` on writes; ai #2301 errors keep `retryAfterMs` and `status`, #2422 sequential tools wait for a paused call; ai-mcp #2424 a spec 2025 session waits for the GET stream; ai-anthropic #2394 `reasoning: 'off'` on Sonnet 5.5, #2372 union `outputSchema`; ai-compaction #2421.
+- `ai` 1.15 #2414: `onSubagentUsage` on chat middleware, once per child with its summed `usage`, its `name` and its `subagentRunId`, and no model. Touches `core/workers/{worker-activity, subagent}.ts`, `core/budget/budget.ts`, `core/telemetry/worker-telemetry.ts`.
+- `ai` 1.15 #2499: `rescan()` restores lazy tools that an `init` middleware loads. Retires the ai patch.
+- `ai` 1.15 #2429: `otelMiddleware` makes its span active while a server tool runs and while the model streams; background subagents run under `ROOT_CONTEXT`; `maxContentLength`; GenAI attribute names (`gen_ai.provider.name`, `gen_ai.conversation.id`, `gen_ai.tool.call.arguments`). Touches `core/telemetry/worker-telemetry.ts` and unblocks the MCP SDK `openTelemetry` option (draft 36).
+- `ai` 1.15 #2339: `.d.ts` imports name their index files. Retires the `.d.ts` hunks of two patches.
+- `ai` 1.15 #2510: an abort during the tool phase no longer ends on an approval interrupt. #2427: a server tool `outputSchema` that JSON Schema cannot describe no longer throws. #2494: an optional enum made nullable lists `null`. #2506: `contentGuardMiddleware` strips cumulative content. #2456: lazy parse of streamed tool arguments. Nothing of ours to change.
+- `ai` 1.15: generative UI (`genUI`, `ai-a2ui`, `ai-standard-ui`, #1927), `chat({ mcp })` `attachResources`, `prompts`, `maxTools` and OAuth redirect helpers (#2241), `protocolVersion` on AG-UI requests (#1934), transcription `wrapFetch` (#2511). Workcell runs no `chat({ mcp })` and no generative UI.
+- `ai` 1.14 (in 1.15): #2301 thrown errors keep `retryAfterMs` and `status`; #2422 sequential tools wait for a paused call; #2423 a mid-run `MESSAGES_SNAPSHOT`; #2342 strict `z.record()` for OpenAI.
+- `ai-harness` 0.9 #2333: `host.open({ secrets })`, `session.addSecrets` and `ctx.session.addSecrets`, `removeSecrets`. Touches `core/workers/harness.ts` (`requireRedactedSecrets`) and `core/workers/worker-sandbox.ts`.
+- `ai-harness` 0.9 #2332: `workspace.bind` runs an approved outside path (TanStack/ai#2236). #2358: a session that `resumePending` opens for a command closes once it ends (TanStack/ai#2356). Workcell carried no workaround for either.
+- `ai-harness` 0.9 #2315: `toolCallId` on a `step.ask` question. `console/lib/questions.ts` rebuilds no question id.
+- `ai-harness` 0.9 #2444: `SessionViewSource` reads take `{ signal }`, and `dispose()` aborts them. Touches `console/lib/harness.ts`.
+- `ai-harness` 0.9: #2386 `afterRemove` workspace hook; #2447 a late steer continues on the same `runId`; #2438 `activeOperations` on a host that does not own the thread; #2435 terminal events when recovery settles; #2428 turn overrides kept across an interrupt; #2513 cheaper log loads.
+- `ai-harness` 0.8.1 (in 0.9): #2374 a cancelled turn ends `RUN_FINISHED cancelled`; #2378 `host.close()` waits for running releases; #2418 an input id runs once across two hosts; #2420 `host.events()` no longer stays running; #2416 approval after compaction keeps the transcript; #2381 the `continueCutOff` note is synthetic; #2385 `projectInstructions()` on writes; #2373 snapshot bytes count across opens; #2382 `title()` keeps a rename; #2434 HTTP 500 on server faults.
+- `ai-mcp` 1.5 #2535: `tool_<name>` answers with the tool output. #2241: OAuth redirect helpers. 1.4.1 #2424: a spec 2025 session waits for the GET stream before `requestInput` or `sample`; #2334 the CLI starts again.
+- `ai-anthropic` 1.4: #2394 `reasoning: 'off'` on Sonnet 5.5; #2380 assistant content parts with tool calls; #2372 union `outputSchema`. 1.4.1 #1308: model metadata carries no prices. `core/budget/pricing.ts` reads the price table of the distribution, never the metadata.
+- `ai-openai` 1.4 and 1.5: `openaiCompatibleEmbedding`, `openaiCompatibleImage`, `openaiCompatibleTranscription`, `replayReasoningAs`, `muteMicWhileSpeaking`; no prices in the metadata. Workcell runs no OpenAI-compatible provider.
+- `ai-compaction` 1.1.1 #2421: `composeStrategies` runs until a strategy changes the list. 1.1.2 #2337: the checkpoint holds when a middleware sets `providerMessages`; #2326 `debug` on `conversationSummarizer`.
+- `ai-sandbox` 1.7.3, `ai-harness-cli` 0.1.8: the `claude-code.synthetic-message` event, dependencies.
+- `ai-skills` 1.0.8 #2460: `skillsCatalogPlugin` serves plain JavaScript.
+- Skills shipped in the window: `ai-core/middleware` lists `onSubagentUsage`; `ai-mcp` filters resource parts; `ai-sandbox` names `claude-code.synthetic-message`; `ai-core/ag-ui-protocol` adds `protocolVersion`. None changes a way Workcell builds.
+- `charts` 1.5.1, `db` and `react-db` rc.1.10: patch releases, no API Workcell calls.
 
 ## Verdicts
 
 ### Done in this run
 
-- **#154, the SDK logger.** `toSdkLogger` beside `toTanStackLogger` in `core/host/tanstack-logger.ts`. The skill source `Client` and the event subscriptions (`createMCPClient` `clientOptions`) take it; the events logger is now a full `LeveledLog`. A test drives a real SDK `Client` against a server with no tools and finds the diagnostic in the host log, never on the console.
-- **#154, `openTelemetry` stays off.** `otelMiddleware` already writes an `execute_tool` span per call, MCP tools included, but never makes it the active context while the tool runs (`ai/src/middlewares/otel.ts:931-935`): an SDK span would land in a separate trace, and its `traceparent` would not point at the tool span (draft 36). The NodeSDK of the host registers trace context and baggage (`sdk-node/dist/utils.mjs:120-131`); the day it turns on, the host registers `W3CTraceContextPropagator` alone.
-- **#154, the `mcp()` clients.** A patch to `ai-mcp` was written and dropped: `ai-mcp` lists tools with a raw `tools/list` request, so a server on the 2026 spec (Linear, GitHub) gives the SDK nothing to log on that path, and a patch would be a loan for spec 2025 servers only. Draft 35 carries it upstream.
-- Root lockfile deduped to one MCP SDK copy.
-
-### adopt
-
-- `chat/orchestrator-threads`, with #50: `session.seed` the Slack history from before the first mention into the orchestrator thread (`chat/console/chat-thread-contexts.ts` already pages it). Weigh prompt injection, and `host.sessions.eraseUser`, which does not erase seeded messages.
-- `console/router.tsx`: `defaultStructuralSharing: true`, since every `select` returns plain JSON. Done.
-- `console/lib/numbers.ts`: Charts `binTimeX` with the `timeMonday` interval of `d3-time` replaces the hand-made week grouping, rows sorted in the order of the outcomes so the stack order holds. Done.
-- `core/workers/worker-activity.ts`: the turn row as a typed activity, and the setup steps in plugin state, then an activity row: #122.
-- `@viclafouch/oxc-config` (outside Workcell): `@tanstack/router/no-unselected-router-state` as `error` in `configs/tanstack-start.ts`. Skip `prefer-structural-sharing` under oxlint.
-
-### re-route
-
-- `console/queries/host-status.ts`, in #122: the connection status is a fake query written with `setQueryData`; an atom in the router context fits the "Store for live state" rule.
-- `console/queries/{tickets,pull-requests}.ts`, `use-worker-ticket.ts`, `work-chips.tsx`, `pull-request-line.tsx`: `skipToken` in place of a `''` key plus `enabled`. Done.
-- `console/routes/_app/numbers.tsx`: keep the hand-written `validateSearch`. The zod schema with a catch that the Router docs teach for Zod v4 reads as a promise to the lint, as a method (`promise/prefer-await-to-then`) and as a function (`promise/valid-params`), and the commit gate refuses a suppression.
-- `core/sandbox/library-sandbox.ts`, `worker-sandbox.ts`: a listed but stopped container counts as live, and `core/sandbox/sandbox-container.ts` hard-codes the 6 GiB memory: both in #129.
-
-### Bugs found, both in #122
-
-- `core/workers/worker-activity.ts:149-156`: the turn cost counts `onUsage` in `middleware` only; a child chat runs `agentMiddleware`, so the console's turn cost leaves out the subagents while the budget counts them.
-- `core/workers/subagent.ts:63-66`: every `SUBAGENT_FINISHED` is recorded `finished`, `outcome: suspended` included (`ai/src/activities/chat/agents/spawn.ts:880-893`); a child stopped on an approval closes early, and its resume opens an entry with an empty task.
-Watched, no issue:
-
-- `chat/orchestrator-threads/orchestrator-threads.ts:221` posts each `TEXT_MESSAGE_CONTENT` with no `subagentRunId` filter: safe while the orchestrator has no subagents.
-
-### Non-default choices read again, all holding
-
-- `skills({ renderCatalog })` replaces `shortCatalog` (`ai-skills/src/harness.ts:312, 340`): it shows each skill description in full, as a coding agent does, since the first sentence often says what a skill does and only the next one when to use it. The worker task holds it.
-- `chat/cards/card-tool.ts` `lifetime: 'host'`: our own plugin, not an option of a TanStack plugin. The harness docs set `'host'` for a plugin whose setup is shared by every session, and the card tool keeps no session state.
-- `github-server.ts`, `linear-tools.ts`: `allow` equals `tools` by design. The access level of the distribution already picks the writes the hand keeps, so every kept write is allowed; without `allow` they would count as unruled writes.
+- The ai patch, gone; the `.d.ts` hunks of the harness patch, gone; the tool result hunks of the ai-mcp patch, gone.
+- Both lockfiles deduped to one `ai-utils`.
+- `core/workers/harness.ts`: the `requireRedactedSecrets` middleware read every host secret through `credentials.require` at each `onStart`, only so the session redactor learned the values. A session plugin now hands them to `ctx.session.addSecrets` at each open (#2333), with the workspace secrets and the clone token of every sandbox. A workspace secret alone used to reach the model: a test shows it scrubbed, after a host restart too.
+- `core/skills/mcp-skill-source.ts`, `core/events/mcp-event-subscriptions.ts`: the MCP SDK `openTelemetry` option is on, now that #2429 makes the `execute_tool` span active. `host/telemetry/instrumentation.ts` registers `W3CTraceContextPropagator` alone, so `baggage` never leaves the host. The clients of the `mcp()` plugin take no client options and stay untraced until TanStack/ai#2484.
+- `console/lib/harness.ts` `createReadOnlySource`: `snapshot` and `transcript` pass their `signal`, so a disposed view stops its reads (#2444). `agentTranscript` of `SessionViewSource` takes no signal.
 
 ### keep
 
-- `core/budget/*`: the harness budget never waits for a person, its pricer is private, compaction summaries stay out of session usage (drafts 3, 4, 15, 31, 33).
-- `core/workers/*`: no API in the window touches them. `lifecycle.ts` (TanStack/pacer#312), `harness.ts` (drafts 26, 32), `deny-guard.ts` and `permission-rules.ts` (drafts 1, 27), `worker-sandbox.ts` (draft 23).
-- `core/session/todo-list.ts` (draft 2), `session/activities.ts` (draft 34), `session/metadata.ts`.
-- `core/host/agent-durability.ts` (draft 28), `durable-compaction.ts` (draft 33), `mcp-server-log.ts` (could type-check against the exported `McpServerStatus`).
-- `core/sandbox/*`: no provider adds credentials on the host. `core/store/*`: `ai-persistence` still ships memory stores and testkits only. `core/skills/*`: no skills client extension in SDK 2.5, `sources` patch (draft 24).
-- `core/{orchestrator, inputs, prompts, feedback, tracker, pull-requests, http, telemetry, testing, files}`, `core/workcell.ts`.
-- `chat/*`, `chat-slack/*`: no chat transport in TanStack; `worker-waits.ts` (draft 9).
-- `host/*`: no `modelOptions` to move into `defaultModelOptions`; `http-layer.ts` builds no `McpServer`.
-- `console/lib/{harness, chat-turns, live-turn, questions, workspace-events}.ts` (drafts 22, 38–41); `session-views.ts`, `use-session-view.ts`, `use-workspace-activity.ts`, `plan-step.tsx`; the Pierre modules (TanStack has no diff renderer); `server/*`, `start.ts`, `server.ts`; display components.
-- `github/*`, `linear/*`: Octokit and the Linear SDK. `linear-auth.ts`: the SDK `ClientCredentialsProvider` cannot replace it, since Linear's MCP server advertises `mcp.linear.app`, whose grants have no `client_credentials`. `github/api/github-reader.ts` no longer holds `boundToolOutput()`; it moved to `core/workers/harness.ts`.
-- `evals/*`: on `decide()` and `boolean()`; no `modelOptions` passed, so TypeSafe 1.1 sends the same request.
+- `core/workers/worker-activity.ts` `followSubagents` and `core/workers/subagent.ts` `countChildCall`: `onSubagentUsage` gives the summed usage of a child with no model, and a price table prices per model. Draft 45 (TanStack/ai#2556). `core/budget/budget.ts` counts each child call through `agentMiddleware` to stop mid-run, which a hook at the end of the child cannot do.
+- The two bugs of the last audit are fixed in #122: the turn cost counts the subagents (`followSubagents`), and a suspended child records `waiting`.
+- `core/telemetry/worker-telemetry.ts`: `otelMiddleware` with its own `attributeEnricher` and `onSpanEnd`; the GenAI names of #2429 come from TanStack, ours add the task and the run.
+- `console/lib/{harness, chat-turns, live-turn, questions, workspace-events}.ts`, `session-views.ts`: drafts 22, 38 to 41 stand.
+- Every other folder of `packages/*/src` keeps the verdict of the 14 December audit: no API of this window reaches it. `core/budget/pricing.ts` never read model prices, so #1308 touches nothing.
 
 ### Options set away from a TanStack default that hold
 
-- Harness: `agentLoopStrategy: untilABudgetStop`, `interrupts: [budgetStop]`, `usage.model`, `keepRecentTokens` 20k, `maxTokens` 160k, `lazyToolsConfig: { catalog: 'search' }` (a cost limit); `retryTransientErrors()`, `subagents.background: false`, child `maxIterations(50)` (a bounded run); `durability`, compaction `durable`, `countTokens: 'usage'`, `host.close({ recoverable: true })` (a host restart); `truncatedToolResult`, compaction `details` (the worker task).
-- Permissions: `root`, deny rules, `outside: 'ask'`, `acceptEdits` and `plan`, `needsApproval` (the sandbox boundary); `WEB_FETCH_RULE` (the worker task); `permissionMode: 'bypass'` in the eval trials, on core's deny guard.
-- Sandbox: internal network, no snapshots, no fork (the sandbox boundary); `depth: 'full'`, `filter: 'blob:none'` (the worker task).
-- `replay: 'safe'` on reads (a host restart). Pacer options in `linear-api.ts`, `slack-platform.ts`, `chat-surface.ts`, `wait-until-ready.ts`, `export-failures.ts`: service rate budgets and bounded retries.
+Unchanged since the last audit, each read again: `agentLoopStrategy: untilABudgetStop`, `interrupts: [budgetStop]`, `lazyToolsConfig: { catalog: 'search' }`, `retryTransientErrors()`, `subagents.background: false`, `durability`, compaction `durable` and `countTokens: 'usage'`, `permissions` `root` and deny rules, `workspaceTools` `outside: 'ask'` (now runs after the approval, #2332), `boundToolOutput()`, `skills({ renderCatalog })`, `replay: 'safe'`, the Pacer options of each service.
 
 ## Upstream threads
 
-Open: TanStack/ai#2126, #2127, #2173, #2235, #2236, #2237, #2356, #2482 to #2490, TanStack/pacer#312, #321. Watched, not ours: TanStack/ai#2472 (the missing ai 1.14.0). Draft 21 still waits on a check that `sbx secret` serves any host.
+Every thread of ours on a TanStack repository, read on 17 December. Outside `ai` and `pacer`: TanStack/router#5146 (several `theme-color` tags) is open with no fix, and the console sets none; the `intent` and `query` threads closed long ago.
 
-Drafts 1 to 31 stand, each read again in today's source. Posted this run, after a check on `main` (ffba960) and a search for duplicates:
+Fixed this window: TanStack/ai#2173 (#2339), #2236 (#2332), #2237 (#2333), #2356 (#2358), #2490 (#2499), #2498 in part (#2535), and #2472. Open: TanStack/ai#2126, #2127, #2235 (fixed by the open #2542), #2482 to #2489, TanStack/pacer#312, #321. Draft 21 still waits on a check that `sbx secret` serves any host. Drafts 1 to 31 stand, apart from those the fixes above close. Draft 36 is fixed by #2429, released in `ai` 1.15.
 
-32. Issue TanStack/ai#2490: a lazy tool discovered in a history that a middleware loads in `onConfig` is not offered again. Retires the runtime part of the ai patch.
-33. Discussion TanStack/ai#2482: count the summary calls of `withCompaction` in `session.usage()`. Retires `summaryUsd`, `summaryCalls` and `SummaryMiddleware`.
-34. Discussion TanStack/ai#2483: `defineActivityType().is()` accepts an `ACTIVITY_SNAPSHOT` chunk. Retires `core/session/activities.ts`.
-35. Discussion TanStack/ai#2484: `ai-mcp` takes a logger for the MCP SDK clients and servers it builds, and `mcp()` accepts `clientOptions` per server. Folds the old draft 42, and folds into draft 26. Finishes #154 for the hands.
-36. Already fixed by the open TanStack/ai#2429 (`execute_tool` span active while the tool runs); a comment there adds the MCP SDK case. Unblocks the SDK `openTelemetry` option once it merges.
-37. Discussion TanStack/ai#2485: MCP events `subscribe` resumes the stored subscription of the same name, arguments and delivery URL. Retires `storedSubscriptionOf`.
-38. Discussion TanStack/ai#2486: `client.hostEvents()` reconnects and reports `onConnection` like `events()`. Retires the fetch wrapper of `console/lib/harness.ts`.
-39. Discussion TanStack/ai#2487: the view accepts a read-only source with no input members, and a `describe` that opens no session.
-40. Discussion TanStack/ai#2488: the events of the coding plugin from a browser-safe entry. Retires `console/lib/workspace-events.ts:7-21`.
-41. Discussion TanStack/ai#2489: `question()` sets the picked answers as result metadata.
-43. Issue TanStack/pacer#321: `AsyncRetryer` with `throwOnError: 'last'` resolves `undefined` when `maxAttempts` drops mid-run.
+Posted this run, after a check on `main` (648722d) and a search for duplicates:
+
+44. Discussion TanStack/ai#2555: the rest of #2498. `createHarnessMcpServer` and `createMCPServer` take `instructions` and `extensions`, `threadId` takes a function of the user, and the built-in tools `chat`, `steer`, `cancel`, `approve`, `reject`, `resolve`, `answer`, `status` carry annotations. Retires the ai-mcp patch.
+45. Discussion TanStack/ai#2556: `SubagentUsageInfo` names the model of the child, or one usage per model, so a cost tracker prices a child through `onSubagentUsage`. Retires `followSubagents` and the usage half of `countChildCall`.
 
 ## New packages
 
-Since the last run: `ai-isolate-process` (8 December), and in the repository but unpublished `ai-sandbox-render`; `ai-secure-mcp`, `ai-vercel-compat` and `ai-isolate` (20 November) were missed last run. `ai-secure-mcp` is a 0.0.0 placeholder: read it the day it ships, as it may hold the MCP credential proxy of invariant 1. `ai-isolate*`: invariant 1, weighed in #72. `ai-vercel-compat`, `ai-sandbox-render`: invariant 4, a project brings its own. The verdicts of the last runs on every other package stand.
+Since the last run, as 0.0.0 placeholders published 15 December: `ai-cartesia`, `ai-mcp-sandbox`, `ai-sandbox-render`, `ai-tripo`, `ai-zai`. In the repository and unpublished: `ai-a2ui`, `ai-generative-ui`, `ai-standard-ui`. `ai-mcp-sandbox` may run MCP servers in a sandbox, which invariant 1 touches: read it the day it ships, with `ai-secure-mcp`, still 0.0.0. `ai-generative-ui` serves MCP Apps: read it for #138 the day it ships. `ai-cartesia`, `ai-tripo`, `ai-zai`, `ai-sandbox-render`: invariant 4, a project brings its own provider. The verdicts of the last runs on every other package stand.

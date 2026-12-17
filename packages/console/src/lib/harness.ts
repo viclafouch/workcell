@@ -57,11 +57,11 @@ export const createReadOnlySource = ({
     events: (options) => {
       return client.events(options)
     },
-    snapshot: () => {
-      return client.snapshot()
+    snapshot: (request) => {
+      return client.snapshot(request)
     },
-    transcript: () => {
-      return client.transcript()
+    transcript: (request) => {
+      return client.transcript(request)
     },
     describe: () => {
       return EMPTY_DESCRIPTION

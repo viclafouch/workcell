@@ -1,0 +1,280 @@
+diff --git a/dist/esm/define.d.ts b/dist/esm/define.d.ts
+index 844b7c4..7f6cc34 100644
+--- a/dist/esm/define.d.ts
++++ b/dist/esm/define.d.ts
+@@ -1,4 +1,4 @@
+-import { AgentLoopStrategy, AnyChatMiddleware, AnyTextAdapter, AnyTool, InferToolInput, InterruptDefinition, KeyedAdapter, ModelMessage, PromptCacheOptions, ReasoningOption, SchemaInput, SubagentRouterPick, SubagentsBag, SystemPrompt } from '@tanstack/ai';
++import { AgentLoopStrategy, AnyChatMiddleware, AnyTextAdapter, AnyTool, InferToolInput, InterruptDefinition, KeyedAdapter, LazyToolsConfig, ModelMessage, PromptCacheOptions, ReasoningOption, SchemaInput, SubagentRouterPick, SubagentsBag, SystemPrompt } from '@tanstack/ai';
+ import { AnyAgent, HarnessAgentContext } from './agents.js';
+ import { HandoffOptions } from './handoff.js';
+ import { ProjectOptions, ReduceOptions } from './log.js';
+@@ -331,6 +331,11 @@ export interface HarnessConfig<TAdapter extends AnyTextAdapter = AnyTextAdapter,
+      * `'parallel'`.
+      */
+     toolExecution?: 'parallel' | 'sequential';
++    /**
++     * How the model finds the lazy tools of every turn, the same as
++     * `chat({ lazyToolsConfig })`. A tool is lazy when it has `lazy: true`.
++     */
++    lazyToolsConfig?: LazyToolsConfig;
+     modelOptions?: TAdapter['~types']['providerOptions'];
+     /**
+      * Automatic prompt caching for every session, the same as
+diff --git a/dist/esm/host.js b/dist/esm/host.js
+index b27a6bc..6f6669c 100644
+--- a/dist/esm/host.js
++++ b/dist/esm/host.js
+@@ -435,7 +435,8 @@ function createHarnessHost(options = {}) {
+ 				onIdle: () => {
+ 					if (logs.get(logId) === loaded) logs.delete(logId);
+ 					if (resolved.get(logId)?.log === log) resolved.delete(logId);
+-				}
++				},
++				onReleased: () => takeOfferedLog(store, logId, harness)
+ 			});
+ 			resolved.set(logId, {
+ 				log,
+@@ -797,6 +798,22 @@ function createHarnessHost(options = {}) {
+ 		} else if (secrets !== void 0) instances.get(key)?.addSecrets(secrets);
+ 		return session;
+ 	};
++	/**
++	* Take `logId` again when this host gave it up with offers that no
++	* session applied: an offer that lands while the owner gives the log up
++	* finds no owner to wake, and no sweep may run after the release.
++	*/
++	const takeOfferedLog = (store, logId, harness) => {
++		if (isClosed) return;
++		store.listOfferedInputs({ logId }).then((offers) => {
++			if (offers.length === 0 || isClosed) return;
++			return takeOver({
++				logId,
++				harness: harness.name,
++				reason: "offered"
++			}, harness, "whenIdle");
++		}).catch((error) => logger.error("[@tanstack/ai-harness] A log with offers did not open again.", { error }));
++	};
+ 	/** See {@link HostSweep.takeOver}. */
+ 	const takeOver = async (orphan, harness, close) => {
+ 		const { logId: storeLogId, harness: name } = orphan;
+diff --git a/dist/esm/log.d.ts b/dist/esm/log.d.ts
+index 901d42c..5428939 100644
+--- a/dist/esm/log.d.ts
++++ b/dist/esm/log.d.ts
+@@ -699,6 +699,7 @@ export declare class SharedLog<TState = unknown> {
+     private snapshotTimer;
+     private readonly coalesceMs;
+     private readonly onIdle;
++    private readonly onReleased;
+     private readonly ownership;
+     /** The harness name that the ownership record of the log keeps. */
+     private readonly harness;
+@@ -788,6 +789,7 @@ export declare class SharedLog<TState = unknown> {
+         logRecords?: LogRecordRetention;
+         /** Called when the last session closes, or when a write fails. */
+         onIdle?: () => void;
++        onReleased?: () => void;
+         /** Gets the warning of a `project` or `reduce` that throws. Default: the console. */
+         logger?: Logger;
+     });
+diff --git a/dist/esm/log.js b/dist/esm/log.js
+index 50a24db..e4e0212 100644
+--- a/dist/esm/log.js
++++ b/dist/esm/log.js
+@@ -1072,6 +1072,7 @@ var SharedLog = class {
+ 		this.coalesceMs = options.coalesceMs;
+ 		this.eventBytes = options.eventBytes;
+ 		this.onIdle = options.onIdle ?? (() => {});
++		this.onReleased = options.onReleased ?? (() => {});
+ 		this.fold = {
+ 			rootThread: options.rootThread,
+ 			...options.project ? { project: options.project.record } : {},
+@@ -1259,6 +1260,7 @@ var SharedLog = class {
+ 		this.epoch = void 0;
+ 		this.stopSnapshotTimer();
+ 		await this.ownership.release(this.logId, epoch);
++		this.onReleased();
+ 	}
+ 	/**
+ 	* A store notification can be a new offer. The owner applies it. A host
+diff --git a/dist/esm/session/turn-parts.js b/dist/esm/session/turn-parts.js
+index 5941c42..2fa3710 100644
+--- a/dist/esm/session/turn-parts.js
++++ b/dist/esm/session/turn-parts.js
+@@ -784,6 +784,7 @@ var SessionTurnParts = class extends SessionRequests {
+ 			id: createMessageId(),
+ 			role: "user",
+ 			content,
++			createdAt: /* @__PURE__ */ new Date(),
+ 			...media.length > 0 || wake ? { metadata: { harness: {
+ 				...media.length > 0 ? { media } : {},
+ 				...wake ? { wake: true } : {}
+diff --git a/dist/esm/session/turn.js b/dist/esm/session/turn.js
+index 25a3d84..6cd2501 100644
+--- a/dist/esm/session/turn.js
++++ b/dist/esm/session/turn.js
+@@ -806,6 +806,7 @@ var SessionTurn = class extends SessionAgents {
+ 						} } : {},
+ 						agentLoopStrategy: this.loopStrategy(),
+ 						...this.harness.toolExecution !== void 0 ? { toolExecution: this.harness.toolExecution } : {},
++						...this.harness.lazyToolsConfig !== void 0 ? { lazyToolsConfig: this.harness.lazyToolsConfig } : {},
+ 						...modelOptions !== void 0 ? { modelOptions } : {},
+ 						interrupts: [...BOUNDARY_INTERRUPTS, ...this.harness.interrupts ?? []],
+ 						context,
+diff --git a/dist/esm/view/reduce.js b/dist/esm/view/reduce.js
+index a3205ad..119bfb8 100644
+--- a/dist/esm/view/reduce.js
++++ b/dist/esm/view/reduce.js
+@@ -126,12 +126,37 @@ function withNotice(state, kind, text) {
+ 		messages: [...state.messages, message]
+ 	};
+ }
++/** The time of the event that the reducer applies now, from the host when it gives one. */
++let eventTime = Date.now();
++/** The input ops whose message a person wrote for a turn. */
++const TURN_INPUT_OPS = new Set(["prompt", "steer", "followUp"]);
++/**
++* Show the message of an input the session accepted, under the id its saved
++* message gets, so a reload of the transcript keeps one copy of it.
++*/
++function withAcceptedInput(state, value) {
++	if (typeof value.inputId !== "string" || !TURN_INPUT_OPS.has(value.op)) return state;
++	const id = `user-${value.inputId}`;
++	if (state.messages.some((message) => message.id === id)) return state;
++	const text = textOf(value.message);
++	if (text === "") return state;
++	return {
++		...state,
++		messages: [...state.messages, {
++			id,
++			role: "user",
++			text,
++			createdAt: eventTime
++		}]
++	};
++}
+ /** Add a user message, with the files the user sent, at the end of the messages. */
+ function withUserMessage(state, text, media = []) {
+ 	const message = {
+ 		id: `user-${state.messages.length}`,
+ 		role: "user",
+ 		text,
++		createdAt: Date.now(),
+ 		...media.length > 0 ? { media: media.map(mediaView) } : {}
+ 	};
+ 	return {
+@@ -314,11 +339,15 @@ function updateTurn(state, operationId, change) {
+ 	if (next === parts) return state;
+ 	const message = current?.role === "assistant" ? {
+ 		...current,
+-		parts: next
++		parts: next,
++		updatedAt: eventTime
+ 	} : {
+ 		id: `turn-${operationId}`,
+ 		role: "assistant",
+-		parts: next
++		parts: next,
++		operationId,
++		createdAt: eventTime,
++		updatedAt: eventTime
+ 	};
+ 	if (index < 0) return {
+ 		...state,
+@@ -346,6 +375,8 @@ function withTurnAgent(state, operationId, agent) {
+ 			id: current.id,
+ 			role: "assistant",
+ 			parts: [],
++			operationId,
++			...current.createdAt !== void 0 ? { createdAt: current.createdAt } : {},
+ 			...named
+ 		};
+ 		return {
+@@ -357,6 +388,8 @@ function withTurnAgent(state, operationId, agent) {
+ 		id: index < 0 ? `turn-${operationId}` : `turn-${operationId}:${state.messages.length}`,
+ 		role: "assistant",
+ 		parts: [],
++		operationId,
++		createdAt: eventTime,
+ 		...named
+ 	};
+ 	return {
+@@ -483,6 +516,7 @@ function withActivity(state, operationId, event) {
+ /** Fold one session event into the state. Returns `state` when nothing changes. */
+ function applyEvent(state, entry) {
+ 	const { event, operationId } = entry;
++	eventTime = typeof event.timestamp === "number" ? event.timestamp : Date.now();
+ 	if (isActivityChunk(event)) return withActivity(state, operationId, event);
+ 	if (event.type === EventType.TOOL_CALL_RESULT && subagentOf(event) === void 0) return applyToolResult(state, event);
+ 	if (TURN_EVENTS.has(event.type)) {
+@@ -524,6 +558,7 @@ function applyEvent(state, entry) {
+ 		} : state;
+ 		return typeof value.result === "string" && value.result !== "" ? withNotice(signedIn, "command", value.result) : signedIn;
+ 	}
++	if (event.name === HARNESS_EVENTS.inputAccepted) return withAcceptedInput(state, value);
+ 	if (event.name === HARNESS_EVENTS.inputRejected) return withNotice(state, "rejected", notAccepted(value.reason));
+ 	if (event.name === HARNESS_EVENTS.reset) return withNotice(state, "info", resetNotice(value.note));
+ 	if (event.name === HARNESS_EVENTS.handoff && (typeof value.to === "string" || value.to === null) && operationId !== "session") return withTurnAgent(state, operationId, typeof value.to === "string" ? value.to : void 0);
+@@ -715,6 +750,15 @@ function applyDescription(state, description) {
+ * The media a turn made (`metadata.harness.media`) goes at the end of its
+ * assistant message. `metadata.harness.agent` is its `agent`.
+ */
++/** The creation time of a saved message, in milliseconds, when it has one. */
++function createdAtOf(message) {
++	if (message.createdAt === void 0) return {};
++	const time = new Date(message.createdAt).getTime();
++	return Number.isNaN(time) ? {} : {
++		createdAt: time,
++		updatedAt: time
++	};
++}
+ function messagesFromTranscript(messages) {
+ 	const result = [];
+ 	messages.forEach((message, index) => {
+@@ -750,6 +794,7 @@ function messagesFromTranscript(messages) {
+ 				id,
+ 				role: "user",
+ 				text: textOf(message.content),
++				...createdAtOf(message),
+ 				...media.length > 0 ? { media } : {}
+ 			});
+ 			return;
+@@ -778,10 +823,13 @@ function messagesFromTranscript(messages) {
+ 			const media = mediaOfMessage(message);
+ 			for (const record of media) parts.push(mediaView(record));
+ 			const agent = typeof harness.agent === "string" ? harness.agent : void 0;
++			const run = recordOf(tanstack.run);
+ 			result.push({
+ 				id,
+ 				role: "assistant",
+ 				parts,
++				...typeof run.id === "string" ? { operationId: run.id } : {},
++				...createdAtOf(message),
+ 				...agent !== void 0 ? { agent } : {}
+ 			});
+ 			return;
+diff --git a/dist/esm/view/types.d.ts b/dist/esm/view/types.d.ts
+index 89b6b4b..602d90d 100644
+--- a/dist/esm/view/types.d.ts
++++ b/dist/esm/view/types.d.ts
+@@ -62,12 +62,20 @@ export type ViewMessage = {
+     id: string;
+     role: 'user';
+     text: string;
++    /** When the message was created, in milliseconds, when the source knows it. */
++    createdAt?: number;
+     /** The files the user sent, when there are any. */
+     media?: Array<MediaPart>;
+ } | {
+     id: string;
+     role: 'assistant';
+     parts: Array<ViewPart>;
++    /** When the message was created, in milliseconds, when the source knows it. */
++    createdAt?: number;
++    /** The operation that wrote the message, when the source knows it. */
++    operationId?: string;
++    /** When the message last changed, in milliseconds, when the source knows it. */
++    updatedAt?: number;
+     /**
+      * The root agent that wrote the message, in a harness with `routing`.
+      * `undefined` for the main model.

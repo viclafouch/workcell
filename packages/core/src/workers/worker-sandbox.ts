@@ -73,7 +73,7 @@ type CreateWorkerSandboxParams = {
   logger: WorkerLogger
 }
 
-function secretValuesOf(sandbox: SandboxDefinition) {
+function secretEntriesOf(sandbox: SandboxDefinition) {
   const workspaceSecrets = sandbox.workspace?.secrets
   const source = sandbox.workspace?.source
   const cloneToken = source?.type === 'git' ? source.auth?.token : undefined
@@ -87,13 +87,13 @@ function secretValuesOf(sandbox: SandboxDefinition) {
 }
 
 function leakedSecretsOf(sandbox: SandboxDefinition, content: string) {
-  return secretValuesOf(sandbox).flatMap(([name, value]) => {
+  return secretEntriesOf(sandbox).flatMap(([name, value]) => {
     return value !== '' && content.includes(value) ? [name] : []
   })
 }
 
-function secretsOf(sandbox: SandboxDefinition) {
-  return secretValuesOf(sandbox).map(([, value]) => {
+function secretValuesOf(sandbox: SandboxDefinition) {
+  return secretEntriesOf(sandbox).map(([, value]) => {
     return value
   })
 }
@@ -290,7 +290,7 @@ export function createWorkerSandbox({
     const controller = new AbortController()
     const steps = setupSteps({
       stepLimitsMs,
-      secretValues: secretsOf(sandbox),
+      secretValues: secretValuesOf(sandbox),
       controller,
       log: logOf(run),
       record: setupSessions.recordOf(run.threadId)
@@ -495,6 +495,9 @@ export function createWorkerSandbox({
 
   return {
     workspace,
+    secretValues: Object.values(sandboxes).flatMap(({ sandbox }) => {
+      return secretValuesOf(sandbox)
+    }),
     plugin: setupSessions.plugin,
     onSetupChange: setupSessions.onSetupChange,
     branchPlugin,

@@ -44,7 +44,7 @@ type DefineTestWorkerParams = {
   model: AnyTextAdapter
   hostFree: HostFreeSandbox
   lifecycle?: WorkerLifecycle
-  redactedSecretNames?: readonly string[]
+  secretValues?: readonly string[]
   plugins?: readonly HarnessPlugin[]
   skillSources?: readonly SkillSource[]
   feedback?: FeedbackOptions
@@ -55,6 +55,7 @@ type ToolCallOptions = {
   toolCall: ToolCall
   mode?: PermissionMode
   secrets?: Readonly<Record<string, string>>
+  sandboxSecrets?: Readonly<Record<string, string>>
   metadata?: WorkerMetadata
   plugins?: readonly HarnessPlugin[]
   skillSources?: readonly SkillSource[]
@@ -115,7 +116,7 @@ export function defineTestWorker({
   model,
   hostFree,
   lifecycle = createHostFreeLifecycle(host, hostFree),
-  redactedSecretNames = [],
+  secretValues = [],
   plugins = [],
   skillSources = [],
   feedback
@@ -134,7 +135,7 @@ export function defineTestWorker({
     },
     lifecycle: lifecycle.plugin,
     skills: { dirs: [], sources: skillSources },
-    redactedSecretNames,
+    secretValues,
     pricing: FREE_MODEL_PRICING,
     defaultLimits: ROOMY_LIMITS,
     plugins,
@@ -147,6 +148,7 @@ export async function runWorkerToolCall({
   toolCall,
   mode = 'acceptEdits',
   secrets = {},
+  sandboxSecrets = {},
   metadata,
   plugins,
   skillSources,
@@ -192,7 +194,7 @@ export async function runWorkerToolCall({
     host,
     model,
     hostFree,
-    redactedSecretNames: Object.keys(secrets),
+    secretValues: [...Object.values(secrets), ...Object.values(sandboxSecrets)],
     plugins,
     skillSources
   })
@@ -237,7 +239,7 @@ export async function decideWorkerToolCall({
   toolCall,
   mode = 'acceptEdits',
   plugins = []
-}: Omit<ToolCallOptions, 'secrets' | 'metadata'>) {
+}: Omit<ToolCallOptions, 'secrets' | 'sandboxSecrets' | 'metadata'>) {
   const host = createHarnessHost({
     persistence: memoryPersistence(),
     logger: SILENT_HOST_LOGGER
