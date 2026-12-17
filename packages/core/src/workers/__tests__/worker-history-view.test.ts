@@ -69,7 +69,7 @@ describe('the history of the finished tasks', () => {
     )
 
     expect(sinceYesterday).toStrictEqual([])
-    expect(await agent.viewWorkers()).toStrictEqual([])
+    await expect.poll(agent.viewWorkers).toStrictEqual([])
   })
 
   it('reads one finished task by its thread however old it is, and nothing for a thread it does not know', async () => {

@@ -362,7 +362,7 @@
     {
       "name": "tool_list_workers",
       "title": "List the workers",
-      "description": "Count the live workers and list them, read from the registry now: for each, its name, its topic, its repository, its status in words, its spend against its budget, its branch, its pull request, its open waits, each with the id its answer takes, and the last reply of a worker that sleeps on a question. A worker tool reaches a live worker by its name. Then the tasks that finished in the last days, apart, since their names come back on new workers, each with how it ended; the tickets that wait in the queue of each way in, in the order their workers start, with the cause when one cannot start yet; and the free places for a worker now. Every date is an RFC 3339 string. It also says whether you may start, steer, answer or stop a worker.",
+      "description": "Count the live workers and list them, read from the registry now: for each, its name, its topic, its repository, its status in words, its spend against its budget, its branch, its pull request, its open waits, each with the id its answer takes, and the last reply of a worker that sleeps on a question. A worker tool reaches a live worker by its name. Then the tasks that finished in the last days, apart and latest end first, since their names come back on new workers, each with how it ended; the tickets that wait in the queue of each way in, in the order their workers start, with the cause when one cannot start yet; and the free places for a worker now. Every date is an RFC 3339 string. It also says whether you may start, steer, answer or stop a worker.",
       "inputSchema": {
         "type": "object",
         "properties": {
