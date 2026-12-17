@@ -170,8 +170,8 @@ type BaseRefRule = Pick<RepositoryRule, 'type'> & {
 }
 
 type RequestedReviewer =
-  | Required<Pick<User, '__typename' | 'login'>>
-  | Required<Pick<Team, '__typename' | 'slug'>>
+  | Required<Pick<User, '__typename' | 'login' | 'url'>>
+  | Required<Pick<Team, '__typename' | 'combinedSlug' | 'url'>>
   | Required<Pick<Bot | Mannequin, '__typename'>>
 
 export type WatchedPullRequest = Pick<
@@ -287,7 +287,7 @@ const WATCHED_PULL_REQUEST_FIELDS = `number url merged closed mergeable headRefO
         refUpdateRule { requiresLinearHistory }
       }
       reviewRequests(first: 20) {
-        nodes { requestedReviewer { __typename ... on User { login } ... on Team { slug } } }
+        nodes { requestedReviewer { __typename ... on User { login url } ... on Team { combinedSlug url } } }
       }
       mergeCommit { oid }
       statusCheckRollup { state contexts { checkRunCountsByState { state count } } }

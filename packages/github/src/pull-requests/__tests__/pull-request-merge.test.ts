@@ -55,13 +55,25 @@ describe('the merge of a ready pull request', () => {
     ])
   })
 
-  it('posts once per head commit the people whose approval a green pull request waits for, and records no command', async () => {
+  it('posts once per head commit the people and teams whose approval a green pull request waits for, each as a link to its GitHub page that no chat reads as a mention, and records no command', async () => {
     githubFake.pullRequests = onTheBranch({
       reviewDecision: 'REVIEW_REQUIRED',
       reviewRequests: {
         nodes: [
-          { requestedReviewer: { __typename: 'User', login: 'code-owner' } },
-          { requestedReviewer: { __typename: 'Team', slug: 'platform' } }
+          {
+            requestedReviewer: {
+              __typename: 'User',
+              login: 'jane-doe',
+              url: 'https://github.com/jane-doe'
+            }
+          },
+          {
+            requestedReviewer: {
+              __typename: 'Team',
+              combinedSlug: 'acme/front-end-guild',
+              url: 'https://github.com/orgs/acme/teams/front-end-guild'
+            }
+          }
         ]
       }
     })
@@ -77,7 +89,7 @@ describe('the merge of a ready pull request', () => {
       {
         threadId: WORKER.threadId,
         inputId: 'github:acme/app#42:approval-wait:head-1',
-        line: `Checks green, waiting for the approval of @code-owner, @platform: ${PULL_REQUEST_URL}`
+        line: `Checks green, waiting for the approval of [jane-doe](https://github.com/jane-doe), [acme/front-end-guild](https://github.com/orgs/acme/teams/front-end-guild): ${PULL_REQUEST_URL}`
       }
     ])
   })
