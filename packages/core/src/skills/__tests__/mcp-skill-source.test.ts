@@ -1,7 +1,15 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import { InMemoryTransport, type Transport } from '@modelcontextprotocol/client'
+import { propagation, SpanKind, trace } from '@opentelemetry/api'
+import { W3CTraceContextPropagator } from '@opentelemetry/core'
+import {
+  InMemorySpanExporter,
+  SimpleSpanProcessor,
+  TracerProvider
+} from '@opentelemetry/sdk-trace'
 import type { LogLine } from '#/host/mcp-server-log.ts'
 import {
   mcpSkillSource,
@@ -38,6 +46,48 @@ function serverWithoutSkills(): Transport {
   void testMcpServer().connect(serverSide)
 
   return clientSide
+}
+
+const SKILLS_LIST = 'skills/list'
+
+const W3C_TRACEPARENT = /^00-[\da-f]{32}-[\da-f]{16}-0[01]$/u
+
+const sentRequestSchema = z.object({
+  method: z.string(),
+  params: z
+    .object({
+      _meta: z.object({ traceparent: z.string().optional() }).optional()
+    })
+    .optional()
+})
+
+function traceparentsOf(messages: readonly unknown[], method: string) {
+  return messages.flatMap((message) => {
+    const request = sentRequestSchema.safeParse(message)
+
+    return request.success && request.data.method === method
+      ? [request.data.params?._meta?.traceparent]
+      : []
+  })
+}
+
+function recordingSends(connect: () => Transport) {
+  const sent: unknown[] = []
+
+  return {
+    sent,
+    connect: () => {
+      const transport = connect()
+      const send = transport.send.bind(transport)
+      transport.send = async (message, options) => {
+        sent.push(message)
+
+        return send(message, options)
+      }
+
+      return transport
+    }
+  }
 }
 
 function recordingLog() {
@@ -237,6 +287,39 @@ describe('the skills of an MCP server', () => {
       content: REVIEW_BODY.trimEnd()
     })
     expect(server.connectionCount()).toBe(1)
+  })
+
+  it('trace each request of the source, and send its trace context to the server', async () => {
+    const exporter = new InMemorySpanExporter()
+    trace.setGlobalTracerProvider(
+      new TracerProvider({
+        spanProcessors: [new SimpleSpanProcessor({ exporter })]
+      })
+    )
+    propagation.setGlobalPropagator(new W3CTraceContextPropagator())
+
+    try {
+      const server = await startSkillServer()
+      const sends = recordingSends(server.connect)
+      await using source = mcpSkillSource({
+        prefix: 'team',
+        server: sends.connect,
+        log: recordingLog()
+      })
+      await source.list()
+
+      expect(
+        exporter.getFinishedSpans().map(({ name, kind }) => {
+          return { name, kind }
+        })
+      ).toContainEqual({ name: SKILLS_LIST, kind: SpanKind.CLIENT })
+      const [traceparent] = traceparentsOf(sends.sent, SKILLS_LIST)
+
+      expect(traceparent).toMatch(W3C_TRACEPARENT)
+    } finally {
+      propagation.disable()
+      trace.disable()
+    }
   })
 
   it('reach the worker from a server the host starts on stdio, with its stderr in the host log', async () => {

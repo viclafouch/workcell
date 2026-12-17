@@ -1,5 +1,5 @@
 diff --git a/dist/esm/harness.d.ts b/dist/esm/harness.d.ts
-index 481e40166d87d5bcbd9c1d3bad1a4719a7ecd341..c286a74d02844399c0a1122b8b8b3f9d8b1d3ea3 100644
+index 772edee..fa2c723 100644
 --- a/dist/esm/harness.d.ts
 +++ b/dist/esm/harness.d.ts
 @@ -3,6 +3,7 @@ import { AnyHarness, HarnessHost, HarnessUser } from '@tanstack/ai-harness';
@@ -29,7 +29,7 @@ index 481e40166d87d5bcbd9c1d3bad1a4719a7ecd341..c286a74d02844399c0a1122b8b8b3f9d
       * What happens when a turn stops for a tool call that needs approval.
       * - `'ask'` (default): ask the user in the MCP client (elicitation). A
 diff --git a/dist/esm/harness.js b/dist/esm/harness.js
-index a53615f55977d4b57dedf7d400900d186abe4bd3..172616553696796c60ad9beb0f43593ff8274611 100644
+index 37699dc..24906d3 100644
 --- a/dist/esm/harness.js
 +++ b/dist/esm/harness.js
 @@ -134,7 +134,7 @@ async function createHarnessMcpServer(options) {
@@ -59,33 +59,7 @@ index a53615f55977d4b57dedf7d400900d186abe4bd3..172616553696796c60ad9beb0f43593f
  		} catch (error) {
  			if (error instanceof AccessDeniedError) throw deniedError(error);
  			throw error;
-@@ -245,6 +245,25 @@ async function createHarnessMcpServer(options) {
- 			operation = (await resolveAll(session, answers)).turn;
- 		}
- 	}
-+	/**
-+	* The result of a `tool_<name>` call: the output of the tool, as the
-+	* model would get it. A tool error is a tool error (`isError: true`). A
-+	* run that stops for a person answers as `finish` does.
-+	*/
-+	async function toolResultOf(session, operation, context) {
-+		const outcome = await settle(session, operation);
-+		if (!outcome.done || operation.status() !== "completed") return finish(session, operation, context);
-+		const result = await toolCallResultOf(operation);
-+		if (result === void 0) return finish(session, operation, context);
-+		if (result.isError) return {
-+			content: [{
-+				type: "text",
-+				text: result.message
-+			}],
-+			isError: true
-+		};
-+		return withMedia(session, result.output, await mediaOf(operation));
-+	}
- 	async function resume(session, answers, context) {
- 		const { turn } = await resolveAll(session, answers);
- 		return finish(session, turn, context);
-@@ -261,6 +280,7 @@ async function createHarnessMcpServer(options) {
+@@ -264,6 +264,7 @@ async function createHarnessMcpServer(options) {
  	}
  	const chat = toolDefinition({
  		name: "chat",
@@ -93,7 +67,7 @@ index a53615f55977d4b57dedf7d400900d186abe4bd3..172616553696796c60ad9beb0f43593f
  		description: "Send a message to the harness and wait for its answer. While a turn runs, the message waits in the queue. The result has the answer text, the status, the interrupts and questions that wait for you, and the media that the turn made.",
  		inputSchema: withThreadId({
  			type: "object",
-@@ -279,6 +299,7 @@ async function createHarnessMcpServer(options) {
+@@ -282,6 +283,7 @@ async function createHarnessMcpServer(options) {
  	}));
  	const steer = toolDefinition({
  		name: "steer",
@@ -101,7 +75,7 @@ index a53615f55977d4b57dedf7d400900d186abe4bd3..172616553696796c60ad9beb0f43593f
  		description: "Add a message to the running turn. The model reads it at its next step. With no running turn, the message starts a new turn.",
  		inputSchema: withThreadId({
  			type: "object",
-@@ -291,21 +312,25 @@ async function createHarnessMcpServer(options) {
+@@ -294,21 +296,25 @@ async function createHarnessMcpServer(options) {
  	}).server(onSession(async (session, args) => session.send(textArg(args, "message"), { mode: "steer" }).receipt));
  	const cancel = toolDefinition({
  		name: "cancel",
@@ -127,7 +101,7 @@ index a53615f55977d4b57dedf7d400900d186abe4bd3..172616553696796c60ad9beb0f43593f
  		description: "Answer every interrupt of the stopped turn, or every wait of a background agent run, then wait for the work to continue. Give one decision for each one, by its id (interruptId is the waitId). For an approval, set approved. For a client tool, set payload to the tool output. For any other kind, set payload to a value that matches its schema.",
  		inputSchema: withThreadId({
  			type: "object",
-@@ -356,6 +381,7 @@ async function createHarnessMcpServer(options) {
+@@ -359,6 +365,7 @@ async function createHarnessMcpServer(options) {
  	}));
  	const answer = toolDefinition({
  		name: "answer",
@@ -135,7 +109,7 @@ index a53615f55977d4b57dedf7d400900d186abe4bd3..172616553696796c60ad9beb0f43593f
  		description: "Answer a question from the harness (in questions), then wait for the work that asked it.",
  		inputSchema: withThreadId({
  			type: "object",
-@@ -385,6 +411,7 @@ async function createHarnessMcpServer(options) {
+@@ -388,6 +395,7 @@ async function createHarnessMcpServer(options) {
  	}));
  	const status = toolDefinition({
  		name: "status",
@@ -143,7 +117,7 @@ index a53615f55977d4b57dedf7d400900d186abe4bd3..172616553696796c60ad9beb0f43593f
  		description: "Show what the harness does now: the status, every wait (the interrupts, the questions, and the waits of background agents), the background agents, and the queued turns.",
  		inputSchema: withThreadId(void 0)
  	}).server(onView(async (view) => {
-@@ -401,7 +428,7 @@ async function createHarnessMcpServer(options) {
+@@ -404,7 +412,7 @@ async function createHarnessMcpServer(options) {
  		};
  	}));
  	const session = access ? void 0 : await host.open(harness, {
@@ -152,21 +126,7 @@ index a53615f55977d4b57dedf7d400900d186abe4bd3..172616553696796c60ad9beb0f43593f
  		user: fixed
  	});
  	const defined = [...harness.agents ?? [], ...harness.subagents?.agents ?? []];
-@@ -439,9 +466,11 @@ async function createHarnessMcpServer(options) {
- 	const toolTools = toolNames("tool", (harness.tools ?? []).filter(({ name }) => exposedTools.includes(name))).map(({ item: tool, toolName, description }) => toolDefinition({
- 		name: toolName,
- 		description,
--		inputSchema: withThreadId(convertSchemaToJsonSchema(tool.inputSchema))
-+		inputSchema: withThreadId(convertSchemaToJsonSchema(tool.inputSchema)),
-+		...tool.outputSchema === void 0 ? {} : { outputSchema: tool.outputSchema },
-+		...tool.metadata === void 0 ? {} : { metadata: tool.metadata }
- 	}).server(onSession(async (target, args, context) => {
--		return finish(target, target.runTool({
-+		return toolResultOf(target, target.runTool({
- 			name: tool.name,
- 			args: inputOf(args)
- 		}), context);
-@@ -502,6 +531,8 @@ async function createHarnessMcpServer(options) {
+@@ -512,6 +520,8 @@ async function createHarnessMcpServer(options) {
  		name: options.name ?? harness.name,
  		version: options.version ?? "1.0.0",
  		sessions: "memory",
@@ -175,41 +135,8 @@ index a53615f55977d4b57dedf7d400900d186abe4bd3..172616553696796c60ad9beb0f43593f
  		resources: [mediaResource],
  		tools: [
  			chat,
-@@ -561,6 +592,32 @@ function authInfoOf(user) {
- function deniedError(error) {
- 	return /* @__PURE__ */ new Error(`Access denied: the user of this call may not ${error.action} on thread ${JSON.stringify(error.threadId)}.`);
- }
-+/**
-+* What the tool of the settled `operation` returned: its output, parsed from
-+* the JSON the transcript keeps, or its error.
-+*/
-+async function toolCallResultOf(operation) {
-+	let last;
-+	for await (const event of operation.stream()) if (event.type === EventType.TOOL_CALL_RESULT) last = event;
-+	if (last === void 0) return void 0;
-+	const output = parsedContent(last.content);
-+	if (last.metadata?.tanstack?.state === "output-error") return {
-+		isError: true,
-+		message: isRecord(output) && typeof output.error === "string" ? output.error : String(last.content)
-+	};
-+	return {
-+		isError: false,
-+		output
-+	};
-+}
-+function parsedContent(content) {
-+	if (typeof content !== "string") return content;
-+	try {
-+		return JSON.parse(content);
-+	} catch {
-+		return content;
-+	}
-+}
- /** The thread that the args of a tool call name, else `fallback`. */
- function threadOf(args, fallback) {
- 	return isRecord(args) && typeof args.threadId === "string" ? args.threadId : fallback;
 diff --git a/dist/esm/server/create-server.d.ts b/dist/esm/server/create-server.d.ts
-index a1152a484c52371cc6d97c378e99897dd68221b0..ea94ad00077c2081b0ac58b65ad2527d1160b905 100644
+index a1152a4..ea94ad0 100644
 --- a/dist/esm/server/create-server.d.ts
 +++ b/dist/esm/server/create-server.d.ts
 @@ -1,5 +1,5 @@
@@ -238,10 +165,10 @@ index a1152a484c52371cc6d97c378e99897dd68221b0..ea94ad00077c2081b0ac58b65ad2527d
       * Bearer-token auth, in the shape the MCP SDK uses.
       * `verifier` is an `OAuthTokenVerifier`. See `jwtVerifier` and
 diff --git a/dist/esm/server/create-server.js b/dist/esm/server/create-server.js
-index a29b63f73cfd5c2e31bff06140b2085ff8d77289..30dc192fbf8446ea257a277b77cb43021a88ab3e 100644
+index bfb7b63..6acf515 100644
 --- a/dist/esm/server/create-server.js
 +++ b/dist/esm/server/create-server.js
-@@ -221,7 +221,11 @@ function buildMcpServer(input) {
+@@ -222,7 +222,11 @@ function buildMcpServer(input) {
  	const server = new McpServer({
  		name: input.options.name,
  		version: input.options.version

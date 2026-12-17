@@ -106,7 +106,7 @@ export async function openMcpEventSubscriptions({
             headers:
               token === undefined ? {} : { authorization: `Bearer ${token}` }
           },
-          clientOptions: { logger: toSdkLogger(logger) },
+          clientOptions: { logger: toSdkLogger(logger), openTelemetry: true },
           experimental_events: { store }
         })
         stack.defer(async () => {

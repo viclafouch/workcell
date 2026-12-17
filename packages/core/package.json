@@ -47,6 +47,7 @@
   },
   "devDependencies": {
     "@opentelemetry/api": "catalog:",
+    "@opentelemetry/core": "catalog:",
     "@opentelemetry/sdk-trace": "catalog:",
     "@tanstack/ai": "catalog:",
     "@tanstack/ai-compaction": "catalog:",

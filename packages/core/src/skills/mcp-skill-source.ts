@@ -97,7 +97,10 @@ export function mcpSkillSource({
   const live: LiveConnection = {}
 
   const open = async () => {
-    const client = new Client(CLIENT_INFO, { logger: toSdkLogger(log) })
+    const client = new Client(CLIENT_INFO, {
+      logger: toSdkLogger(log),
+      openTelemetry: true
+    })
     // oxlint-disable-next-line unicorn/prefer-add-event-listener -- the SDK client exposes its close only as onclose
     client.onclose = () => {
       delete live.connection

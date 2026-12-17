@@ -1,13 +1,9 @@
-import type {
-  AnyTextAdapter,
-  ChatMiddleware,
-  ReasoningOption
-} from '@tanstack/ai'
+import type { AnyTextAdapter, ReasoningOption } from '@tanstack/ai'
 import {
   defineHarness,
+  definePlugin,
   retryTransientErrors,
-  type HarnessPlugin,
-  type HarnessRunContext
+  type HarnessPlugin
 } from '@tanstack/ai-harness'
 import {
   permissions,
@@ -62,7 +58,7 @@ type DefineWorkerHarnessParams = {
     sources: readonly SkillSource[]
     review?: string
   }
-  redactedSecretNames: readonly string[]
+  secretValues: readonly string[]
   pricing: ModelPricing
   defaultLimits: BudgetLimits
   plugins: readonly HarnessPlugin[]
@@ -71,19 +67,13 @@ type DefineWorkerHarnessParams = {
   reasoning?: ReasoningOption
 }
 
-function requireRedactedSecrets(
-  redactedSecretNames: readonly string[]
-): ChatMiddleware<HarnessRunContext> {
-  return {
-    name: 'workcell/require-redacted-secrets',
-    onStart: async ({ context }) => {
-      await Promise.all(
-        redactedSecretNames.map((name) => {
-          return context.run.credentials.require(name)
-        })
-      )
+function scrubbedSecrets(secretValues: readonly string[]) {
+  return definePlugin({
+    name: 'workcell/scrubbed-secrets',
+    setup: async ({ session }) => {
+      await session.addSecrets(secretValues)
     }
-  }
+  })
 }
 
 export function defineWorkerHarness({
@@ -94,7 +84,7 @@ export function defineWorkerHarness({
   workspace,
   lifecycle,
   skills: { dirs, sources, review },
-  redactedSecretNames,
+  secretValues,
   pricing,
   defaultLimits,
   plugins,
@@ -112,12 +102,12 @@ export function defineWorkerHarness({
     interrupts: [budgetStop],
     systemPrompts: [repositoryRulesPrompt(WORKSPACE_ROOT)],
     metadataSchema: workerMetadataSchema,
-    middleware: [requireRedactedSecrets(redactedSecretNames)],
     durability: WORKER_DURABILITY,
     subagents: { agents: [], background: false },
     lazyToolsConfig: { catalog: 'search' },
     plugins: () => {
       return [
+        scrubbedSecrets(secretValues),
         durableCompaction(compactionAdapter),
         workerTelemetry({ ...observability, pricing }),
         permissions({

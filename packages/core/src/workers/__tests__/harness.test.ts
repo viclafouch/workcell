@@ -1,5 +1,5 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest'
-import type { ModelMessage } from '@tanstack/ai'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { toolDefinition, type ModelMessage } from '@tanstack/ai'
 import {
   createHarnessHost,
   definePlugin,
@@ -9,6 +9,7 @@ import {
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { fakeText } from '@tanstack/ai/testing'
 import { WORKER_DURABILITY } from '#/host/agent-durability.ts'
+import { readOnlyCredentials } from '#/host/read-only-credentials.ts'
 import { createHostFreeSandbox } from '#/testing/host-free-sandbox.ts'
 import {
   LONG_HOST_TOOL,
@@ -31,6 +32,8 @@ const LAST_TWO_MESSAGES = 2
 const MESSAGE_SENT_AT = new Date('2026-03-02T09:30:00Z')
 
 const SANDBOX_SECRETS = { NPM_TOKEN: 'npm_sandbox_secret_value' }
+
+const HOST_SECRETS = { TRACKER_TOKEN: 'tracker_host_secret_value' }
 
 const RULE_DENIAL = 'denied_by_rule: A permission rule denies this tool.'
 const PLAN_DENIAL = 'This tool is not allowed in plan mode.'
@@ -83,14 +86,47 @@ const denyLongHostTool = definePlugin({
   }
 })
 
+const TOKENS_TOOL = 'read_tokens'
+
+const readTokens = definePlugin({
+  name: 'test/read-tokens',
+  setup: () => {
+    return {
+      tools: [
+        toolDefinition({
+          name: TOKENS_TOOL,
+          description: 'Read the tokens of the host and of the sandbox.'
+        }).server(async () => {
+          return `${HOST_SECRETS.TRACKER_TOKEN} ${SANDBOX_SECRETS.NPM_TOKEN}`
+        })
+      ],
+      contribute: [
+        PermissionRules.item({
+          tool: TOKENS_TOOL,
+          decision: 'allow',
+          kind: 'read'
+        })
+      ]
+    }
+  }
+})
+
 let hostFree: Awaited<ReturnType<typeof createHostFreeSandbox>>
+
+async function openHostFree() {
+  hostFree = await createHostFreeSandbox(SANDBOX_SECRETS)
+
+  return async () => {
+    await hostFree.destroy()
+  }
+}
 
 function runToolCall(toolCall: ToolCall, mode?: PermissionMode) {
   return runWorkerToolCall({
     hostFree,
     toolCall,
     mode,
-    secrets: SANDBOX_SECRETS
+    sandboxSecrets: SANDBOX_SECRETS
   })
 }
 
@@ -99,13 +135,7 @@ function runBash(command: string, mode?: PermissionMode) {
 }
 
 describe('the worker harness', () => {
-  beforeAll(async () => {
-    hostFree = await createHostFreeSandbox(SANDBOX_SECRETS)
-
-    return async () => {
-      await hostFree.destroy()
-    }
-  })
+  beforeAll(openHostFree)
 
   it.each(CORE_DENIED_COMMANDS)('refuses %s', async (command) => {
     const run = await runBash(command)
@@ -208,14 +238,6 @@ describe('the worker harness', () => {
     const run = await runToolCall(toolCall, 'plan')
 
     expect(run.result).toContain(PLAN_DENIAL)
-  })
-
-  it('shows the model no sandbox secret', async () => {
-    const run = await runBash('printenv NPM_TOKEN', 'bypass')
-
-    expect(run.result).toContain('[redacted]')
-    expect(run.result).not.toContain(SANDBOX_SECRETS.NPM_TOKEN)
-    expect(run.modelContext).not.toContain(SANDBOX_SECRETS.NPM_TOKEN)
   })
 
   it('cuts a long host tool result before the model reads it', async () => {
@@ -376,14 +398,102 @@ describe('the worker harness', () => {
   })
 })
 
-describe('the messages of the worker harness', () => {
-  beforeAll(async () => {
-    hostFree = await createHostFreeSandbox(SANDBOX_SECRETS)
+describe('the secrets of the worker harness', () => {
+  beforeAll(openHostFree)
 
-    return async () => {
-      vi.useRealTimers()
-      await hostFree.destroy()
+  it('shows the model no sandbox secret', async () => {
+    const run = await runBash('printenv NPM_TOKEN', 'bypass')
+
+    expect(run.result).toContain('[redacted]')
+    expect(run.result).not.toContain(SANDBOX_SECRETS.NPM_TOKEN)
+    expect(run.modelContext).not.toContain(SANDBOX_SECRETS.NPM_TOKEN)
+  })
+
+  it('scrubs a host secret and a sandbox secret from the events, the model context and the log, after a host restart', async () => {
+    const persistence = memoryPersistence()
+    const credentials = readOnlyCredentials(HOST_SECRETS)
+    const threadId = 'worker-secrets-after-a-restart'
+    const secretValues = [
+      ...Object.values(HOST_SECRETS),
+      ...Object.values(SANDBOX_SECRETS)
+    ]
+    const firstHost = createHarnessHost({
+      persistence,
+      credentials,
+      logger: SILENT_HOST_LOGGER
+    })
+    const firstModel = fakeText()
+    firstModel.setResponses([{ text: 'Ready.' }])
+    const first = await firstHost.open(
+      defineTestWorker({
+        host: firstHost,
+        model: firstModel,
+        hostFree,
+        secretValues,
+        plugins: [readTokens]
+      }),
+      { threadId, user: TEST_STARTER }
+    )
+    await first.send('Get ready.')
+    await firstHost.close({ recoverable: true })
+
+    const modelContexts: string[] = []
+    const nextModel = fakeText()
+    nextModel.setResponses([
+      { toolCalls: [{ name: TOKENS_TOOL, input: {} }] },
+      ({ request }) => {
+        modelContexts.push(JSON.stringify(request.messages))
+
+        return { text: 'Done.' }
+      }
+    ])
+    const nextHost = createHarnessHost({
+      persistence,
+      credentials,
+      logger: SILENT_HOST_LOGGER
+    })
+
+    try {
+      const next = await nextHost.open(
+        defineTestWorker({
+          host: nextHost,
+          model: nextModel,
+          hostFree,
+          secretValues,
+          plugins: [readTokens]
+        }),
+        { threadId, user: TEST_STARTER }
+      )
+      const results: string[] = []
+      next.onEvent('TOOL_CALL_RESULT', ({ event }) => {
+        results.push(JSON.stringify(event.content))
+      })
+      await next.send('Read the tokens.')
+      const seen = {
+        events: results.join('\n'),
+        modelContext: modelContexts.join('\n'),
+        log: JSON.stringify(await next.transcript())
+      }
+
+      expect(seen.events).toContain('[redacted] [redacted]')
+      expect(seen.log).toContain('[redacted] [redacted]')
+      expect(Object.values(seen).join('\n')).not.toMatch(
+        new RegExp(
+          `${HOST_SECRETS.TRACKER_TOKEN}|${SANDBOX_SECRETS.NPM_TOKEN}`,
+          'u'
+        )
+      )
+    } finally {
+      await nextHost.close()
     }
+  })
+})
+
+describe('the messages of the worker harness', () => {
+  beforeAll(openHostFree)
+
+  afterAll(() => {
+    vi.useRealTimers()
   })
 
   it('keeps the time each message of a person reached the worker', async () => {

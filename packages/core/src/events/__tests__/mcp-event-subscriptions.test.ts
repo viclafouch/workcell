@@ -8,6 +8,12 @@ import {
   it,
   vi
 } from 'vitest'
+import { SpanKind, trace } from '@opentelemetry/api'
+import {
+  InMemorySpanExporter,
+  SimpleSpanProcessor,
+  TracerProvider
+} from '@opentelemetry/sdk-trace'
 import { createHarnessHost } from '@tanstack/ai-harness'
 import { createEventIntake, type TakenEvent } from '#/events/event-intake.ts'
 import { openMcpEventSubscriptions } from '#/events/mcp-event-subscriptions.ts'
@@ -226,6 +232,27 @@ describe('the MCP events of a server that ships them', () => {
         return resyncs
       })
       .toBe(1)
+  })
+
+  it('traces its requests through the OpenTelemetry of the host', async () => {
+    const exporter = new InMemorySpanExporter()
+    trace.setGlobalTracerProvider(
+      new TracerProvider({
+        spanProcessors: [new SimpleSpanProcessor({ exporter })]
+      })
+    )
+
+    try {
+      await using _bed = await openEventBed({ take: async () => {} })
+
+      expect(
+        exporter.getFinishedSpans().map(({ kind }) => {
+          return kind
+        })
+      ).toContain(SpanKind.CLIENT)
+    } finally {
+      trace.disable()
+    }
   })
 
   it('takes nothing again, after a host restart, for an event it took before', async () => {
