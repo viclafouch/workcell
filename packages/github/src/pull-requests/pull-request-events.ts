@@ -385,15 +385,17 @@ function readyEvents(
   ]
 }
 
-function reviewerNamesOf({ reviewRequests }: WatchedPullRequest) {
+function reviewerLinksOf({ reviewRequests }: WatchedPullRequest) {
   return (reviewRequests?.nodes ?? []).flatMap((request) => {
     const reviewer = request?.requestedReviewer
 
     if (reviewer?.__typename === 'User') {
-      return [`@${reviewer.login}`]
+      return [`[${reviewer.login}](${reviewer.url})`]
     }
 
-    return reviewer?.__typename === 'Team' ? [`@${reviewer.slug}`] : []
+    return reviewer?.__typename === 'Team'
+      ? [`[${reviewer.combinedSlug}](${reviewer.url})`]
+      : []
   })
 }
 
@@ -417,7 +419,7 @@ function approvalWaitEvents(
           action: post(
             lines.approvalWait({
               pullRequestUrl: url,
-              reviewers: reviewerNamesOf(pullRequest)
+              reviewers: reviewerLinksOf(pullRequest)
             })
           )
         })
