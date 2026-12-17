@@ -40,6 +40,10 @@
       "dependsOn": ["^build", "transit"],
       "inputs": ["$TURBO_DEFAULT$", "!*.md"]
     },
+    "test:conformance": {
+      "dependsOn": ["^build", "transit"],
+      "inputs": ["$TURBO_DEFAULT$", "!*.md"]
+    },
     "test:changed": {
       "cache": false,
       "dependsOn": ["^build"]

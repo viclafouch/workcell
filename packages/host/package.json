@@ -20,8 +20,9 @@
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:changed": "vitest run --changed"
+    "test": "vitest run --project default",
+    "test:changed": "vitest run --project default --changed",
+    "test:conformance": "vitest run --project conformance"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "catalog:",
@@ -35,12 +36,14 @@
     "srvx": "catalog:"
   },
   "devDependencies": {
+    "@modelcontextprotocol/conformance": "catalog:",
     "@opentelemetry/api": "catalog:",
     "@tanstack/ai": "catalog:",
     "@tanstack/ai-anthropic": "catalog:",
     "@tanstack/ai-harness": "catalog:",
     "@tanstack/ai-openai": "catalog:",
     "@tanstack/ai-persistence": "catalog:",
+    "@tanstack/ai-sandbox": "catalog:",
     "@tanstack/db": "catalog:",
     "@types/node": "catalog:",
     "@workcell/core": "workspace:*",

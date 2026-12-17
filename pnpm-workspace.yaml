@@ -30,6 +30,7 @@ catalog:
   '@json-render/chat': 0.23.1
   '@linear/sdk': 104.0.0
   '@modelcontextprotocol/client': 2.5.0
+  '@modelcontextprotocol/conformance': 0.2.0-alpha.12
   '@modelcontextprotocol/ext-tasks': 0.2.3
   '@modelcontextprotocol/server': 2.5.0
   '@octokit/core': ^7.0.8
