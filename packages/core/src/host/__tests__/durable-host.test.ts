@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { createHarnessHost, defineHarness } from '@tanstack/ai-harness'
 import { mediaIdOf, mediaPart } from '@tanstack/ai-harness/media'
 import { fakeText } from '@tanstack/ai/testing'
-import { createHarnessPersistence } from '#/store/harness-persistence.ts'
+import { createHarnessPersistence } from '@workcell/postgres'
 import {
-  openTestDatabase,
-  createMigratedDatabase
-} from '#/testing/test-database.ts'
+  createMigratedDatabase,
+  openTestDatabase
+} from '@workcell/postgres/testing'
 
 const SILENT_LOGGER = {
   debug: () => {},

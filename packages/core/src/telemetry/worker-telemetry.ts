@@ -16,7 +16,7 @@ import {
   otelMiddleware,
   type OtelSpanInfo
 } from '@tanstack/ai/middlewares/otel'
-import type { ModelPricing } from '#/budget/budget.ts'
+import type { ModelPricing } from '#/budget/spending.ts'
 import { SummaryMiddleware } from '#/host/durable-compaction.ts'
 import { agentMetadataSchema, type AgentMetadata } from '#/session/metadata.ts'
 

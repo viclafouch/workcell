@@ -107,7 +107,8 @@ export const BoardProgressColumn = ({
     >
       {count === 0 ? (
         <BoardColumnEmpty>
-          No worker runs. The next task handed to the bot starts one here.
+          No worker runs. The next task handed to the orchestrator starts one
+          here.
         </BoardColumnEmpty>
       ) : (
         <ul aria-label="Workers in progress" className="flex flex-col gap-2">

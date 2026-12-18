@@ -18,14 +18,11 @@ import {
 import { boundToolOutput } from '@tanstack/ai-harness/plugins/node'
 import { renderCatalog, type SkillSource } from '@tanstack/ai-skills'
 import { skills } from '@tanstack/ai-skills/harness'
-import {
-  budgetStop,
-  untilABudgetStop,
-  workerBudget,
-  type ModelPricing
-} from '#/budget/budget.ts'
+import { budgetStop, untilABudgetStop, workerBudget } from '#/budget/budget.ts'
 import type { BudgetLimits } from '#/budget/limits.ts'
-import { feedback, type FeedbackOptions } from '#/feedback/feedback.ts'
+import type { ModelPricing } from '#/budget/spending.ts'
+import type { FeedbackOptions } from '#/feedback/feedback-report.ts'
+import { feedback } from '#/feedback/feedback.ts'
 import { WORKER_DURABILITY } from '#/host/agent-durability.ts'
 import { durableCompaction } from '#/host/durable-compaction.ts'
 import { repositoryRulesPrompt } from '#/prompts/worker.ts'
@@ -35,14 +32,14 @@ import {
   workerTelemetry,
   type WorkerObservability
 } from '#/telemetry/worker-telemetry.ts'
-import { denyGuard } from './deny-guard.ts'
-import type { WorkerLifecycle } from './lifecycle.ts'
+import { denyGuard } from '#/workers/rules/deny-guard.ts'
 import {
   SANDBOX_DENIALS,
   SANDBOX_PERMISSION_RULES,
   WEB_FETCH_RULE
-} from './permission-rules.ts'
-import { requiredReview } from './required-review.ts'
+} from '#/workers/rules/permission-rules.ts'
+import { requiredReview } from '#/workers/rules/required-review.ts'
+import type { WorkerLifecycle } from '#/workers/turn/lifecycle.ts'
 import { workerSubagent } from './subagent.ts'
 
 export const WORKER_HARNESS_NAME = 'workcell/worker'

@@ -18,28 +18,30 @@ import {
   FakeTextAdapter,
   type FakeResponseStep
 } from '@tanstack/ai/testing'
-import type { ModelPricing } from '#/budget/budget.ts'
+import {
+  createSandboxInstanceStore,
+  createWorkerChangesStore,
+  type Database
+} from '@workcell/postgres'
+import { openTestDatabase } from '@workcell/postgres/testing'
 import type { BudgetLimits } from '#/budget/limits.ts'
-import type { FeedbackOptions } from '#/feedback/feedback.ts'
+import type { ModelPricing } from '#/budget/spending.ts'
+import type { FeedbackOptions } from '#/feedback/feedback-report.ts'
 import { HOST_USER } from '#/host/access.ts'
 import { MCP_TOKENS } from '#/mcp-server/__tests__/mcp-client.ts'
 import { workerMetadataSchema } from '#/session/metadata.ts'
 import type { McpSkillServer } from '#/skills/mcp-skill-source.ts'
-import type { Database } from '#/store/database.ts'
-import { createSandboxInstanceStore } from '#/store/sandbox-instance-store.ts'
-import { createWorkerChangesStore } from '#/store/worker-changes-store.ts'
 import type { WorkerObservability } from '#/telemetry/worker-telemetry.ts'
 import { createHostFreeProvider } from '#/testing/host-free-sandbox.ts'
-import { openTestDatabase } from '#/testing/test-database.ts'
 import {
   ROOMY_LIMITS,
   TEST_MAX_RUNNING_TURNS,
   TEST_STARTER
 } from '#/testing/test-doubles.ts'
-import { openWorkcell } from '#/workcell.ts'
-import type { Prebuild } from '#/workers/prebuilds.ts'
-import type { StepLimitsMs } from '#/workers/sandbox-setup.ts'
-import type { OnWorkerStart, WorkerTask } from '#/workers/workers.ts'
+import { openWorkcell } from '#/workcell/open-workcell.ts'
+import type { Prebuild } from '#/workers/sandbox/prebuilds.ts'
+import type { StepLimitsMs } from '#/workers/sandbox/setup-steps.ts'
+import type { OnWorkerStart, WorkerTask } from '#/workers/start/worker-task.ts'
 import {
   allowGit,
   bash,
@@ -386,16 +388,15 @@ export async function openWorkers(
 
   try {
     const workcell = await openWorkcell({
-      database,
-      migrateCommand: MIGRATE_COMMAND,
+      store: { database, migrateCommand: MIGRATE_COMMAND },
       logger: RECORDING_WORKER_LOGGER,
       models: {
         worker: model,
         subagent: subagentModel,
         compaction: compactionModel,
-        title: titleModel
+        title: titleModel,
+        pricing
       },
-      pricing,
       secrets: {
         ...SANDBOX_SECRETS,
         ...Object.fromEntries(
@@ -405,12 +406,15 @@ export async function openWorkers(
         )
       },
       sandboxes: {
-        [REPOSITORY]: { sandbox, stepLimitsMs, prebuild },
-        [SECOND_REPOSITORY]: { sandbox: secondSandbox }
-      },
-      sandboxProvider: {
-        destroy: testbed.hostFree.provider.destroy,
-        list: testbed.hostFree.list
+        provider: {
+          destroy: testbed.hostFree.provider.destroy,
+          list: testbed.hostFree.list
+        },
+        repositories: {
+          [REPOSITORY]: { sandbox, stepLimitsMs, prebuild },
+          [SECOND_REPOSITORY]: { sandbox: secondSandbox }
+        },
+        idleMs: idleSandboxMs
       },
       senders: {
         starterIds,
@@ -431,16 +435,17 @@ export async function openWorkers(
             skillServers: orchestratorSkillServers
           })
         : undefined,
-      gitIdentity: HOST_GIT_IDENTITY,
-      workerNames,
-      skills: { dirs: [testbed.skillDir], servers: skillServers, review },
-      defaultLimits: limits,
-      plugins: [holdSecondTurn, allowGit, ...plugins],
-      capacity: workerNames.length,
-      maxRunningTurns,
-      idleSandboxMs,
+      workers: {
+        names: workerNames,
+        gitIdentity: HOST_GIT_IDENTITY,
+        capacity: workerNames.length,
+        maxRunningTurns,
+        limits,
+        skills: { dirs: [testbed.skillDir], servers: skillServers, review },
+        plugins: [holdSecondTurn, allowGit, ...plugins],
+        onStart: onWorkerStart
+      },
       observability,
-      onWorkerStart,
       feedback,
       mcp: {
         tokens: Object.fromEntries(

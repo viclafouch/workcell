@@ -6,8 +6,11 @@ import {
 } from '@tanstack/ai-mcp/harness'
 import { mcpThreadOf, type IsStarter } from '#/host/allowed-senders.ts'
 import { StartRefusalError } from '#/host/start-refusal.ts'
-import { MCP_BOT_TOOLS, mcpInstructions } from '#/prompts/mcp-server.ts'
-import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
+import {
+  MCP_ORCHESTRATOR_TOOLS,
+  mcpInstructions
+} from '#/prompts/mcp-server.ts'
+import type { ViewWorkers } from '#/workers/view/worker-view-reader.ts'
 import { listedMcpTools } from './mcp-tools.ts'
 import { MCP_SERVER_IDENTITY } from './server-card.ts'
 import { workerTasks } from './worker-tasks.ts'
@@ -87,7 +90,7 @@ async function openMcpServer({
     harness: orchestrator.harness,
     name: MCP_SERVER_IDENTITY.name,
     version: MCP_SERVER_IDENTITY.version,
-    tools: MCP_BOT_TOOLS,
+    tools: MCP_ORCHESTRATOR_TOOLS,
     prefixNames: false,
     setup: consoleApp,
     scope: (caller) => {

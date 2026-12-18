@@ -171,6 +171,7 @@ export function linearServer({
       ...('app' in identity
         ? { fetch: identity.app.authorizedFetch }
         : { secretName: identity.secretName }),
+      trusted: true,
       tools: kept,
       allow: kept,
       plugins: [linearRules(rights)]

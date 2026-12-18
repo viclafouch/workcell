@@ -31,21 +31,21 @@ import {
 } from './fixture-datasets.ts'
 import { fixtureHistoryOf } from './fixture-history.ts'
 import {
-  BOT_FIXTURE_THREAD,
   FIXTURE_CAPACITY,
   FIXTURE_CHAT,
-  FIXTURE_FINISHED_DAYS,
+  FIXTURE_CODE_HOST_MARK,
   FIXTURE_DIFF,
   FIXTURE_FEEDBACK,
+  FIXTURE_FINISHED_DAYS,
   FIXTURE_PULL_REQUESTS,
   FIXTURE_QUEUE,
   FIXTURE_TICKETS,
-  FIXTURE_CODE_HOST_MARK,
   FIXTURE_TRACKER,
   FIXTURE_TRACKER_MARK,
   FIXTURE_WORKERS,
   LIVE_FIXTURE_THREAD,
-  MERGED_FIXTURE_THREAD
+  MERGED_FIXTURE_THREAD,
+  ORCHESTRATOR_FIXTURE_THREAD
 } from './fixtures.ts'
 import { STDERR_LOGGER } from './stderr-logger.ts'
 
@@ -102,9 +102,9 @@ const WORKER_TURN: FakeResponseStep[] = [
   })
 ]
 
-const BOT_THREAD_TITLE = 'What runs this morning'
+const ORCHESTRATOR_THREAD_TITLE = 'What runs this morning'
 
-const BOT_TURN: FakeResponseStep[] = [
+const ORCHESTRATOR_TURN: FakeResponseStep[] = [
   {
     text: 'Three workers run now. Bravo waits for your answer on a command it wants to run.'
   }
@@ -207,15 +207,15 @@ export const createFixtureContext = async (): Promise<ConsoleContext> => {
   })
   const workerModel = fakeText({ tokensPerSecond: TOKENS_PER_SECOND })
   workerModel.setResponses(WORKER_TURN.map(spendOnTheLiveThread))
-  const botModel = fakeText({ tokensPerSecond: TOKENS_PER_SECOND })
-  botModel.setResponses(BOT_TURN)
+  const orchestratorModel = fakeText({ tokensPerSecond: TOKENS_PER_SECOND })
+  orchestratorModel.setResponses(ORCHESTRATOR_TURN)
   const hostFree = await createHostFreeSandbox()
   const worker = defineTestWorker({ host, model: workerModel, hostFree })
   const titleModel = fakeText()
-  titleModel.setResponses([{ text: BOT_THREAD_TITLE }])
-  const bot = defineHarness({
-    name: 'workcell/bot-fixture',
-    adapter: botModel,
+  titleModel.setResponses([{ text: ORCHESTRATOR_THREAD_TITLE }])
+  const orchestrator = defineHarness({
+    name: 'workcell/orchestrator-fixture',
+    adapter: orchestratorModel,
     plugins: () => {
       return [title({ adapter: titleModel })]
     }
@@ -225,8 +225,8 @@ export const createFixtureContext = async (): Promise<ConsoleContext> => {
     user: TEST_STARTER
   })
   await workerSession.setPluginSetting({ key: 'mode', value: 'bypass' })
-  const botSession = await host.open(bot, {
-    threadId: BOT_FIXTURE_THREAD,
+  const orchestratorSession = await host.open(orchestrator, {
+    threadId: ORCHESTRATOR_FIXTURE_THREAD,
     user: TEST_STARTER
   })
   let turnStart: Promise<unknown> | null = null
@@ -241,14 +241,18 @@ export const createFixtureContext = async (): Promise<ConsoleContext> => {
       await turnStart
     }
   }
-  void botSession.send('What runs now?')
+  void orchestratorSession.send('What runs now?')
   const openAccess = { user: TEST_STARTER }
   const workerHandler = createHarnessHandler({
     host,
     harness: worker,
     openAccess
   })
-  const botHandler = createHarnessHandler({ host, harness: bot, openAccess })
+  const orchestratorHandler = createHarnessHandler({
+    host,
+    harness: orchestrator,
+    openAccess
+  })
 
   return {
     brand: { name: DEFAULT_BRAND_NAME },
@@ -260,8 +264,8 @@ export const createFixtureContext = async (): Promise<ConsoleContext> => {
 
         return workerHandler(request)
       },
-      bot: async (request) => {
-        return botHandler(request)
+      orchestrator: async (request) => {
+        return orchestratorHandler(request)
       }
     },
     workers: {

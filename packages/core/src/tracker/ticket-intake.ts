@@ -2,7 +2,8 @@ import { setTimeout } from 'node:timers/promises'
 import { startLoop } from '#/host/loop.ts'
 import { createLiveRows, withoutVirtualProps } from '#/live/live-rows.ts'
 import { wayInFact } from '#/prompts/orchestrator.ts'
-import { NoFreePlaceError, type WorkerTask } from '#/workers/workers.ts'
+import { NoFreePlaceError } from '#/workers/start/start-refusals.ts'
+import type { WorkerTask } from '#/workers/start/worker-task.ts'
 import {
   ticketsInLine,
   type IntegrationMark,

@@ -1,18 +1,16 @@
 import { LinearDocument, type AgentSession, type User } from '@linear/sdk'
+import { readAllPages, ticketApiOf } from '#/linear-api.ts'
+import type { LinearAppCredentials } from '#/linear-auth.ts'
+import { openLinear, type LinearConnection } from '#/linear-connection.ts'
 import {
   linearTicketOf,
-  openLinear,
-  readAllPages,
   STARTED_STATE,
-  ticketApiOf,
   TICKET_FIELDS,
   TICKETS_PER_PAGE,
   type LabelledTicketNode,
-  type LinearConnection,
   type LinearTicket,
   type Page
-} from '#/linear-api.ts'
-import type { LinearAppCredentials } from '#/linear-auth.ts'
+} from '#/linear-queries.ts'
 
 const { AgentActivityType, AgentSessionStatus } = LinearDocument
 

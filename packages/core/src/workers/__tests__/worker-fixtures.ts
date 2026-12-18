@@ -31,8 +31,8 @@ import { budgetEndOfChunk } from '#/budget/budget.ts'
 import type { BudgetLimits } from '#/budget/limits.ts'
 import { createModelPricing } from '#/budget/pricing.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
-import type { WorkerChange } from '#/workers/live-workers.ts'
-import type { WorkerTask } from '#/workers/workers.ts'
+import type { WorkerTask } from '#/workers/start/worker-task.ts'
+import type { WorkerChange } from '#/workers/view/live-workers.ts'
 
 function runGit(args: string[]) {
   execFileSync('git', args)

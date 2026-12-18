@@ -18,7 +18,7 @@ const refuseRequest = async () => {
 export const HOSTLESS_CONTEXT: ConsoleContext = {
   brand: { name: DEFAULT_BRAND_NAME },
   logger: STDERR_LOGGER,
-  harness: { worker: refuseRequest, bot: refuseRequest },
+  harness: { worker: refuseRequest, orchestrator: refuseRequest },
   workers: {
     capacity: 0,
     finishedDays: 0,

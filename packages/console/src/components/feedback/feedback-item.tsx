@@ -113,7 +113,7 @@ export const FeedbackItem = ({
               params={{ threadId: report.threadId }}
               className={LINK_CLASS}
             >
-              {report.agent ?? 'the bot'}
+              {report.agent ?? 'the orchestrator'}
             </Link>
           )}
         </ItemFooter>

@@ -2,7 +2,7 @@
   "name": "@workcell/core",
   "version": "0.1.0",
   "private": true,
-  "description": "The host, the worker engine, the budget, the Postgres stores and the sandbox lifecycle.",
+  "description": "The agents: the orchestrator, the worker engine, the budget, the skills, the events and the MCP server.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -18,9 +18,6 @@
     "./live": "./src/live/live-rows.ts",
     "./client": "./src/client.ts",
     "./testing": "./src/testing/index.ts",
-    "./fail-on-console": "./src/testing/fail-on-console.ts",
-    "./postgres-global-setup": "./src/testing/postgres-global-setup.ts",
-    "./vitest-config": "./src/testing/vitest-config.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -28,22 +25,15 @@
     "lint:fix": "oxlint --fix",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:changed": "vitest run --changed",
-    "db:migration:create": "node-pg-migrate create --migrations-dir src/store/migrations --migration-file-language sql"
+    "test:changed": "vitest run --changed"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "catalog:",
     "@modelcontextprotocol/ext-tasks": "catalog:",
     "@modelcontextprotocol/server": "catalog:",
-    "@peculiar/x509": "catalog:",
     "@tanstack/pacer": "catalog:",
     "croner": "catalog:",
-    "dockerode": "catalog:",
-    "node-pg-migrate": "catalog:",
-    "pg": "catalog:",
-    "read-tls-client-hello": "catalog:",
-    "reflect-metadata": "catalog:",
-    "undici": "catalog:"
+    "srvx": "catalog:"
   },
   "devDependencies": {
     "@opentelemetry/api": "catalog:",
@@ -57,16 +47,14 @@
     "@tanstack/ai-mcp": "catalog:",
     "@tanstack/ai-persistence": "catalog:",
     "@tanstack/ai-sandbox": "catalog:",
-    "@tanstack/ai-sandbox-docker": "catalog:",
     "@tanstack/ai-sandbox-local-process": "catalog:",
     "@tanstack/ai-skills": "catalog:",
     "@tanstack/db": "catalog:",
     "@tanstack/store": "catalog:",
-    "@testcontainers/postgresql": "catalog:",
-    "@types/dockerode": "catalog:",
     "@types/node": "catalog:",
-    "@types/pg": "catalog:",
     "@workcell/oxlint-config": "workspace:*",
+    "@workcell/postgres": "workspace:*",
+    "@workcell/vitest-config": "workspace:*",
     "eslint-plugin-turbo": "catalog:",
     "msw": "catalog:",
     "oxlint": "catalog:",
@@ -83,10 +71,10 @@
     "@tanstack/ai-mcp": "catalog:",
     "@tanstack/ai-persistence": "catalog:",
     "@tanstack/ai-sandbox": "catalog:",
-    "@tanstack/ai-sandbox-docker": "catalog:",
     "@tanstack/ai-skills": "catalog:",
     "@tanstack/db": "catalog:",
     "@tanstack/store": "catalog:",
+    "@workcell/postgres": "workspace:*",
     "zod": "catalog:"
   }
 }

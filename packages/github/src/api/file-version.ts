@@ -5,24 +5,24 @@ type GithubFileVersionParams = {
   repository: string
   ref: string
   path: string
-  signal?: AbortSignal
 }
 
-export async function githubFileVersion({
+export function githubFileVersion({
   octokit,
   repository,
   ref,
-  path,
-  signal
+  path
 }: GithubFileVersionParams) {
-  const { data } = await octokit.request(
-    'GET /repos/{owner}/{repo}/contents/{path}',
-    { ...splitRepository(repository), path, ref, request: { signal } }
-  )
+  return async (signal?: AbortSignal) => {
+    const { data } = await octokit.request(
+      'GET /repos/{owner}/{repo}/contents/{path}',
+      { ...splitRepository(repository), path, ref, request: { signal } }
+    )
 
-  if (Array.isArray(data)) {
-    throw new TypeError(`${path} of ${repository} on ${ref} is a folder.`)
+    if (Array.isArray(data)) {
+      throw new TypeError(`${path} of ${repository} on ${ref} is a folder.`)
+    }
+
+    return data.sha
   }
-
-  return data.sha
 }

@@ -1,4 +1,4 @@
-import { defineConfig, type OxlintOverride } from 'oxlint'
+import { defineConfig } from 'oxlint'
 import { workcellLint } from '@workcell/oxlint-config'
 
 const ROOT_LOGGER_PATH = {
@@ -28,18 +28,6 @@ const LOCAL_SANDBOX_PATH = {
     'Take a sandbox from createHostFreeProvider() or createHostFreeSandbox() of src/testing/host-free-sandbox.ts. Its HOME holds no login of the host, so a command that a rule lets through never reaches GitHub.'
 }
 
-const DATABASE_DRIVER_PATH = {
-  name: 'pg',
-  message:
-    'Take the database from openDatabase() of src/store/database.ts. It retries the connection after a cold start of a serverless Postgres, and logs a failed query with no parameter.'
-}
-
-const MIGRATION_TOOL_PATH = {
-  name: 'node-pg-migrate',
-  message:
-    'Take migrateDatabase() of src/store/migrate-database.ts. It applies the migrations on the direct URL, in one transaction.'
-}
-
 const SHARED_RETRYER_PATH = {
   name: '@tanstack/pacer',
   importNames: ['asyncRetry'],
@@ -58,25 +46,16 @@ const MEMORY_PERSISTENCE_PATH = {
   name: '@tanstack/ai-persistence',
   importNames: ['memoryPersistence', 'memoryLogStore'],
   message:
-    'A memory store loses every thread on a restart. Take createHarnessPersistence() of src/store/harness-persistence.ts. A test can use memoryPersistence().'
-}
-
-const POSTGRES_CONTAINER_PATH = {
-  name: '@testcontainers/postgresql',
-  message:
-    'Take a database from createMigratedDatabase() or createDatabase() of src/testing/test-database.ts. The global setup starts one Postgres container for the whole test run.'
+    'A memory store loses every thread on a restart. Take createHarnessPersistence() of @workcell/postgres. A test can use memoryPersistence().'
 }
 
 const RESTRICTED_IMPORT_PATHS = [
   ROOT_LOGGER_PATH,
   ...MODEL_PROVIDER_PATHS,
   LOCAL_SANDBOX_PATH,
-  DATABASE_DRIVER_PATH,
-  MIGRATION_TOOL_PATH,
   SHARED_RETRYER_PATH,
   SHARED_RESULT_LIMITER_PATH,
-  MEMORY_PERSISTENCE_PATH,
-  POSTGRES_CONTAINER_PATH
+  MEMORY_PERSISTENCE_PATH
 ]
 
 type RestrictedImportsRule = [
@@ -101,57 +80,16 @@ function restrictImportsExcept(
   ]
 }
 
-const FOUR_ARGUMENT_SET_IF_OF_TANSTACK_METADATA_STORE = {
-  files: ['src/store/metadata-store.ts'],
-  rules: {
-    'max-params': 'off'
-  }
-} satisfies OxlintOverride
-
-const REFLECT_POLYFILL_THAT_THE_CERTIFICATE_LIBRARY_NEEDS = {
-  files: ['src/sandbox/egress/egress-certificates.ts'],
-  rules: {
-    'import/no-unassigned-import': ['error', { allow: ['reflect-metadata'] }]
-  }
-} satisfies OxlintOverride
-
-const VITEST_PROVIDED_CONTEXT_MERGES_ONLY_AS_AN_INTERFACE = {
-  files: ['src/testing/test-database.ts'],
-  rules: {
-    '@typescript-eslint/consistent-type-definitions': 'off'
-  }
-} satisfies OxlintOverride
-
 export default defineConfig({
   extends: [workcellLint],
   rules: {
     'no-restricted-imports': restrictImportsExcept()
   },
   overrides: [
-    FOUR_ARGUMENT_SET_IF_OF_TANSTACK_METADATA_STORE,
-    REFLECT_POLYFILL_THAT_THE_CERTIFICATE_LIBRARY_NEEDS,
-    VITEST_PROVIDED_CONTEXT_MERGES_ONLY_AS_AN_INTERFACE,
-    {
-      files: ['src/testing/fail-on-console.ts'],
-      plugins: ['vitest'],
-      rules: {
-        'vitest/require-top-level-describe': 'off',
-        'vitest/require-hook': 'off'
-      }
-    },
     {
       files: ['src/**/*.test.ts'],
       plugins: ['vitest'],
       rules: {
-        'vitest/require-hook': [
-          'error',
-          {
-            allowedFunctionCalls: [
-              'runPersistenceConformance',
-              'runSandboxInstanceStoreConformance'
-            ]
-          }
-        ],
         'no-restricted-imports': restrictImportsExcept(MEMORY_PERSISTENCE_PATH)
       }
     },
@@ -165,24 +103,6 @@ export default defineConfig({
       files: ['src/testing/tool-call.ts', 'src/testing/library-question.ts'],
       rules: {
         'no-restricted-imports': restrictImportsExcept(MEMORY_PERSISTENCE_PATH)
-      }
-    },
-    {
-      files: ['src/store/database.ts'],
-      rules: {
-        'no-restricted-imports': restrictImportsExcept(DATABASE_DRIVER_PATH)
-      }
-    },
-    {
-      files: ['src/testing/postgres-global-setup.ts'],
-      rules: {
-        'no-restricted-imports': restrictImportsExcept(POSTGRES_CONTAINER_PATH)
-      }
-    },
-    {
-      files: ['src/store/migrate-database.ts'],
-      rules: {
-        'no-restricted-imports': restrictImportsExcept(MIGRATION_TOOL_PATH)
       }
     }
   ]

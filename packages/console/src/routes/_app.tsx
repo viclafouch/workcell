@@ -6,30 +6,30 @@ import { AppSidebar } from '#/components/shell/app-sidebar.tsx'
 import { SidebarInset, SidebarProvider } from '#/components/ui/sidebar.tsx'
 import { TooltipProvider } from '#/components/ui/tooltip.tsx'
 import { DEFAULT_BRAND_NAME, pageTitleOf } from '#/constants/brand.ts'
-import { useBotStatus } from '#/hooks/use-host-status.ts'
+import { useOrchestratorStatus } from '#/hooks/use-host-status.ts'
 import { useListsFollowTheBoard } from '#/hooks/use-lists-follow-the-board.ts'
 import { readIsSidebarOpen } from '#/lib/sidebar-state.ts'
-import { getHasBotQueryOpts } from '#/queries/bot-threads.ts'
 import { getBrandQueryOpts } from '#/queries/brand.ts'
 import { getChatMarksQueryOpts } from '#/queries/chat.ts'
 import { getIntegrationMarksQueryOpts } from '#/queries/marks.ts'
+import { getHasOrchestratorQueryOpts } from '#/queries/orchestrator-threads.ts'
 
 const TOOLTIP_DELAY_MS = 400
 
-const BotHostEvents = () => {
-  useBotStatus()
+const OrchestratorHostEvents = () => {
+  useOrchestratorStatus()
 
   return null
 }
 
 const AppLayout = () => {
   const brand = Route.useLoaderData()
-  const hasBotQuery = useSuspenseQuery(getHasBotQueryOpts())
+  const hasOrchestratorQuery = useSuspenseQuery(getHasOrchestratorQueryOpts())
   useListsFollowTheBoard()
 
   return (
     <TooltipProvider delay={TOOLTIP_DELAY_MS}>
-      {hasBotQuery.data ? <BotHostEvents /> : null}
+      {hasOrchestratorQuery.data ? <OrchestratorHostEvents /> : null}
       <SidebarProvider defaultOpen={readIsSidebarOpen()}>
         <AppSidebar brand={brand} />
         <SidebarInset id="main-content" className="@container/main min-w-0">
@@ -47,7 +47,7 @@ export const Route = createFileRoute('/_app')({
       context.queryClient.query(getBrandQueryOpts()),
       context.queryClient.query(getChatMarksQueryOpts()),
       context.queryClient.query(getIntegrationMarksQueryOpts()),
-      context.queryClient.query(getHasBotQueryOpts())
+      context.queryClient.query(getHasOrchestratorQueryOpts())
     ])
 
     return brand

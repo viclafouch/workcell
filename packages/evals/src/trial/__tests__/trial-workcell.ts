@@ -7,12 +7,18 @@ import { fakeText, type FakeResponseStep } from '@tanstack/ai/testing'
 import { createModelPricing, openWorkcell } from '@workcell/core'
 import {
   createHostFreeSandbox,
-  openTestDatabase,
   SILENT_HOST_LOGGER,
   TEST_STARTER
 } from '@workcell/core/testing'
+import { openTestDatabase } from '@workcell/postgres/testing'
 import type { EvalCase } from '#/cases/eval-case.ts'
 import type { OpenTrialWorkcell } from '#/trial/worker-harness.ts'
+
+const SILENT_LOGGER = {
+  child: () => {
+    return SILENT_HOST_LOGGER
+  }
+}
 
 const TRIAL_REPOSITORY = 'acme/app'
 
@@ -21,12 +27,6 @@ const ROOMY_LIMITS = { maxCostUsd: 100 }
 const FREE_PRICING = createModelPricing({
   'fake-model': { input: 0, output: 0 }
 })
-
-const SILENT_LOGGER = {
-  child: () => {
-    return SILENT_HOST_LOGGER
-  }
-}
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
@@ -92,16 +92,16 @@ export async function openTrialTestbed(databaseUrl: string) {
       model.setResponses(responses)
       const database = openTestDatabase(databaseUrl)
       const workcell = await openWorkcell({
-        database,
-        migrateCommand: 'pnpm db:migrate',
+        store: { database, migrateCommand: 'pnpm db:migrate' },
         logger: SILENT_LOGGER,
-        models: { worker: model, compaction: model },
-        pricing: FREE_PRICING,
+        models: { worker: model, compaction: model, pricing: FREE_PRICING },
         secrets: {},
-        sandboxes,
-        sandboxProvider: {
-          destroy: hostFree.provider.destroy,
-          list: hostFree.list
+        sandboxes: {
+          provider: {
+            destroy: hostFree.provider.destroy,
+            list: hostFree.list
+          },
+          repositories: sandboxes
         },
         senders: {
           starterIds: [TEST_STARTER.id],
@@ -109,18 +109,20 @@ export async function openTrialTestbed(databaseUrl: string) {
             return false
           }
         },
-        gitIdentity: {
-          name: 'Host Developer',
-          email: 'host@example.com',
-          coAuthorEmail: 'noreply@example.com'
-        },
-        workerNames: ['Alpha'],
-        skills: { dirs: [] },
-        defaultLimits: ROOMY_LIMITS,
-        plugins,
-        permissionMode,
-        capacity: 1,
-        maxRunningTurns: 2
+        workers: {
+          names: ['Alpha'],
+          gitIdentity: {
+            name: 'Host Developer',
+            email: 'host@example.com',
+            coAuthorEmail: 'noreply@example.com'
+          },
+          capacity: 1,
+          maxRunningTurns: 2,
+          limits: ROOMY_LIMITS,
+          skills: { dirs: [] },
+          plugins,
+          permissionMode
+        }
       })
 
       return {

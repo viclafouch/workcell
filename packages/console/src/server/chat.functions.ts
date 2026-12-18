@@ -24,15 +24,20 @@ const chatOfThread = ({ chats }: ConsoleContext, threadId: string) => {
 export const getChatMarks = createServerFn({ method: 'GET' }).handler(
   async ({ context }) => {
     return Promise.all(
-      (context.chats ?? []).map(async ({ adapter, name, iconUrl, bot }) => {
-        const person = await bot?.().catch((error: unknown) => {
-          context.logger.error({ error, adapter }, 'The chat gave no bot.')
+      (context.chats ?? []).map(
+        async ({ adapter, name, iconUrl, orchestrator }) => {
+          const person = await orchestrator?.().catch((error: unknown) => {
+            context.logger.error(
+              { error, adapter },
+              'The chat gave no orchestrator.'
+            )
 
-          return null
-        })
+            return null
+          })
 
-        return { adapter, name, iconUrl, bot: person ?? null }
-      })
+          return { adapter, name, iconUrl, orchestrator: person ?? null }
+        }
+      )
     )
   }
 )

@@ -6,14 +6,9 @@ import {
   type AgentLoopStrategy,
   type ChatMiddleware,
   type ChatMiddlewareContext,
-  type StreamChunk,
-  type TokenUsage
+  type StreamChunk
 } from '@tanstack/ai'
-import {
-  definePlugin,
-  type HarnessRunContext,
-  type SessionUsage
-} from '@tanstack/ai-harness'
+import { definePlugin, type HarnessRunContext } from '@tanstack/ai-harness'
 import { formatTodos, type usage } from '@tanstack/ai-harness/plugins'
 import { SummaryMiddleware } from '#/host/durable-compaction.ts'
 import { budgetAnswerPrompt } from '#/prompts/worker.ts'
@@ -21,8 +16,7 @@ import { activityContentOf } from '#/session/activities.ts'
 import { agentMetadataSchema, type AgentMetadata } from '#/session/metadata.ts'
 import { todosOf } from '#/session/todo-list.ts'
 import { EntrySkillLimits, type BudgetLimits } from './limits.ts'
-
-const BUDGET_PLUGIN = 'workcell/worker-budget'
+import { BUDGET_PLUGIN, NOTHING_SPENT, type ModelPricing } from './spending.ts'
 
 const budgetEndSchema = z.object({ message: z.string() })
 
@@ -37,24 +31,7 @@ export function budgetEndOfChunk(chunk: StreamChunk) {
   ).data?.message
 }
 
-type UsagePluginOptions = NonNullable<Parameters<typeof usage>[0]>
-
-export type ModelPricing = {
-  requirePrices: (modelIds: readonly string[]) => void
-  costOfCall: (modelId: string, usage: TokenUsage) => number
-  costOfUsage: (usage: SessionUsage) => number
-  modelCost: NonNullable<UsagePluginOptions['model']>
-}
-
-export type TaskBudget = {
-  pricing: Pick<ModelPricing, 'costOfUsage'>
-  defaultLimits: BudgetLimits
-}
-
-export type TaskSpending = {
-  usage: SessionUsage
-  plugins: Record<string, unknown>
-}
+export type UsagePluginOptions = NonNullable<Parameters<typeof usage>[0]>
 
 type StopFacts = {
   agent: string
@@ -62,41 +39,6 @@ type StopFacts = {
   capUsd: number
   modelCalls: number
   maxCostUsd: number
-}
-
-const budgetStateSchema = z.object({
-  spentAtLastAnswerUsd: z.number(),
-  summaryUsd: z.number(),
-  summaryCalls: z.number(),
-  capUsd: z.number().optional()
-})
-
-type BudgetState = z.infer<typeof budgetStateSchema>
-
-const NOTHING_SPENT: BudgetState = {
-  spentAtLastAnswerUsd: 0,
-  summaryUsd: 0,
-  summaryCalls: 0
-}
-
-function budgetStateOf(plugins: Record<string, unknown>) {
-  return budgetStateSchema.safeParse(plugins[BUDGET_PLUGIN]).data
-}
-
-export function capUsdOf(
-  plugins: Record<string, unknown>,
-  limits: BudgetLimits
-) {
-  const state = budgetStateOf(plugins)
-
-  return state?.capUsd ?? (state?.spentAtLastAnswerUsd ?? 0) + limits.maxCostUsd
-}
-
-export function spentUsdOf(
-  pricing: Pick<ModelPricing, 'costOfUsage'>,
-  { usage, plugins }: TaskSpending
-) {
-  return pricing.costOfUsage(usage) + (budgetStateOf(plugins)?.summaryUsd ?? 0)
 }
 
 function dollars(amount: number) {

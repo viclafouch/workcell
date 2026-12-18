@@ -36,6 +36,7 @@
     "@workcell/chat": "workspace:*",
     "@workcell/core": "workspace:*",
     "@workcell/oxlint-config": "workspace:*",
+    "@workcell/vitest-config": "workspace:*",
     "chat": "catalog:",
     "eslint-plugin-turbo": "catalog:",
     "msw": "catalog:",

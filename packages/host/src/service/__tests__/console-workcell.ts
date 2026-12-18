@@ -52,7 +52,10 @@ export async function testConsoleWorkcell({
     persistence: memoryPersistence(),
     access: workcellAccess({ starterIds: [] })
   })
-  const harness = defineHarness({ name: 'test/bot', adapter: fakeText() })
+  const harness = defineHarness({
+    name: 'test/orchestrator',
+    adapter: fakeText()
+  })
   const workcell: ConsoleWorkcell = {
     host,
     harness,

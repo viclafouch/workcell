@@ -1,40 +1,43 @@
 import type { HarnessMcpServerOptions } from '@tanstack/ai-mcp/harness'
 import { TOOL_ERROR_CODES } from '#/host/failure-codes.ts'
 import { CONSOLE_TOOL_NAMES } from '#/mcp-server/console-tool-names.ts'
-import { BOT_TOOL_NAMES, STARTER_ONLY_TOOLS } from '#/mcp-server/mcp-tools.ts'
+import {
+  ORCHESTRATOR_TOOL_NAMES,
+  STARTER_ONLY_TOOLS
+} from '#/mcp-server/mcp-tools.ts'
 import {
   ANSWER_WORKER,
   LIST_WORKERS,
   MESSAGE_WORKER,
   START_WORKER,
   STOP_WORKER
-} from '#/orchestrator/worker-tools.ts'
+} from '#/orchestrator/worker-tool-names.ts'
 
-export const MCP_BOT_TOOLS = {
+export const MCP_ORCHESTRATOR_TOOLS = {
   chat: {
-    name: BOT_TOOL_NAMES.chat,
-    title: 'Ask the bot',
+    name: ORCHESTRATOR_TOOL_NAMES.chat,
+    title: 'Ask the orchestrator',
     description:
-      'Ask the bot of the project about its code or its work, and wait for its answer. A message sent while it answers waits its turn. It writes to the bot only, never to a worker.'
+      'Ask the orchestrator of the project about its code or its work, and wait for its answer. A message sent while it answers waits its turn. It writes to the orchestrator only, never to a worker.'
   },
   resolve: {
-    name: BOT_TOOL_NAMES.resolve,
-    title: 'Answer the bot',
+    name: ORCHESTRATOR_TOOL_NAMES.resolve,
+    title: 'Answer the orchestrator',
     annotations: { destructiveHint: true },
     description:
-      'Answer what the bot waits on, one decision per wait by its waitId: approved for an approval, payload for any other kind. It answers the bot only, never a worker.'
+      'Answer what the orchestrator waits on, one decision per wait by its waitId: approved for an approval, payload for any other kind. It answers the orchestrator only, never a worker.'
   },
   status: {
-    name: BOT_TOOL_NAMES.status,
-    title: 'Show what the bot does',
+    name: ORCHESTRATOR_TOOL_NAMES.status,
+    title: 'Show what the orchestrator does',
     description:
-      'Show what the bot does now in your conversation: its status, its open waits and its queued messages. It shows the bot only, not the workers.'
+      'Show what the orchestrator does now in your conversation: its status, its open waits and its queued messages. It shows the orchestrator only, not the workers.'
   },
   cancel: {
-    name: BOT_TOOL_NAMES.cancel,
-    title: 'Stop the bot',
+    name: ORCHESTRATOR_TOOL_NAMES.cancel,
+    title: 'Stop the orchestrator',
     description:
-      'Stop the running answer of the bot in your conversation. The conversation stays, and a new message starts it again. It stops the bot only, never a worker.',
+      'Stop the running answer of the orchestrator in your conversation. The conversation stays, and a new message starts it again. It stops the orchestrator only, never a worker.',
     annotations: { destructiveHint: false }
   },
   steer: false,
@@ -44,22 +47,25 @@ export const MCP_BOT_TOOLS = {
 } satisfies HarnessMcpServerOptions['tools']
 
 const INTRO =
-  'This server drives the coding agents of a project: a bot that answers on its code and its work, and workers that each take one task to a merged pull request in a sandbox of their own.'
+  'This server drives the coding agents of a project: an orchestrator that answers on its code and its work, and workers that each take one task to a merged pull request in a sandbox of their own.'
 
 const TOOL_LINES = new Map<string, string>([
   [
-    BOT_TOOL_NAMES.chat,
-    'ask_bot asks the bot about the code or the work, in a conversation of your own.'
+    ORCHESTRATOR_TOOL_NAMES.chat,
+    'ask_orchestrator asks the orchestrator about the code or the work, in a conversation of your own.'
   ],
   [
-    BOT_TOOL_NAMES.resolve,
-    'answer_bot answers what the bot waits on, by the waitId its answer gives.'
+    ORCHESTRATOR_TOOL_NAMES.resolve,
+    'answer_orchestrator answers what the orchestrator waits on, by the waitId its answer gives.'
   ],
   [
-    BOT_TOOL_NAMES.status,
-    'get_bot_status shows what the bot does now and what it waits on.'
+    ORCHESTRATOR_TOOL_NAMES.status,
+    'get_orchestrator_status shows what the orchestrator does now and what it waits on.'
   ],
-  [BOT_TOOL_NAMES.cancel, 'stop_bot stops the running answer of the bot.'],
+  [
+    ORCHESTRATOR_TOOL_NAMES.cancel,
+    'stop_orchestrator stops the running answer of the orchestrator.'
+  ],
   [
     LIST_WORKERS,
     'list_workers shows what runs: the live workers with their open waits, the queue and the free places.'

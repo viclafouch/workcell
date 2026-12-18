@@ -5,12 +5,12 @@ import {
   type QueryClient
 } from '@tanstack/react-query'
 import { createHostClient } from '#/lib/harness.ts'
-import { BOT_THREADS_QUERY_KEY } from './bot-threads.ts'
 import { CHAT_THREADS_QUERY_KEY } from './chat.ts'
 import { FEEDBACK_QUERY_KEY } from './feedback.ts'
+import { ORCHESTRATOR_THREADS_QUERY_KEY } from './orchestrator-threads.ts'
 
 const REFRESHED_LISTS = [
-  BOT_THREADS_QUERY_KEY,
+  ORCHESTRATOR_THREADS_QUERY_KEY,
   FEEDBACK_QUERY_KEY,
   CHAT_THREADS_QUERY_KEY
 ]
@@ -57,14 +57,17 @@ const withEvent = (status: HostStatus, event: HostEvent): HostStatus => {
   return status
 }
 
-type BotEventsParams = {
+type OrchestratorEventsParams = {
   signal: AbortSignal
   client: QueryClient
 }
 
-async function* botEventsWhileOpen({ signal, client }: BotEventsParams) {
+async function* orchestratorEventsWhileOpen({
+  signal,
+  client
+}: OrchestratorEventsParams) {
   let hasOpened = false
-  const hostClient = createHostClient('bot', {
+  const hostClient = createHostClient('orchestrator', {
     onOpen: () => {
       if (hasOpened) {
         refreshLists(client)
@@ -87,12 +90,12 @@ async function* botEventsWhileOpen({ signal, client }: BotEventsParams) {
   }
 }
 
-export const getBotStatusQueryOpts = () => {
+export const getOrchestratorStatusQueryOpts = () => {
   return queryOptions({
-    queryKey: ['host-status', 'bot'],
+    queryKey: ['host-status', 'orchestrator'],
     queryFn: streamedQuery({
       streamFn: ({ signal, client }) => {
-        return botEventsWhileOpen({ signal, client })
+        return orchestratorEventsWhileOpen({ signal, client })
       },
       reducer: withEvent,
       initialValue: new Map<string, ThreadStatus>()

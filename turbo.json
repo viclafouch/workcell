@@ -8,7 +8,6 @@
   "futureFlags": {
     "affectedUsingTaskInputs": true,
     "githubActionsRemoteBaseRefFallback": true,
-    "filterUsingTasks": true,
     "strictTaskEntrypointSelection": true,
     "watchUsingTaskInputs": true
   },
@@ -61,7 +60,8 @@
         "*.ts",
         "scripts/**",
         "package.json",
-        "packages/oxlint-config/**"
+        "packages/oxlint-config/**",
+        "packages/vitest-config/**"
       ]
     },
     "//#lint:fix:root": {

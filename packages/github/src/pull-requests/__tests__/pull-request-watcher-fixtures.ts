@@ -16,17 +16,15 @@ import {
   refuseInvalidQuery,
   testOctokit
 } from '#/api/__tests__/test-octokit.ts'
-import {
-  createGithubApi,
-  type Author,
-  type StatusContext,
-  type WatchedPullRequest
-} from '#/api/github-api.ts'
-import type { ReviewGate } from '#/pull-requests/pull-request-events.ts'
-import {
-  createPullRequestWatcher,
-  type WatchedWorker
-} from '#/pull-requests/pull-request-watcher.ts'
+import { createGithubApi } from '#/api/github-api.ts'
+import type {
+  Author,
+  StatusContext,
+  WatchedPullRequest
+} from '#/api/watch-query.ts'
+import { createPullRequestWatcher } from '#/pull-requests/pull-request-watcher.ts'
+import type { ReviewGate } from '#/pull-requests/red-checks.ts'
+import type { WatchedWorker } from '#/pull-requests/watched-worker.ts'
 
 export const GITHUB_TOKEN = 'github_pat_watch_test_token'
 

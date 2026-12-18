@@ -35,6 +35,7 @@
     "@types/node": "catalog:",
     "@workcell/core": "workspace:*",
     "@workcell/oxlint-config": "workspace:*",
+    "@workcell/vitest-config": "workspace:*",
     "eslint-plugin-turbo": "catalog:",
     "msw": "catalog:",
     "oxlint": "catalog:",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { capUsdOf } from '#/budget/budget.ts'
+import { capUsdOf } from '#/budget/spending.ts'
 
 const BUDGET_PLUGIN = 'workcell/worker-budget'
 

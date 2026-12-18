@@ -6,8 +6,8 @@ import {
   createRootRouteWithContext,
   HeadContent,
   Outlet,
-  Scripts,
-  ScriptOnce
+  ScriptOnce,
+  Scripts
 } from '@tanstack/react-router'
 import { FixtureDatasetToggle } from '#/components/dev/fixture-dataset-toggle.tsx'
 import { DEFAULT_BRAND_NAME, pageTitleOf } from '#/constants/brand.ts'
@@ -73,7 +73,8 @@ export const Route = createRootRouteWithContext<{
         { name: 'robots', content: 'noindex, nofollow' },
         {
           name: 'description',
-          content: 'What the workers and the bot of this project do right now.'
+          content:
+            'What the workers and the orchestrator of this project do right now.'
         },
         { title: pageTitleOf(DEFAULT_BRAND_NAME) }
       ],

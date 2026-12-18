@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { StatusContext, WatchedPullRequest } from '#/api/github-api.ts'
+import type { StatusContext, WatchedPullRequest } from '#/api/watch-query.ts'
 import type { PullRequestLines } from '#/prompts/github.ts'
 import type { HostMerge } from '#/pull-requests/merge-metadata.ts'
-import {
-  pullRequestEvents,
-  type ReviewGate
-} from '#/pull-requests/pull-request-events.ts'
+import { pullRequestEvents } from '#/pull-requests/pull-request-events.ts'
+import type { ReviewGate } from '#/pull-requests/red-checks.ts'
 
 const REPOSITORY = 'acme/app'
 

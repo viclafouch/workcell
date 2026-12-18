@@ -1,7 +1,7 @@
 import type { NewIntervention } from '@workcell/core'
-import type { Author, WatchedPullRequest } from '#/api/github-api.ts'
+import type { Author, WatchedPullRequest } from '#/api/watch-query.ts'
 import type { HostMerge } from './merge-metadata.ts'
-import type { EventOf } from './pull-request-events.ts'
+import type { EventOf } from './pull-request-event.ts'
 import { isAPerson } from './pull-request-people.ts'
 import { isMergedByHand, isWorkerCommit } from './until-a-github-app.ts'
 

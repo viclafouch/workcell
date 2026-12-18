@@ -1,8 +1,13 @@
 import type { SessionIndexEntry } from '@tanstack/ai-persistence'
-import type { Database } from '#/store/database.ts'
-import { createPostgresSessionIndexStore } from '#/store/session-index-store.ts'
+import {
+  createPostgresSessionIndexStore,
+  type Database
+} from '@workcell/postgres'
+import {
+  listedWorkerOf,
+  type ListedWorker
+} from '#/workers/view/live-workers.ts'
 import { WORKER_HARNESS_NAME } from './harness.ts'
-import { listedWorkerOf, type ListedWorker } from './live-workers.ts'
 
 const RESET_MARK = ':reset-'
 

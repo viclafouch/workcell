@@ -6,8 +6,8 @@ import {
   mediaPart,
   mimeTypeOf
 } from '@tanstack/ai-harness/media'
+import type { LogLine } from '#/host/mcp-server-log.ts'
 import { MESSAGE_FILES_TEXT } from '#/prompts/message-files.ts'
-import type { LogLine } from '#/store/database.ts'
 
 const DEFAULT_MAX_BYTES = 5_242_880
 

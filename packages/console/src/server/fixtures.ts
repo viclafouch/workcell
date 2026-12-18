@@ -9,7 +9,7 @@ import type { ChatPerson, ConsoleChat } from './console-context.ts'
 
 export const LIVE_FIXTURE_THREAD = 'worker-alpha-login-redirect'
 
-export const BOT_FIXTURE_THREAD = 'bot-standup'
+export const ORCHESTRATOR_FIXTURE_THREAD = 'orchestrator-standup'
 
 export const MERGED_FIXTURE_THREAD = 'worker-delta-dark-mode'
 
@@ -63,7 +63,7 @@ export const FIXTURE_WORKERS: WorkerView[] = [
     repository: 'acme/web',
     topic: 'ENG-128',
     subject: 'ENG-128',
-    originThreadId: BOT_FIXTURE_THREAD,
+    originThreadId: ORCHESTRATOR_FIXTURE_THREAD,
     lastActiveAt: agoInMs(FEEDBACK_AGE),
     phase: 'tool',
     command: 'pnpm vitest run src/auth',

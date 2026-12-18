@@ -572,6 +572,12 @@ importers:
       '@workcell/oxlint-config':
         specifier: workspace:*
         version: link:../oxlint-config
+      '@workcell/postgres':
+        specifier: workspace:*
+        version: link:../postgres
+      '@workcell/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
       chat:
         specifier: 'catalog:'
         version: 4.45.0(zod@4.6.7)
@@ -630,6 +636,9 @@ importers:
       '@workcell/oxlint-config':
         specifier: workspace:*
         version: link:../oxlint-config
+      '@workcell/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
       chat:
         specifier: 'catalog:'
         version: 4.45.0(zod@4.6.7)
@@ -838,33 +847,15 @@ importers:
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
-      '@peculiar/x509':
-        specifier: 'catalog:'
-        version: 3.1.0(@peculiar/asn1-schema@3.1.0(asn1js@4.1.0))(asn1js@4.1.0)
       '@tanstack/pacer':
         specifier: 'catalog:'
         version: 0.23.1
       croner:
         specifier: 'catalog:'
         version: 11.1.0
-      dockerode:
+      srvx:
         specifier: 'catalog:'
-        version: 5.0.1
-      node-pg-migrate:
-        specifier: 'catalog:'
-        version: 9.0.0(@types/pg@8.23.1)(pg@8.23.1)
-      pg:
-        specifier: 'catalog:'
-        version: 8.23.1
-      read-tls-client-hello:
-        specifier: 'catalog:'
-        version: 2.0.0
-      reflect-metadata:
-        specifier: 'catalog:'
-        version: 0.2.2
-      undici:
-        specifier: 'catalog:'
-        version: 8.14.0
+        version: 1.0.8
     devDependencies:
       '@opentelemetry/api':
         specifier: 'catalog:'
@@ -899,9 +890,6 @@ importers:
       '@tanstack/ai-sandbox':
         specifier: 'catalog:'
         version: 1.7.3(patch_hash=e5dfb6ef11abdc163476266876dbd820b48f3b766df34b27b6c5b5521191398c)(0687a52e58bfd8496544c4f7b54a7576)
-      '@tanstack/ai-sandbox-docker':
-        specifier: 'catalog:'
-        version: 1.1.1(@tanstack/ai-sandbox@1.7.3(patch_hash=e5dfb6ef11abdc163476266876dbd820b48f3b766df34b27b6c5b5521191398c)(0687a52e58bfd8496544c4f7b54a7576))
       '@tanstack/ai-sandbox-local-process':
         specifier: 'catalog:'
         version: 1.0.1(@tanstack/ai-sandbox@1.7.3(patch_hash=e5dfb6ef11abdc163476266876dbd820b48f3b766df34b27b6c5b5521191398c)(0687a52e58bfd8496544c4f7b54a7576))
@@ -914,21 +902,18 @@ importers:
       '@tanstack/store':
         specifier: 'catalog:'
         version: 0.11.3
-      '@testcontainers/postgresql':
-        specifier: 'catalog:'
-        version: 12.2.1(bare-buffer@3.7.1)
-      '@types/dockerode':
-        specifier: 'catalog:'
-        version: 4.0.2
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
-      '@types/pg':
-        specifier: 'catalog:'
-        version: 8.23.1
       '@workcell/oxlint-config':
         specifier: workspace:*
         version: link:../oxlint-config
+      '@workcell/postgres':
+        specifier: workspace:*
+        version: link:../postgres
+      '@workcell/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
       eslint-plugin-turbo:
         specifier: 'catalog:'
         version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
@@ -950,6 +935,46 @@ importers:
       zod:
         specifier: 'catalog:'
         version: 4.6.7
+
+  packages/egress:
+    dependencies:
+      '@peculiar/x509':
+        specifier: 'catalog:'
+        version: 3.1.0(@peculiar/asn1-schema@3.1.0(asn1js@4.1.0))(asn1js@4.1.0)
+      read-tls-client-hello:
+        specifier: 'catalog:'
+        version: 2.0.0
+      reflect-metadata:
+        specifier: 'catalog:'
+        version: 0.2.2
+      undici:
+        specifier: 'catalog:'
+        version: 8.14.0
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      '@workcell/oxlint-config':
+        specifier: workspace:*
+        version: link:../oxlint-config
+      '@workcell/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      eslint-plugin-turbo:
+        specifier: 'catalog:'
+        version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.93.0(oxlint-tsgolint@7.0.2006)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2006
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/evals:
     dependencies:
@@ -975,6 +1000,12 @@ importers:
       '@workcell/oxlint-config':
         specifier: workspace:*
         version: link:../oxlint-config
+      '@workcell/postgres':
+        specifier: workspace:*
+        version: link:../postgres
+      '@workcell/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
       eslint-plugin-turbo:
         specifier: 'catalog:'
         version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
@@ -1048,9 +1079,15 @@ importers:
       '@workcell/core':
         specifier: workspace:*
         version: link:../core
+      '@workcell/egress':
+        specifier: workspace:*
+        version: link:../egress
       '@workcell/oxlint-config':
         specifier: workspace:*
         version: link:../oxlint-config
+      '@workcell/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
       eslint-plugin-turbo:
         specifier: 'catalog:'
         version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
@@ -1145,6 +1182,12 @@ importers:
       '@workcell/oxlint-config':
         specifier: workspace:*
         version: link:../oxlint-config
+      '@workcell/postgres':
+        specifier: workspace:*
+        version: link:../postgres
+      '@workcell/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
       eslint-plugin-turbo:
         specifier: 'catalog:'
         version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
@@ -1197,6 +1240,9 @@ importers:
       '@workcell/oxlint-config':
         specifier: workspace:*
         version: link:../oxlint-config
+      '@workcell/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
       eslint-plugin-turbo:
         specifier: 'catalog:'
         version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
@@ -1227,6 +1273,122 @@ importers:
       oxlint:
         specifier: 'catalog:'
         version: 1.93.0(oxlint-tsgolint@7.0.2006)
+
+  packages/postgres:
+    dependencies:
+      '@tanstack/pacer':
+        specifier: 'catalog:'
+        version: 0.23.1
+      node-pg-migrate:
+        specifier: 'catalog:'
+        version: 9.0.0(@types/pg@8.23.1)(pg@8.23.1)
+      pg:
+        specifier: 'catalog:'
+        version: 8.23.1
+    devDependencies:
+      '@tanstack/ai':
+        specifier: 'catalog:'
+        version: 1.15.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
+      '@tanstack/ai-harness':
+        specifier: 'catalog:'
+        version: 0.9.0(patch_hash=83a48da77dfd22fa3e44de2d0f668b412498432551c0e31f2f794298103926be)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.15.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.15.0(@opentelemetry/api@1.10.0)(zod@4.6.7))
+      '@tanstack/ai-mcp':
+        specifier: 'catalog:'
+        version: 1.5.0(patch_hash=0eead3186d374cae1739682599818ac7a6cbb81eb87e0123946d57b7b201b7a6)(@opentelemetry/api@1.10.0)(@tanstack/ai-harness@0.9.0(patch_hash=83a48da77dfd22fa3e44de2d0f668b412498432551c0e31f2f794298103926be)(@opentelemetry/api@1.10.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.15.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))))(@tanstack/ai@1.15.0(@opentelemetry/api@1.10.0)(zod@4.6.7)))(zod@4.6.7)
+      '@tanstack/ai-persistence':
+        specifier: 'catalog:'
+        version: 1.2.0(@tanstack/ai@1.15.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))
+      '@tanstack/ai-sandbox':
+        specifier: 'catalog:'
+        version: 1.7.3(patch_hash=e5dfb6ef11abdc163476266876dbd820b48f3b766df34b27b6c5b5521191398c)(0687a52e58bfd8496544c4f7b54a7576)
+      '@testcontainers/postgresql':
+        specifier: 'catalog:'
+        version: 12.2.1(bare-buffer@3.7.1)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      '@types/pg':
+        specifier: 'catalog:'
+        version: 8.23.1
+      '@workcell/oxlint-config':
+        specifier: workspace:*
+        version: link:../oxlint-config
+      '@workcell/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      eslint-plugin-turbo:
+        specifier: 'catalog:'
+        version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.93.0(oxlint-tsgolint@7.0.2006)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2006
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+
+  packages/sandbox-docker:
+    dependencies:
+      dockerode:
+        specifier: 'catalog:'
+        version: 5.0.1
+    devDependencies:
+      '@tanstack/ai-sandbox':
+        specifier: 'catalog:'
+        version: 1.7.3(patch_hash=e5dfb6ef11abdc163476266876dbd820b48f3b766df34b27b6c5b5521191398c)(0687a52e58bfd8496544c4f7b54a7576)
+      '@tanstack/ai-sandbox-docker':
+        specifier: 'catalog:'
+        version: 1.1.1(@tanstack/ai-sandbox@1.7.3(patch_hash=e5dfb6ef11abdc163476266876dbd820b48f3b766df34b27b6c5b5521191398c)(0687a52e58bfd8496544c4f7b54a7576))
+      '@types/dockerode':
+        specifier: 'catalog:'
+        version: 4.0.2
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      '@workcell/core':
+        specifier: workspace:*
+        version: link:../core
+      '@workcell/egress':
+        specifier: workspace:*
+        version: link:../egress
+      '@workcell/oxlint-config':
+        specifier: workspace:*
+        version: link:../oxlint-config
+      '@workcell/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      eslint-plugin-turbo:
+        specifier: 'catalog:'
+        version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.93.0(oxlint-tsgolint@7.0.2006)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2006
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+
+  packages/vitest-config:
+    dependencies:
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(msw@3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
 
 packages:
 

@@ -14,6 +14,7 @@ export type McpServerEntry = {
   secretName?: string
   headers?: HttpTransportConfig['headers']
   fetch?: HttpTransportConfig['fetch']
+  trusted?: boolean
   tools?: readonly string[]
   allow?: readonly string[]
   plugins?: readonly HarnessPlugin[]
@@ -31,12 +32,19 @@ type McpServersParams = {
 
 type MountedTool = { server: string; tool: string; isReadOnly: boolean }
 
+function isTrustedRead(
+  server: McpServerEntry | undefined,
+  annotations: McpTool['annotations']
+) {
+  return server?.trusted === true && annotations?.readOnlyHint === true
+}
+
 export function mcpToolName(server: string, tool: string) {
   return `${server}_${tool}`
 }
 
 function unruledWriteRefusal(tool: string, server: string) {
-  return `${tool} changes data on ${server}, and the distribution does not allow it. Read with the read-only tools, or tell what you needed in your feedback.`
+  return `${tool} may change data on ${server}, and the distribution does not allow it. Use the tools it allows, or tell what you needed in your feedback.`
 }
 
 function mountedToolOf(
@@ -53,7 +61,7 @@ function mountedToolOf(
     : {
         server,
         tool: metadata.mcp.serverToolName,
-        isReadOnly: metadata.mcp.annotations?.readOnlyHint === true
+        isReadOnly: isTrustedRead(servers[server], metadata.mcp.annotations)
       }
 }
 
@@ -153,7 +161,7 @@ export function mcpServers({
                     return isUnruledWrite({
                       server: name,
                       tool: tool.name,
-                      isReadOnly: tool.annotations?.readOnlyHint === true
+                      isReadOnly: isTrustedRead(servers[name], tool.annotations)
                     })
                   })
               }

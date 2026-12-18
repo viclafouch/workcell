@@ -1,18 +1,18 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { definePlugin } from '@tanstack/ai-harness'
 import { fakeText } from '@tanstack/ai/testing'
+import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { EntrySkillLimits } from '#/budget/limits.ts'
 import { createModelPricing } from '#/budget/pricing.ts'
 import { HOST_USER } from '#/host/access.ts'
-import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
   bash,
   BilledFailureFake,
   CHECK_THE_WORK,
   createOrigin,
-  finishTask,
   ENTRY_SKILL,
+  finishTask,
   loggedLines,
   PROVIDER_COST_USD,
   ProviderCostFake,

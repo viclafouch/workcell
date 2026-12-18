@@ -1,6 +1,6 @@
 # Workcell
 
-Workcell is an open-source framework built on TanStack AI: coding agents that take a task to a merged pull request, each one in its own sandbox. A project plugs its own models, sandbox image, triggers, channels, skills and limits into it, and runs its own bot. Nothing depends on Workcell yet: break whatever makes the code simpler, with no shim and no deprecation.
+Workcell is an open-source framework built on TanStack AI: coding agents that take a task to a merged pull request, each one in its own sandbox. A project plugs its own models, sandbox image, triggers, channels, skills and limits into it, and runs its own agents. Nothing depends on Workcell yet: break whatever makes the code simpler, with no shim and no deprecation.
 
 ## Any project
 
@@ -18,8 +18,8 @@ Workcell serves a public you do not know: any team, any repository, any stack. T
 4. **Provider agnostic.** The model sits behind a TanStack adapter, the store is plain Postgres, and the sandbox provider changes in one line. A vendor feature sits behind one of our interfaces.
 5. **A sleeping worker costs nothing.** Each turn ends and the harness session closes when idle. Only the sandbox holds a timer.
 6. **Every run is bounded.** Each task has a cost budget, the worker asks a person before it spends more, and every turn is traced with its cost.
-7. **Workcell names no project.** The code, the prompts, the docs and the tests stay free of any company, product, person, repository or bot name. A project brings its names as options.
-8. **One package per integration.** The core names no integration. An integration reaches the core as an option or as a TanStack plugin. A seam becomes its own package once a second adapter exists.
+7. **Workcell names no project.** The code, the prompts, the docs and the tests stay free of any company, product, person, repository or agent name. A project brings its names as options.
+8. **One package per job.** The core names no integration. An integration reaches the core as an option or as a TanStack plugin. A part becomes its own package when it has one job, a small interface and dependencies of its own, such as the store, the egress or the Docker sandbox.
 
 ## TanStack first
 

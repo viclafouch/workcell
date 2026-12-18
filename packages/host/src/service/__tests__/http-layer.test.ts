@@ -2,13 +2,19 @@ import { request, type IncomingMessage } from 'node:http'
 import { describe, expect, it } from 'vitest'
 import { StartRefusalError } from '@workcell/core'
 import { createLogger } from '#/logger.ts'
-import { type HttpRoute, openHttpLayer } from '#/service/http-layer.ts'
+import { openHttpLayer, type HttpRoute } from '#/service/http-layer.ts'
 
 const OK = 200
 
 const FORBIDDEN = 403
 
 const NOT_FOUND = 404
+
+const CONTENT_TOO_LARGE = 413
+
+const CHUNK_BYTES = 1_048_576
+
+const CHUNKS_PAST_THE_LIMIT = 26
 
 const FOREIGN_SITE = 'http://rebound.example'
 
@@ -48,6 +54,25 @@ function streamingForever(path: `/${string}`): HttpRoute {
       )
     }
   }
+}
+
+function readingTheBody(path: `/${string}`): HttpRoute {
+  return {
+    path,
+    fetch: async (incoming) => {
+      const { byteLength } = await incoming.bytes()
+
+      return new Response(String(byteLength))
+    }
+  }
+}
+
+function chunkedBody(chunks: number) {
+  return ReadableStream.from(
+    Array.from({ length: chunks }, () => {
+      return new Uint8Array(CHUNK_BYTES)
+    })
+  )
 }
 
 function portOf(url: string | undefined) {
@@ -106,9 +131,9 @@ describe('the HTTP layer of the host', () => {
     expect(
       await routeAnswering(new URL('/harness/workers/events', operatorUrl))
     ).toBe('/harness/workers')
-    expect(await routeAnswering(new URL('/harness/bot/run', operatorUrl))).toBe(
-      '/harness'
-    )
+    expect(
+      await routeAnswering(new URL('/harness/orchestrator/run', operatorUrl))
+    ).toBe('/harness')
     expect(await routeAnswering(new URL('/harnessed', operatorUrl))).toBe('/')
   })
 
@@ -161,6 +186,24 @@ describe('the HTTP layer of the host', () => {
       })
     ).toBe(OK)
     expect(await statusUnderHost(delivery, new URL(FOREIGN_SITE).host)).toBe(OK)
+  })
+
+  it('cuts a body past the limit that declares no length, and reads one under it', async () => {
+    await using layer = await openHttpLayer({
+      webhook: { port: 0, routes: [readingTheBody('/webhooks/github')] },
+      logger: silentLogger
+    })
+    const delivery = new URL('/webhooks/github', layer.webhookUrl)
+    const deliver = async (chunks: number) => {
+      return statusOf(delivery, {
+        method: 'POST',
+        body: chunkedBody(chunks),
+        duplex: 'half'
+      })
+    }
+
+    expect(await deliver(1)).toBe(OK)
+    expect(await deliver(CHUNKS_PAST_THE_LIMIT)).toBe(CONTENT_TOO_LARGE)
   })
 
   it('frees both ports on close, even with a stream left open', async () => {

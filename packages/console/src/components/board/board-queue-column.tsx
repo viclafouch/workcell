@@ -97,7 +97,7 @@ export const BoardQueueColumn = ({ queue, footer }: BoardQueueColumnProps) => {
     >
       {queue.tickets.length === 0 ? (
         <BoardColumnEmpty>
-          {`No ticket waits. A ticket handed to the bot in ${queue.tracker} shows here.`}
+          {`No ticket waits. A ticket handed to the orchestrator in ${queue.tracker} shows here.`}
         </BoardColumnEmpty>
       ) : (
         <ol

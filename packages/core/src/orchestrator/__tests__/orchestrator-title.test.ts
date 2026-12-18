@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { title } from '@tanstack/ai-harness/plugins'
+import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { HOST_USER } from '#/host/access.ts'
-import { createMigratedDatabase } from '#/testing/test-database.ts'
 import {
   alwaysTitled,
   askOrchestrator,
@@ -24,7 +24,7 @@ async function titleOfThread(agent: OpenedWorkers) {
   return entry?.title
 }
 
-describe('the title of a bot thread', () => {
+describe('the title of an orchestrator thread', () => {
   beforeAll(() => {
     return openWorkerTestbed()
   })

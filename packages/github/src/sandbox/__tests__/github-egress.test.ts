@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decideEgressRequest } from '@workcell/core'
+import { decideEgressRequest } from '@workcell/egress'
 import {
   GITHUB_TOKEN_PLACEHOLDER,
   githubReadEgress,

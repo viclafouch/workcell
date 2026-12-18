@@ -4,7 +4,7 @@ import {
   credentialPlaceholder,
   type CredentialRule,
   type SandboxEgress
-} from '@workcell/core'
+} from '@workcell/egress'
 
 export const GITHUB_SECRET_NAMES = ['GITHUB_TOKEN'] as const
 

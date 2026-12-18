@@ -12,7 +12,7 @@ import { taskAttributes } from '#/telemetry/worker-telemetry.ts'
 import { createHostFreeSandbox } from '#/testing/host-free-sandbox.ts'
 import { SILENT_HOST_LOGGER, TEST_STARTER } from '#/testing/test-doubles.ts'
 import { defineTestWorker } from '#/testing/tool-call.ts'
-import type { WorkerTask } from '#/workers/workers.ts'
+import type { WorkerTask } from '#/workers/start/worker-task.ts'
 
 const RETRO_THREAD = 'retro-of-the-week'
 

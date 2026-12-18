@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { createMigratedDatabase } from '#/testing/test-database.ts'
+import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { REPOSITORY } from './worker-fixtures.ts'
 import {
   openWorkers,

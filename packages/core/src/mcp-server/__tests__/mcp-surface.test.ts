@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import type { Client, Tool } from '@modelcontextprotocol/client'
+import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { TOOL_ERROR_CODES } from '#/host/failure-codes.ts'
 import { mcpServerCard } from '#/mcp-server/server-card.ts'
-import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { REPOSITORY } from '#/workers/__tests__/worker-fixtures.ts'
 import {
   openWorkers,
@@ -16,9 +16,9 @@ import {
   textOf
 } from './mcp-client.ts'
 import {
-  BOT_REPLY,
   CASES,
   consoleStub,
+  ORCHESTRATOR_REPLY,
   type BoardStub,
   type CaseParams
 } from './mcp-surface-cases.ts'
@@ -67,7 +67,7 @@ const SERVER_URL = new URL('http://127.0.0.1:4100/mcp')
 const CODED_REFUSAL = new RegExp(`^(${TOOL_ERROR_CODES.join('|')}): `, 'u')
 
 const SCRIPT = [
-  { text: BOT_REPLY },
+  { text: ORCHESTRATOR_REPLY },
   { text: 'I read it. Shall I open a pull request?' },
   { text: 'Opening it.' },
   { text: 'Adding the tests.' }
@@ -141,17 +141,17 @@ const RULES = new Map<Rule, (tool: Tool) => boolean>([
 ])
 
 const TANSTACK_BUILT_INS = new Map<string, readonly Rule[]>([
-  ['ask_bot', ['outputSchema']],
-  ['answer_bot', ['outputSchema']],
-  ['get_bot_status', ['outputSchema']],
-  ['stop_bot', ['outputSchema']]
+  ['ask_orchestrator', ['outputSchema']],
+  ['answer_orchestrator', ['outputSchema']],
+  ['get_orchestrator_status', ['outputSchema']],
+  ['stop_orchestrator', ['outputSchema']]
 ])
 
 const EVERY_TOOL = [
-  'ask_bot',
-  'answer_bot',
-  'get_bot_status',
-  'stop_bot',
+  'ask_orchestrator',
+  'answer_orchestrator',
+  'get_orchestrator_status',
+  'stop_orchestrator',
   'list_workers',
   'start_worker',
   'message_worker',
@@ -175,10 +175,10 @@ const MODES: readonly Mode[] = [
     token: COLLEAGUE_TOKEN,
     search: '',
     listed: [
-      'ask_bot',
-      'answer_bot',
-      'get_bot_status',
-      'stop_bot',
+      'ask_orchestrator',
+      'answer_orchestrator',
+      'get_orchestrator_status',
+      'stop_orchestrator',
       'list_workers',
       'get_board',
       'get_worker'
@@ -188,13 +188,23 @@ const MODES: readonly Mode[] = [
     caller: 'an allowed starter who reads only',
     token: STARTER_TOKEN,
     search: '?read_only=true',
-    listed: ['get_bot_status', 'list_workers', 'get_board', 'get_worker']
+    listed: [
+      'get_orchestrator_status',
+      'list_workers',
+      'get_board',
+      'get_worker'
+    ]
   },
   {
-    caller: 'an allowed starter on the bot toolset',
+    caller: 'an allowed starter on the orchestrator toolset',
     token: STARTER_TOKEN,
-    search: '?toolsets=bot',
-    listed: ['ask_bot', 'answer_bot', 'get_bot_status', 'stop_bot']
+    search: '?toolsets=orchestrator',
+    listed: [
+      'ask_orchestrator',
+      'answer_orchestrator',
+      'get_orchestrator_status',
+      'stop_orchestrator'
+    ]
   },
   {
     caller: 'an allowed starter on the workers toolset',
@@ -429,12 +439,12 @@ describe('the MCP surface of the host', () => {
       arguments: { repository: REPOSITORY, task: 'Fix it.', subject: 'fix' }
     })
     const ask = client.callTool({
-      name: 'ask_bot',
+      name: 'ask_orchestrator',
       arguments: { message: 'Hi.' }
     })
 
     await expect(start).rejects.toThrow('Tool start_worker not found')
-    await expect(ask).rejects.toThrow('Tool ask_bot not found')
+    await expect(ask).rejects.toThrow('Tool ask_orchestrator not found')
     await expect(agent.workers.listWorkers()).resolves.toStrictEqual([])
     expect(agent.model.state.callCount).toBe(0)
   })

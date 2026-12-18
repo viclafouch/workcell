@@ -17,8 +17,8 @@ import {
   openPoller,
   recordStarts,
   resetFakeLinear,
-  type StartedWorker,
-  TODO
+  TODO,
+  type StartedWorker
 } from '#/__tests__/fake-linear.ts'
 import { linearWebhookBridge } from '#/webhooks/linear-bridge.ts'
 

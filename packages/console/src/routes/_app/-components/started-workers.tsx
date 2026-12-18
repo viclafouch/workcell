@@ -20,7 +20,7 @@ export const StartedWorkers = ({ workers }: StartedWorkersProps) => {
   if (workers.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        This thread started no worker. The bot answered it on its own.
+        This thread started no worker. The orchestrator answered it on its own.
       </p>
     )
   }

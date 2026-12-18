@@ -70,7 +70,7 @@ export async function consoleRoute({
     ...options,
     harness: {
       worker: handlerOf(workcell.host, workcell.harness),
-      bot:
+      orchestrator:
         workcell.orchestrator === undefined
           ? undefined
           : handlerOf(workcell.host, workcell.orchestrator.harness)

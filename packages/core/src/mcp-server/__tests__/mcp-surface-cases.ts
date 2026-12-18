@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { REPOSITORY } from '#/workers/__tests__/worker-fixtures.ts'
 import type { openWorkers } from '#/workers/__tests__/worker-testbed.ts'
-import { type connectMcpClient, textOf } from './mcp-client.ts'
+import { textOf, type connectMcpClient } from './mcp-client.ts'
 
 type Agent = Awaited<ReturnType<typeof openWorkers>>
 
@@ -30,7 +30,7 @@ const READ_ONLY = {
   openWorldHint: false
 }
 
-export const BOT_REPLY = 'The login lives in the auth folder.'
+export const ORCHESTRATOR_REPLY = 'The login lives in the auth folder.'
 
 export function consoleStub(board: BoardStub) {
   return (server: McpServer) => {
@@ -75,12 +75,14 @@ export function consoleStub(board: BoardStub) {
   }
 }
 
+const WAIT_ON_A_BUSY_MACHINE = { timeout: 10_000 }
+
 function modelCallsReach(agent: Agent, count: number) {
   return vi.waitFor(() => {
     if (agent.model.state.callCount < count) {
       throw new Error(`${agent.model.state.callCount} model calls of ${count}`)
     }
-  })
+  }, WAIT_ON_A_BUSY_MACHINE)
 }
 
 function openWaitOf(client: McpClient) {
@@ -92,7 +94,7 @@ function openWaitOf(client: McpClient) {
     const { workers } = openWaitSchema.parse(listed.structuredContent)
 
     return workers[0].waits[0]
-  })
+  }, WAIT_ON_A_BUSY_MACHINE)
 }
 
 function isAlpha(structuredContent: unknown) {
@@ -101,10 +103,10 @@ function isAlpha(structuredContent: unknown) {
 
 export const CASES = new Map<string, (params: CaseParams) => Promise<boolean>>([
   [
-    'get_bot_status',
+    'get_orchestrator_status',
     async ({ client }) => {
       const result = await client.callTool({
-        name: 'get_bot_status',
+        name: 'get_orchestrator_status',
         arguments: {}
       })
 
@@ -112,26 +114,26 @@ export const CASES = new Map<string, (params: CaseParams) => Promise<boolean>>([
     }
   ],
   [
-    'ask_bot',
+    'ask_orchestrator',
     async ({ client, agent }) => {
       const calls = agent.model.state.callCount
       const result = await client.callTool({
-        name: 'ask_bot',
+        name: 'ask_orchestrator',
         arguments: { message: 'Where is the login?' }
       })
 
       return (
         result.isError !== true &&
-        textOf(result).includes(BOT_REPLY) &&
+        textOf(result).includes(ORCHESTRATOR_REPLY) &&
         agent.model.state.callCount === calls + 1
       )
     }
   ],
   [
-    'answer_bot',
+    'answer_orchestrator',
     async ({ client }) => {
       const result = await client.callTool({
-        name: 'answer_bot',
+        name: 'answer_orchestrator',
         arguments: { decisions: [{ waitId: 'wait-gone', approved: true }] }
       })
 
@@ -142,9 +144,12 @@ export const CASES = new Map<string, (params: CaseParams) => Promise<boolean>>([
     }
   ],
   [
-    'stop_bot',
+    'stop_orchestrator',
     async ({ client }) => {
-      const result = await client.callTool({ name: 'stop_bot', arguments: {} })
+      const result = await client.callTool({
+        name: 'stop_orchestrator',
+        arguments: {}
+      })
 
       return result.isError !== true
     }

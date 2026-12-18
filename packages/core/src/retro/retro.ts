@@ -5,7 +5,7 @@ import { definePlugin, durableTool } from '@tanstack/ai-harness'
 import { RETRO_TEXT } from '#/prompts/retro.ts'
 import type { WeekSignals } from '#/retro/week-signals.ts'
 import { agentMetadataSchema, type AgentMetadata } from '#/session/metadata.ts'
-import type { WorkerTask } from '#/workers/workers.ts'
+import type { WorkerTask } from '#/workers/start/worker-task.ts'
 
 export const RETRO_SKILL = 'retro'
 

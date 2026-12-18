@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { fakeText, FakeTextAdapter } from '@tanstack/ai/testing'
+import { createMigratedDatabase } from '@workcell/postgres/testing'
 import type { WorkerObservability } from '#/telemetry/worker-telemetry.ts'
-import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
   budgetEndsOf,

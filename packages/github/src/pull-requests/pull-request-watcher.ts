@@ -1,300 +1,35 @@
 import { setTimeout } from 'node:timers/promises'
 import { z } from 'zod'
-import {
-  startLoop,
-  type RecordInterventionParams,
-  type TakeEvent,
-  type ThreadLine,
-  type UpdateWorkerParams,
-  type WakeWorkerParams,
-  type WorkerFinish
-} from '@workcell/core'
+import { startLoop, type TakeEvent } from '@workcell/core'
+import type { FailedJob } from '#/api/github-api.ts'
 import type {
-  AsyncMerge,
-  FailedJob,
-  GithubApi,
   PullRequestHead,
   PullRequestRead,
   WatchedPullRequest
-} from '#/api/github-api.ts'
-import type { PullRequestLines } from '#/prompts/github.ts'
+} from '#/api/watch-query.ts'
 import { GITHUB_EVENTS } from '#/webhooks/github-bridge.ts'
-import { mergeMetadataSchema, type HostMerge } from './merge-metadata.ts'
-import {
-  failedCheckRunCount,
-  pullRequestEvents,
-  type PullRequestEvent,
-  type ReviewGate
-} from './pull-request-events.ts'
+import { actionHandler } from './event-actions.ts'
+import { mergeMetadataSchema } from './merge-metadata.ts'
+import type { PullRequestEvent } from './pull-request-event.ts'
+import { pullRequestEvents } from './pull-request-events.ts'
 import { pullRequestReads } from './pull-request-reads.ts'
-import { revisionOf } from './pull-request-revision.ts'
-
-type LogLine = (details: Record<string, unknown>, message: string) => void
-
-export type WatchedWorker = {
-  threadId: string
-  name?: string
-  repository: string
-  subject?: string
-  branch?: string
-  pullRequest?: string
-  pullRequestRevision?: unknown
-  redRounds?: unknown
-  hostMerge?: unknown
-  mergeRefusal?: unknown
-  starterId?: string
-}
-
-type PullRequestWatcherParams = {
-  github: GithubApi
-  liveWorkers: () => readonly WatchedWorker[]
-  updateWorker: (update: UpdateWorkerParams) => Promise<void>
-  wakeWorker: (wake: WakeWorkerParams) => Promise<void>
-  finishWorker: (finish: WorkerFinish) => Promise<boolean>
-  recordIntervention: (params: RecordInterventionParams) => Promise<void>
-  logger: { info: LogLine; error: LogLine }
-  pollIntervalMs?: number
-  lines?: PullRequestLines
-  reviewGate?: ReviewGate
-  personChecks?: readonly string[]
-  maxRedRounds?: number
-  mergeAfterAGo?: readonly string[]
-  postLine?: (line: ThreadLine) => Promise<void>
-}
-
-type WorkerOnABranch = WatchedWorker & { branch: string }
+import { failedCheckRunCount } from './red-checks.ts'
+import {
+  isMergePending,
+  matchIsOnABranch,
+  recordedNumberOf,
+  redRoundsOf,
+  type PullRequestWatcherParams,
+  type WatchedWorker,
+  type WorkerOnABranch
+} from './watched-worker.ts'
+import {
+  recordBackgroundMerge,
+  recordPullRequest,
+  recordRevision
+} from './worker-records.ts'
 
 const changedRepositorySchema = z.object({ repository: z.string() })
-
-const redRoundsSchema = z.array(z.string())
-
-function redRoundsOf({ redRounds }: WatchedWorker) {
-  return redRoundsSchema.safeParse(redRounds).data ?? []
-}
-
-const PULL_REQUEST_PATH = /\/pull\/(?<number>\d+)$/u
-
-function recordedNumberOf(pullRequest: string | undefined) {
-  const number = pullRequest?.match(PULL_REQUEST_PATH)?.groups?.number
-
-  return number === undefined ? undefined : Number(number)
-}
-
-function isMergePending(worker: WatchedWorker) {
-  return (
-    mergeMetadataSchema.safeParse(worker).data?.hostMerge?.uuid !== undefined
-  )
-}
-
-function matchIsOnABranch(worker: WatchedWorker): worker is WorkerOnABranch {
-  return worker.branch !== undefined
-}
-
-type RecordPullRequestParams = Pick<
-  PullRequestWatcherParams,
-  'updateWorker' | 'logger'
-> & {
-  worker: WatchedWorker
-  pullRequest: string
-}
-
-async function recordPullRequest({
-  updateWorker,
-  logger,
-  worker: { threadId, pullRequest: recorded },
-  pullRequest
-}: RecordPullRequestParams) {
-  if (recorded === pullRequest) {
-    return
-  }
-
-  try {
-    await updateWorker({ threadId, metadata: { pullRequest } })
-    logger.info({ threadId, pullRequest }, 'pull request recorded')
-  } catch (error) {
-    logger.error(
-      { threadId, pullRequest, error },
-      'pull request not recorded: the next poll records it again'
-    )
-  }
-}
-
-type RecordRevisionParams = Pick<
-  PullRequestWatcherParams,
-  'updateWorker' | 'logger'
-> & {
-  worker: WatchedWorker
-  pullRequest: WatchedPullRequest
-}
-
-async function recordRevision({
-  updateWorker,
-  logger,
-  worker: { threadId, pullRequestRevision: recorded },
-  pullRequest
-}: RecordRevisionParams) {
-  const pullRequestRevision = revisionOf(pullRequest)
-
-  if (recorded === pullRequestRevision) {
-    return
-  }
-
-  try {
-    await updateWorker({ threadId, metadata: { pullRequestRevision } })
-  } catch (error) {
-    logger.error(
-      { threadId, pullRequest: pullRequest.url, error },
-      'pull request revision not recorded: the next poll records it again'
-    )
-  }
-}
-
-type RecordMergeParams = Pick<PullRequestWatcherParams, 'updateWorker'> & {
-  threadId: string
-  head: string
-  merge: AsyncMerge
-}
-
-async function recordMerge({
-  updateWorker,
-  threadId,
-  head,
-  merge
-}: RecordMergeParams) {
-  switch (merge.status) {
-    case 'pending': {
-      await updateWorker({
-        threadId,
-        metadata: { hostMerge: { head, uuid: merge.uuid } }
-      })
-
-      return
-    }
-    case 'done': {
-      await updateWorker({ threadId, metadata: { hostMerge: { head } } })
-
-      return
-    }
-    case 'refused': {
-      await updateWorker({ threadId, metadata: { mergeRefusal: merge.cause } })
-    }
-  }
-}
-
-type RecordBackgroundMergeParams = Pick<
-  PullRequestWatcherParams,
-  'github' | 'updateWorker' | 'logger'
-> & {
-  worker: WatchedWorker
-  pullRequest: WatchedPullRequest
-  hostMerge: HostMerge
-}
-
-async function recordBackgroundMerge({
-  github,
-  updateWorker,
-  logger,
-  worker: { threadId, repository },
-  pullRequest: { number, headRefOid, merged, closed, isInMergeQueue },
-  hostMerge
-}: RecordBackgroundMergeParams) {
-  const uuid = hostMerge?.uuid
-
-  if (
-    uuid === undefined ||
-    hostMerge?.head !== headRefOid ||
-    merged ||
-    closed ||
-    isInMergeQueue
-  ) {
-    return
-  }
-
-  try {
-    const merge = await github.readMerge({ repository, number, uuid })
-
-    if (merge !== undefined && merge.status !== 'pending') {
-      await recordMerge({ updateWorker, threadId, head: headRefOid, merge })
-    }
-  } catch (error) {
-    logger.error(
-      { threadId, uuid, error },
-      'merge result not read: the next poll reads it again'
-    )
-  }
-}
-
-type ActionHandlerParams = Pick<
-  PullRequestWatcherParams,
-  | 'github'
-  | 'wakeWorker'
-  | 'updateWorker'
-  | 'finishWorker'
-  | 'recordIntervention'
-> &
-  Required<Pick<PullRequestWatcherParams, 'postLine'>>
-
-function actionHandler({
-  github,
-  wakeWorker,
-  postLine,
-  updateWorker,
-  finishWorker,
-  recordIntervention
-}: ActionHandlerParams) {
-  return async (threadId: string, { inputId, action }: PullRequestEvent) => {
-    switch (action.type) {
-      case 'wake': {
-        const { delivery, message, intervention } = action
-
-        if (intervention !== undefined) {
-          await recordIntervention({ threadId, intervention })
-        }
-
-        await wakeWorker({ threadId, inputId, message, delivery })
-
-        return true
-      }
-      case 'post': {
-        await postLine({ threadId, inputId, line: action.line })
-
-        return true
-      }
-      case 'merge': {
-        const { request } = action
-        await updateWorker({
-          threadId,
-          metadata: { hostMerge: { head: request.sha } }
-        })
-        await recordMerge({
-          updateWorker,
-          threadId,
-          head: request.sha,
-          merge: await github.requestMerge(request)
-        })
-
-        return true
-      }
-      case 'intervene': {
-        await recordIntervention({
-          threadId,
-          intervention: action.intervention
-        })
-
-        return true
-      }
-      case 'finish': {
-        const { report, outcome, intervention } = action
-
-        return finishWorker(
-          intervention === undefined
-            ? { threadId, report, outcome }
-            : { threadId, report, outcome, intervention }
-        )
-      }
-    }
-  }
-}
 
 type PollReads = {
   viewerLogin: string

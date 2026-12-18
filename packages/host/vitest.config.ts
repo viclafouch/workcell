@@ -1,5 +1,5 @@
 import { defineConfig, mergeConfig } from 'vitest/config'
-import { workcellVitest } from '@workcell/core/vitest-config'
+import { workcellVitest } from '@workcell/vitest-config'
 
 const CONFORMANCE_RUN_TIMEOUT_MS = 300_000
 
@@ -7,7 +7,7 @@ export default mergeConfig(
   workcellVitest,
   defineConfig({
     test: {
-      globalSetup: ['@workcell/core/postgres-global-setup'],
+      globalSetup: ['@workcell/postgres/global-setup'],
       projects: [
         { test: { name: 'default' } },
         {

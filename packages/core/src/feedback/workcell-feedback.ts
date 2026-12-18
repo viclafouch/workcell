@@ -1,5 +1,8 @@
 import type { AnyHarness, HarnessHost } from '@tanstack/ai-harness'
-import { feedbackReportsOf, type FeedbackOptions } from '#/feedback/feedback.ts'
+import {
+  feedbackReportsOf,
+  type FeedbackOptions
+} from '#/feedback/feedback-report.ts'
 import { createRecentFeedback } from '#/feedback/recent-feedback.ts'
 import { HOST_USER } from '#/host/access.ts'
 
@@ -7,7 +10,7 @@ const SESSIONS_READ_FOR_FEEDBACK = 50
 
 type OpenWorkcellFeedbackParams = {
   feedback: FeedbackOptions | undefined
-  sandboxes: Readonly<Record<string, unknown>>
+  repositories: readonly string[]
 }
 
 async function feedbackOfRecentSessions(
@@ -43,17 +46,14 @@ async function feedbackOfRecentSessions(
 
 export function openWorkcellFeedback({
   feedback,
-  sandboxes
+  repositories
 }: OpenWorkcellFeedbackParams) {
   const recentFeedback = createRecentFeedback()
 
   return {
     options: {
       ...feedback,
-      privateNames: [
-        ...Object.keys(sandboxes),
-        ...(feedback?.privateNames ?? [])
-      ],
+      privateNames: [...repositories, ...(feedback?.privateNames ?? [])],
       deliver: recentFeedback.deliverThrough(feedback?.deliver)
     },
     recentReader: (

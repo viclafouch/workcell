@@ -1,11 +1,11 @@
 {
-  "instructions": "This server drives the coding agents of a project: a bot that answers on its code and its work, and workers that each take one task to a merged pull request in a sandbox of their own.\nask_bot asks the bot about the code or the work, in a conversation of your own.\nanswer_bot answers what the bot waits on, by the waitId its answer gives.\nget_bot_status shows what the bot does now and what it waits on.\nstop_bot stops the running answer of the bot.\nlist_workers shows what runs: the live workers with their open waits, the queue and the free places.\nstart_worker starts a worker on one task. It runs on its own and outlives the call, and a client that speaks MCP tasks follows it as a task.\nmessage_worker steers a live worker.\nstop_worker stops the running turn of a worker, and a message wakes it.\nanswer_worker answers an open wait of a worker, the reply it sleeps on included.\nAn error of a worker tool opens with one of these codes, then says what to do next: not_allowed, unknown_worker, unknown_wait, unknown_repository, in_queue, worker_busy, no_free_place, invalid_answer.",
+  "instructions": "This server drives the coding agents of a project: an orchestrator that answers on its code and its work, and workers that each take one task to a merged pull request in a sandbox of their own.\nask_orchestrator asks the orchestrator about the code or the work, in a conversation of your own.\nanswer_orchestrator answers what the orchestrator waits on, by the waitId its answer gives.\nget_orchestrator_status shows what the orchestrator does now and what it waits on.\nstop_orchestrator stops the running answer of the orchestrator.\nlist_workers shows what runs: the live workers with their open waits, the queue and the free places.\nstart_worker starts a worker on one task. It runs on its own and outlives the call, and a client that speaks MCP tasks follows it as a task.\nmessage_worker steers a live worker.\nstop_worker stops the running turn of a worker, and a message wakes it.\nanswer_worker answers an open wait of a worker, the reply it sleeps on included.\nAn error of a worker tool opens with one of these codes, then says what to do next: not_allowed, unknown_worker, unknown_wait, unknown_repository, in_queue, worker_busy, no_free_place, invalid_answer.",
   "serverCard": {
     "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
     "name": "workcell/host",
     "title": "Workcell",
     "version": "0.1.0",
-    "description": "Ask the bot of a project, and start, follow and answer its coding agents.",
+    "description": "Ask the orchestrator of a project, and start, follow and answer its coding agents.",
     "remotes": [
       {
         "type": "streamable-http",
@@ -27,9 +27,9 @@
   },
   "tools": [
     {
-      "name": "ask_bot",
-      "title": "Ask the bot",
-      "description": "Ask the bot of the project about its code or its work, and wait for its answer. A message sent while it answers waits its turn. It writes to the bot only, never to a worker.",
+      "name": "ask_orchestrator",
+      "title": "Ask the orchestrator",
+      "description": "Ask the orchestrator of the project about its code or its work, and wait for its answer. A message sent while it answers waits its turn. It writes to the orchestrator only, never to a worker.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -102,9 +102,9 @@
       }
     },
     {
-      "name": "stop_bot",
-      "title": "Stop the bot",
-      "description": "Stop the running answer of the bot in your conversation. The conversation stays, and a new message starts it again. It stops the bot only, never a worker.",
+      "name": "stop_orchestrator",
+      "title": "Stop the orchestrator",
+      "description": "Stop the running answer of the orchestrator in your conversation. The conversation stays, and a new message starts it again. It stops the orchestrator only, never a worker.",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -118,9 +118,9 @@
       }
     },
     {
-      "name": "answer_bot",
-      "title": "Answer the bot",
-      "description": "Answer what the bot waits on, one decision per wait by its waitId: approved for an approval, payload for any other kind. It answers the bot only, never a worker.",
+      "name": "answer_orchestrator",
+      "title": "Answer the orchestrator",
+      "description": "Answer what the orchestrator waits on, one decision per wait by its waitId: approved for an approval, payload for any other kind. It answers the orchestrator only, never a worker.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -162,9 +162,9 @@
       }
     },
     {
-      "name": "get_bot_status",
-      "title": "Show what the bot does",
-      "description": "Show what the bot does now in your conversation: its status, its open waits and its queued messages. It shows the bot only, not the workers.",
+      "name": "get_orchestrator_status",
+      "title": "Show what the orchestrator does",
+      "description": "Show what the orchestrator does now in your conversation: its status, its open waits and its queued messages. It shows the orchestrator only, not the workers.",
       "inputSchema": {
         "type": "object",
         "properties": {},

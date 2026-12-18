@@ -43,7 +43,7 @@ const QueueTickets = ({ tracker, tickets }: QueueTicketsProps) => {
         <EmptySection
           icon={InboxIcon}
           title="The queue is empty"
-          description={`A ticket handed to the bot in ${tracker} shows here until a worker takes it.`}
+          description={`A ticket handed to the orchestrator in ${tracker} shows here until a worker takes it.`}
         />
       ) : (
         <QueueList tickets={tickets} label={`Tickets waiting in ${tracker}`} />

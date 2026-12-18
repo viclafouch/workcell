@@ -1,4 +1,4 @@
-import type { DeliverFeedback, FeedbackReport } from './feedback.ts'
+import type { DeliverFeedback, FeedbackReport } from './feedback-report.ts'
 
 const KEPT_REPORTS = 100
 

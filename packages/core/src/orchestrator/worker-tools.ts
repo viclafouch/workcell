@@ -1,271 +1,33 @@
 import { z } from 'zod'
 import { toolDefinition } from '@tanstack/ai'
-import type { HarnessRunContext, HarnessUser } from '@tanstack/ai-harness'
-import type { IsStarter } from '#/host/allowed-senders.ts'
+import type { HarnessRunContext } from '@tanstack/ai-harness'
 import {
   inLineRefusal,
   ORCHESTRATOR_TOOLS_TEXT,
   repositoryChoice,
-  STARTER_RULE,
   WORKER_NEXT
 } from '#/prompts/orchestrator.ts'
-import { taskOutcomeSchema } from '#/session/metadata.ts'
-import { WORKER_PHASES } from '#/workers/worker-phases.ts'
 import {
   answerReplyOrWait,
-  clippedText,
   openWaitsOf
-} from '#/workers/worker-reply.ts'
-import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
-import { workerViewSchema } from '#/workers/worker-view.ts'
-import type { Workers } from '#/workers/workers.ts'
+} from '#/workers/people/worker-reply.ts'
+import { listWorkersTool } from './list-workers-tool.ts'
 import { toolError, withToolErrors } from './tool-errors.ts'
-import type { WaysIn } from './ways-in.ts'
-
-export const LIST_WORKERS = 'list_workers'
-
-export const START_WORKER = 'start_worker'
-
-export const MESSAGE_WORKER = 'message_worker'
-
-export const ANSWER_WORKER = 'answer_worker'
-
-export const STOP_WORKER = 'stop_worker'
-
-const FINISHED_SHOWN = 10
-
-const REPORT_MAX = 600
-
-export const WORKER_TOOL_NAMES = [
-  LIST_WORKERS,
-  START_WORKER,
+import {
+  ANSWER_WORKER,
   MESSAGE_WORKER,
-  STOP_WORKER,
-  ANSWER_WORKER
-] as const
-
-type WorkerToolsParams = {
-  workers: Workers
-  waysIn: WaysIn
-  viewWorkers: ViewWorkers
-  isStarter: IsStarter
-  repositories: readonly string[]
-}
-
-type LiveWorkers = Awaited<ReturnType<Workers['listWorkers']>>
-
-const workerSummarySchema = workerViewSchema.pick({
-  name: true,
-  repository: true,
-  topic: true,
-  subject: true,
-  phase: true,
-  command: true,
-  spentUsd: true,
-  budgetUsd: true,
-  branch: true,
-  pullRequest: true,
-  waits: true,
-  outcome: true,
-  report: true
-})
-
-const workerHandleSchema = workerSummarySchema.pick({ name: true })
-
-const liveSummarySchema = workerSummarySchema.omit({
-  outcome: true,
-  report: true
-})
-
-const liveWorkerSchema = liveSummarySchema.extend({ status: z.string() })
-
-const finishedWorkerSchema = workerSummarySchema
-  .pick({
-    name: true,
-    repository: true,
-    topic: true,
-    subject: true,
-    spentUsd: true,
-    budgetUsd: true,
-    branch: true,
-    pullRequest: true,
-    report: true
-  })
-  .extend({
-    outcome: taskOutcomeSchema
-      .pick({ value: true, cause: true })
-      .extend({ endedAt: z.iso.datetime() })
-  })
-
-const queuedTicketSchema = z.object({
-  tracker: z.string(),
-  key: z.string(),
-  title: z.string(),
-  url: z.string(),
-  place: z.number(),
-  blocker: z.string().optional(),
-  startFailure: z.string().optional()
-})
-
-function instantOf(epochMilliseconds: number) {
-  return Temporal.Instant.fromEpochMilliseconds(epochMilliseconds).toString()
-}
-
-function writeAnnotations(effect: {
-  destructive: boolean
-  idempotent: boolean
-  openWorld: boolean
-}) {
-  return {
-    readOnlyHint: false,
-    destructiveHint: effect.destructive,
-    idempotentHint: effect.idempotent,
-    openWorldHint: effect.openWorld
-  }
-}
-
-function busyLine(workers: LiveWorkers, subject: string | undefined) {
-  const busy = workers.find((worker) => {
-    return subject !== undefined && worker.subject === subject
-  })
-
-  return busy === undefined || subject === undefined
-    ? ''
-    : ` ${busy.name} already works on ${subject}: follow it in its thread.`
-}
-
-function starterOnlyRefusal(action: string, more = '') {
-  return toolError(
-    'not_allowed',
-    `The user of this message may not ${action}. ${STARTER_RULE} Ask an allowed starter to do it.${more}`
-  )
-}
-
-function requireStarter(
-  isStarter: IsStarter,
-  user: HarnessUser | undefined,
-  action: string
-): asserts user is HarnessUser {
-  if (!isStarter(user)) {
-    throw starterOnlyRefusal(action)
-  }
-}
-
-function liveWorkerFinder(workers: Workers) {
-  return async (name: string) => {
-    const live = await workers.listWorkers()
-    const worker = live.find((candidate) => {
-      return candidate.name.toLowerCase() === name.toLowerCase()
-    })
-
-    if (worker === undefined) {
-      const names = live.map((candidate) => {
-        return candidate.name
-      })
-
-      throw toolError(
-        'unknown_worker',
-        names.length === 0
-          ? `No live worker is named ${name}: no worker runs now.`
-          : `No live worker is named ${name}. The live workers: ${names.join(', ')}.`
-      )
-    }
-
-    return worker
-  }
-}
-
-function listWorkersTool({
-  workers,
-  waysIn,
-  viewWorkers,
-  isStarter
-}: WorkerToolsParams) {
-  return toolDefinition({
-    name: LIST_WORKERS,
-    description: ORCHESTRATOR_TOOLS_TEXT.listWorkers,
-    replay: 'safe',
-    inputSchema: z.strictObject({}),
-    outputSchema: z.object({
-      liveCount: z.number(),
-      workers: z.array(liveWorkerSchema),
-      finished: z.array(finishedWorkerSchema),
-      queue: z.array(queuedTicketSchema),
-      freePlaces: z.number(),
-      you: z.object({ isAllowedStarter: z.boolean() })
-    }),
-    metadata: {
-      title: 'List the workers',
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: true
-      }
-    }
-  }).server<HarnessRunContext>(async (_input, { context }) => {
-    const views = await viewWorkers()
-    const live = await Promise.all(
-      views
-        .filter(({ outcome }) => {
-          return outcome === undefined
-        })
-        .map(async (view) => {
-          return {
-            ...liveSummarySchema.parse(view),
-            waits: await openWaitsOf(view, workers.lastReply),
-            status: WORKER_PHASES[view.phase].label
-          }
-        })
-    )
-    const finished = views
-      .flatMap(({ outcome, ...view }) => {
-        return outcome === undefined ? [] : [{ ...view, outcome }]
-      })
-      .toSorted((left, right) => {
-        return right.outcome.changedAt - left.outcome.changedAt
-      })
-      .slice(0, FINISHED_SHOWN)
-      .map(({ outcome, ...view }) => {
-        return {
-          ...finishedWorkerSchema.omit({ outcome: true }).parse(view),
-          report:
-            view.report === undefined
-              ? undefined
-              : clippedText(view.report, REPORT_MAX),
-          outcome: {
-            value: outcome.value,
-            cause: outcome.cause,
-            endedAt: instantOf(outcome.changedAt)
-          }
-        }
-      })
-    const placesTaken = new Map<string, number>()
-    const queue = waysIn.queued().map(({ tracker, ticket }) => {
-      const place = (placesTaken.get(tracker) ?? 0) + 1
-      placesTaken.set(tracker, place)
-
-      return {
-        tracker,
-        key: ticket.key,
-        title: ticket.title,
-        url: ticket.url,
-        place,
-        blocker: ticket.blocker,
-        startFailure: ticket.startFailure
-      }
-    })
-
-    return {
-      liveCount: live.length,
-      workers: live,
-      finished,
-      queue,
-      freePlaces: await workers.freePlaces(),
-      you: { isAllowedStarter: isStarter(context.run.user) }
-    }
-  })
-}
+  START_WORKER,
+  STOP_WORKER
+} from './worker-tool-names.ts'
+import {
+  busyLine,
+  liveWorkerFinder,
+  requireStarter,
+  starterOnlyRefusal,
+  workerHandleSchema,
+  writeAnnotations,
+  type WorkerToolsParams
+} from './worker-tool-shared.ts'
 
 function startWorkerTool({
   workers,

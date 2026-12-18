@@ -28,16 +28,16 @@ export const WorkerPageHeader = ({ worker }: WorkerPageHeaderProps) => {
       ticket={ticket}
       pullRequest={pullRequestQuery.data ?? null}
       marks={marksQuery.data}
-      origin={<BotThreadLink worker={worker} />}
+      origin={<OrchestratorThreadLink worker={worker} />}
     />
   )
 }
 
-type BotThreadLinkProps = {
+type OrchestratorThreadLinkProps = {
   worker: Pick<WorkerView, 'originThreadId'>
 }
 
-const BotThreadLink = ({ worker }: BotThreadLinkProps) => {
+const OrchestratorThreadLink = ({ worker }: OrchestratorThreadLinkProps) => {
   if (worker.originThreadId === undefined) {
     return null
   }
@@ -49,7 +49,7 @@ const BotThreadLink = ({ worker }: BotThreadLinkProps) => {
       className={META_LINK_CLASS}
     >
       <BotIcon aria-hidden className="size-4 shrink-0" />
-      Started in a bot thread
+      Started in an orchestrator thread
     </Link>
   )
 }

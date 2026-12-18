@@ -1,6 +1,6 @@
 server:
   # The suite calls the tools, prompts and resources of its own reference
-  # server by name. The host serves the tools of its bot and of its workers,
+  # server by name. The host serves the tools of its orchestrator and of its workers,
   # so each of these checks finds no tool, prompt or resource of that name.
   - tools-call-simple-text:tools-call-simple-text
   - tools-call-image:tools-call-image

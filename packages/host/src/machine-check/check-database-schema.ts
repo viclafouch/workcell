@@ -1,4 +1,4 @@
-import { findPendingMigrations, MIGRATIONS_DIRECTORY } from '@workcell/core'
+import { findPendingMigrations, MIGRATIONS_DIRECTORY } from '@workcell/postgres'
 import type { CheckResult } from './check-result.ts'
 import type { MachineCommands } from './machine-commands.ts'
 

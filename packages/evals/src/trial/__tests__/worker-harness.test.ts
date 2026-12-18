@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect } from 'vitest'
 import { describeEval, type TranscriptEvent } from 'vitest-evals'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
-import { createMigratedDatabase, TEST_STARTER } from '@workcell/core/testing'
+import { TEST_STARTER } from '@workcell/core/testing'
+import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { verifierScript } from '#/cases/eval-case.ts'
 import { workerHarness } from '#/trial/worker-harness.ts'
 import {

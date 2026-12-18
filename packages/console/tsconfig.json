@@ -5,6 +5,7 @@
   "compilerOptions": {
     "lib": [
       "es2025",
+      "esnext.array",
       "esnext.collection",
       "esnext.error",
       "esnext.temporal",

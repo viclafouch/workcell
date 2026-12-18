@@ -3,9 +3,7 @@
   "minimumVersion": "3.58.0",
   "entry": [
     // The console's dev server loads it by a Vite alias, which Fallow cannot follow.
-    "packages/console/src/server/development-context.dev.ts",
-    // The egress relay copies this file into the sandbox and runs it there.
-    "packages/core/src/sandbox/egress/relay-sidecar.ts"
+    "packages/console/src/server/development-context.dev.ts"
   ],
   "ignoreDependencies": [
     // pino loads its transports by name.

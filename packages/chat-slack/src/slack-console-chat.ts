@@ -74,7 +74,7 @@ export function slackConsoleChat({ adapter }: SlackConsoleChatParams) {
 
   return {
     ...SLACK_CHAT_MARK,
-    bot: contexts.bot,
+    orchestrator: contexts.orchestrator,
     person: contexts.person,
     describe,
     threadUrl

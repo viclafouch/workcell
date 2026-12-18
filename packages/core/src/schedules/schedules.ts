@@ -11,7 +11,8 @@ import {
 } from '@tanstack/ai-harness'
 import { HOST_USER } from '#/host/access.ts'
 import type { LeveledLog } from '#/host/tanstack-logger.ts'
-import { type WorkerTask, NoFreePlaceError } from '#/workers/workers.ts'
+import { NoFreePlaceError } from '#/workers/start/start-refusals.ts'
+import type { WorkerTask } from '#/workers/start/worker-task.ts'
 
 export type Schedule = {
   name: string

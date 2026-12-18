@@ -217,8 +217,8 @@ const SessionBody = ({
     },
     { compare: shallow }
   )
-  const isBotThread = harness === 'bot'
-  const chatThreadId = isBotThread
+  const isOrchestratorThread = harness === 'orchestrator'
+  const chatThreadId = isOrchestratorThread
     ? threadId
     : workerChatThreadOf(messages, workerChatThreadId)
   const speakers = useChatSpeakers({ harness, chatThreadId, agentName })
@@ -228,7 +228,7 @@ const SessionBody = ({
   const isStreaming = status === 'running'
   const shownMessages = withPendingQuestion(
     messages,
-    isBotThread
+    isOrchestratorThread
       ? pendingQuestionOf({
           messages,
           details: speakers.details,

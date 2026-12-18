@@ -36,6 +36,8 @@
     "@types/node": "catalog:",
     "@workcell/core": "workspace:*",
     "@workcell/oxlint-config": "workspace:*",
+    "@workcell/postgres": "workspace:*",
+    "@workcell/vitest-config": "workspace:*",
     "chat": "catalog:",
     "eslint-plugin-turbo": "catalog:",
     "msw": "catalog:",
@@ -49,6 +51,7 @@
     "@tanstack/ai": "catalog:",
     "@tanstack/ai-harness": "catalog:",
     "@workcell/core": "workspace:*",
+    "@workcell/postgres": "workspace:*",
     "chat": "catalog:",
     "zod": "catalog:"
   }

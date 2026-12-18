@@ -1,7 +1,7 @@
 {
   "name": "@workcell/github",
   "private": true,
-  "description": "The GitHub integration: the pull request watch, the read tools, the review thread tools, the finish refusal of an open pull request and the feedback issues.",
+  "description": "The GitHub integration: the issues as a tracker, the pull request watch and its merge, GitHub's MCP server with the rules that keep a worker on its own pull request, and the feedback issues.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -41,7 +41,9 @@
     "@tanstack/ai-persistence": "catalog:",
     "@types/node": "catalog:",
     "@workcell/core": "workspace:*",
+    "@workcell/egress": "workspace:*",
     "@workcell/oxlint-config": "workspace:*",
+    "@workcell/vitest-config": "workspace:*",
     "eslint-plugin-turbo": "catalog:",
     "msw": "catalog:",
     "oxlint": "catalog:",
@@ -54,6 +56,7 @@
     "@tanstack/ai": "catalog:",
     "@tanstack/ai-harness": "catalog:",
     "@workcell/core": "workspace:*",
+    "@workcell/egress": "workspace:*",
     "zod": "catalog:"
   }
 }

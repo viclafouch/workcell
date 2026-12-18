@@ -6,7 +6,7 @@ import {
   FEEDBACK_PLUGIN,
   type FeedbackOptions,
   type FeedbackReport
-} from '#/feedback/feedback.ts'
+} from '#/feedback/feedback-report.ts'
 import type { WorkerMetadata } from '#/session/metadata.ts'
 import { createHostFreeSandbox } from '#/testing/host-free-sandbox.ts'
 import { SILENT_HOST_LOGGER, TEST_STARTER } from '#/testing/test-doubles.ts'
