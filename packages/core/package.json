@@ -2,7 +2,7 @@
   "name": "@workcell/core",
   "version": "0.1.0",
   "private": true,
-  "description": "The host, the worker engine, the budget, the skills and the MCP server.",
+  "description": "The agents: the orchestrator, the worker engine, the budget, the skills, the events and the MCP server.",
   "license": "MIT",
   "repository": {
     "type": "git",
