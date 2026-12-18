@@ -136,6 +136,20 @@ export type {
   PullRequests,
   PullRequestState
 } from '#/pull-requests/pull-request.ts'
+export type {
+  ApprovedPullRequest,
+  ReviewMessage,
+  TeamApproval,
+  TeamPullRequest,
+  TeamPullRequestFile,
+  TeamReviews,
+  TeamReviewState
+} from '#/pull-requests/team-review.ts'
+export {
+  createReviewSorter,
+  type ReviewSorter,
+  type ReviewVerdict
+} from '#/pull-requests/review-sorter.ts'
 export { ticketsInLine } from '#/tracker/ticket.ts'
 export {
   createLiveRows,

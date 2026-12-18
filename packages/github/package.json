@@ -32,7 +32,8 @@
     "@octokit/plugin-throttling": "catalog:",
     "@octokit/request-error": "catalog:",
     "@octokit/types": "catalog:",
-    "@tanstack/pacer": "catalog:"
+    "@tanstack/pacer": "catalog:",
+    "codeowners": "catalog:"
   },
   "devDependencies": {
     "@tanstack/ai": "catalog:",

@@ -1,16 +1,11 @@
-import {
-  stringifyMarkdown,
-  type ActionEvent,
-  type Attachment,
-  type Chat,
-  type Message,
-  type Root,
-  type Thread
-} from 'chat'
+import type { ActionEvent, Attachment, Chat, Message, Thread } from 'chat'
 import type { MessageFile, WorkerApproval } from '@workcell/core'
 import { CHAT_LINES, type ChatLines } from '#/prompts/chat.ts'
+import { APPROVE_REVIEW_ACTION } from '#/review-relay/review-cards.ts'
+import type { ReviewRelayRoute } from '#/review-relay/review-relay.ts'
 import { chatInputId } from './chat-input-id.ts'
 import type { LogLine } from './chat-logger.ts'
+import { formattedWords, textOf, type WordsOf } from './message-words.ts'
 
 export const APPROVAL_ACTIONS = {
   once: 'worker_approval_once',
@@ -50,8 +45,6 @@ export type ThreadRoute = {
 
 type ConnectionLog = { info: LogLine; warn: LogLine }
 
-export type WordsOf = (message: Message) => Root
-
 type OpenChatConnectionParams = {
   chat: Chat
   orchestrator: OrchestratorRoute
@@ -59,6 +52,7 @@ type OpenChatConnectionParams = {
   routeThread?: (threadId: string) => ThreadRoute | undefined
   lines?: ChatLines
   wordsOf?: WordsOf
+  reviewRelay?: ReviewRelayRoute
 }
 
 function fileOf({ name, mimeType, size, type, fetchData }: Attachment) {
@@ -76,10 +70,6 @@ function fileOf({ name, mimeType, size, type, fetchData }: Attachment) {
   }
 }
 
-function formattedWords(message: Message) {
-  return message.formatted
-}
-
 function promptOf(
   thread: Thread,
   message: Message,
@@ -88,7 +78,7 @@ function promptOf(
   return {
     thread,
     user: message.author.userId,
-    text: stringifyMarkdown(wordsOf(message)).trimEnd(),
+    text: textOf(message, wordsOf),
     files: message.attachments.map(fileOf),
     inputId: chatInputId(thread.id, message.id)
   }
@@ -103,13 +93,24 @@ async function askedText(event: ActionEvent, fallback: string) {
   return message?.text || fallback
 }
 
+function tellerOf({ thread, user }: ActionEvent) {
+  return async (text: string) => {
+    await thread?.postEphemeral(
+      user,
+      { markdown: text },
+      { fallbackToDM: false }
+    )
+  }
+}
+
 export async function openChatConnection({
   chat,
   orchestrator,
   logger,
   routeThread,
   lines = CHAT_LINES,
-  wordsOf = formattedWords
+  wordsOf = formattedWords,
+  reviewRelay
 }: OpenChatConnectionParams) {
   const log = logger.child({ module: 'chat' })
 
@@ -130,65 +131,51 @@ export async function openChatConnection({
     return true
   }
 
+  const matchIsWatched = (thread: Thread) => {
+    return thread.channelId === reviewRelay?.watchedChannel
+  }
+
   const isLeftAlone = (thread: Thread, message: Message) => {
-    if (message.author.isBot === true) {
-      return true
+    return message.author.isBot === true || isShared(thread)
+  }
+
+  const handle = async (
+    thread: Thread,
+    message: Message,
+    answer: (prompt: ChatPrompt) => Promise<void>
+  ) => {
+    if (matchIsWatched(thread)) {
+      await reviewRelay?.take(message)
+
+      return
     }
 
-    return isShared(thread)
+    if (!isLeftAlone(thread, message)) {
+      await answer(promptOf(thread, message, wordsOf))
+    }
   }
 
   chat.onNewMention(async (thread, message) => {
-    if (isLeftAlone(thread, message)) {
-      return
-    }
-
-    const route = routeOf(thread.id)
-
-    if (route !== undefined) {
+    await handle(thread, message, async (prompt) => {
       await thread.subscribe()
-      await route.reply(promptOf(thread, message, wordsOf))
-
-      return
-    }
-
-    await thread.subscribe()
-    await orchestrator.ask(promptOf(thread, message, wordsOf))
+      await (routeOf(thread.id)?.reply ?? orchestrator.ask)(prompt)
+    })
   })
 
   chat.onDirectMessage(async (thread, message) => {
-    if (isLeftAlone(thread, message)) {
-      return
-    }
-
-    await orchestrator.ask(promptOf(thread, message, wordsOf))
+    await handle(thread, message, orchestrator.ask)
   })
 
   chat.onSubscribedMessage(async (thread, message) => {
-    if (isLeftAlone(thread, message)) {
-      return
-    }
-
-    const route = routeOf(thread.id)
-    const prompt = promptOf(thread, message, wordsOf)
-
-    await (route === undefined
-      ? orchestrator.reply(prompt)
-      : route.reply(prompt))
+    await handle(thread, message, async (prompt) => {
+      await (routeOf(thread.id)?.reply ?? orchestrator.reply)(prompt)
+    })
   })
 
   chat.onAction(
     [APPROVAL_ACTIONS.once, APPROVAL_ACTIONS.reject],
     async (event) => {
-      const tell = async (text: string) => {
-        await event.thread?.postEphemeral(
-          event.user,
-          { markdown: text },
-          {
-            fallbackToDM: false
-          }
-        )
-      }
+      const tell = tellerOf(event)
       const route = routeOf(event.threadId)
 
       if (route === undefined || event.value === undefined) {
@@ -211,6 +198,29 @@ export async function openChatConnection({
       })
     }
   )
+
+  if (reviewRelay !== undefined) {
+    chat.onNewMessage(async (thread, message) => {
+      if (matchIsWatched(thread)) {
+        await reviewRelay.take(message)
+      }
+    })
+
+    chat.onAction(APPROVE_REVIEW_ACTION, async (event) => {
+      if (event.value === undefined) {
+        return
+      }
+
+      await reviewRelay.approve({
+        user: event.user.userId,
+        threadId: event.threadId,
+        messageId: event.messageId,
+        value: event.value,
+        asked: await askedText(event, event.value),
+        tell: tellerOf(event)
+      })
+    })
+  }
 
   chat.onAction(STOP_ACTION, async (event) => {
     const route = routeOf(event.threadId)

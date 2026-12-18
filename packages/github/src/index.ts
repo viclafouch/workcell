@@ -36,3 +36,4 @@ export {
   GITHUB_WEBHOOK_SECRET_NAME,
   githubWebhookBridge
 } from './webhooks/github-bridge.ts'
+export { githubTeamReviews } from './team-reviews/team-reviews.ts'

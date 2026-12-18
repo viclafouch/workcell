@@ -2,8 +2,10 @@ import {
   metrics,
   trace,
   type Attributes,
+  type Meter,
   type MeterProvider,
   type Span,
+  type Tracer,
   type TracerProvider
 } from '@opentelemetry/api'
 import type {
@@ -80,81 +82,114 @@ export function workcellTracer({
   return tracerProvider.getTracer(INSTRUMENTATION_SCOPE)
 }
 
+type TracedCallsParams = {
+  tracer: Tracer
+  meter: Meter
+  pricing: ModelPricing
+  attributesOf: (call: OtelSpanInfo['ctx']) => Attributes
+}
+
+export function tracedCalls({
+  tracer,
+  meter,
+  pricing,
+  attributesOf
+}: TracedCallsParams): ChatMiddleware[] {
+  const usagesOfChats = new WeakMap<ChatMiddlewareContext, ChatUsages>()
+
+  const usagesOf = (chat: ChatMiddlewareContext) => {
+    return usagesOfChats.getOrInsertComputed(chat, () => {
+      return { usages: [] }
+    })
+  }
+
+  const priceUnpricedSpan = (info: OtelSpanInfo, span: Span) => {
+    if (info.kind === 'iteration') {
+      const chatUsages = usagesOf(info.ctx)
+      const usage = chatUsages.usageOfOpenSpan
+      chatUsages.usageOfOpenSpan = undefined
+
+      if (usage !== undefined && usage.cost === undefined) {
+        span.setAttribute(
+          COST_ATTRIBUTE,
+          pricing.costOfCall(info.ctx.model, usage)
+        )
+      }
+    }
+
+    if (info.kind === 'chat') {
+      const { usages } = usagesOf(info.ctx)
+      usagesOfChats.delete(info.ctx)
+
+      if (
+        usages.some(({ cost }) => {
+          return cost === undefined
+        })
+      ) {
+        span.setAttribute(
+          COST_ATTRIBUTE,
+          usages.reduce((total, usage) => {
+            return total + pricing.costOfCall(info.ctx.model, usage)
+          }, 0)
+        )
+      }
+    }
+  }
+
+  return [
+    {
+      name: TELEMETRY_PLUGIN,
+      onUsage: (chat, usage) => {
+        const chatUsages = usagesOf(chat)
+        chatUsages.usages.push(usage)
+        chatUsages.usageOfOpenSpan = usage
+      }
+    },
+    otelMiddleware({
+      tracer,
+      meter,
+      attributeEnricher: ({ ctx: chat }) => {
+        return {
+          'gen_ai.provider.name': chat.provider,
+          ...attributesOf(chat)
+        }
+      },
+      onSpanEnd: priceUnpricedSpan
+    })
+  ]
+}
+
+export function workcellMeter({
+  meterProvider = metrics.getMeterProvider()
+}: WorkerObservability = {}) {
+  return meterProvider.getMeter(INSTRUMENTATION_SCOPE)
+}
+
 export function workerTelemetry({
   tracerProvider,
-  meterProvider = metrics.getMeterProvider(),
+  meterProvider,
   pricing
 }: WorkerTelemetryParams) {
   const tracer = workcellTracer({ tracerProvider })
-  const meter = meterProvider.getMeter(INSTRUMENTATION_SCOPE)
+  const meter = workcellMeter({ meterProvider })
 
   return definePlugin({
     name: TELEMETRY_PLUGIN,
     metadataSchema: agentMetadataSchema,
     setup: (setupContext) => {
       const { threadId } = setupContext.session
-      const usagesOfChats = new WeakMap<ChatMiddlewareContext, ChatUsages>()
       let attributes = taskAttributes(threadId)
-
-      const usagesOf = (chat: ChatMiddlewareContext) => {
-        return usagesOfChats.getOrInsertComputed(chat, () => {
-          return { usages: [] }
-        })
-      }
-
-      const priceUnpricedSpan = (info: OtelSpanInfo, span: Span) => {
-        if (info.kind === 'iteration') {
-          const chatUsages = usagesOf(info.ctx)
-          const usage = chatUsages.usageOfOpenSpan
-          chatUsages.usageOfOpenSpan = undefined
-
-          if (usage !== undefined && usage.cost === undefined) {
-            span.setAttribute(
-              COST_ATTRIBUTE,
-              pricing.costOfCall(info.ctx.model, usage)
-            )
-          }
-        }
-
-        if (info.kind === 'chat') {
-          const { usages } = usagesOf(info.ctx)
-          usagesOfChats.delete(info.ctx)
-
-          if (
-            usages.some(({ cost }) => {
-              return cost === undefined
-            })
-          ) {
-            span.setAttribute(
-              COST_ATTRIBUTE,
-              usages.reduce((total, usage) => {
-                return total + pricing.costOfCall(info.ctx.model, usage)
-              }, 0)
-            )
-          }
-        }
-      }
-
-      const recordUsages: ChatMiddleware = {
-        name: TELEMETRY_PLUGIN,
-        onUsage: (chat, usage) => {
-          const chatUsages = usagesOf(chat)
-          chatUsages.usages.push(usage)
-          chatUsages.usageOfOpenSpan = usage
-        }
-      }
-      const traceRun = otelMiddleware({
+      const middleware = tracedCalls({
         tracer,
         meter,
-        attributeEnricher: ({ ctx: chat }) => {
+        pricing,
+        attributesOf: (chat) => {
           return {
             ...attributes,
-            'gen_ai.provider.name': chat.provider,
             'harness.run_id': chat.runId,
             ...('subagentRunId' in chat ? subagentAttributes(chat) : {})
           }
-        },
-        onSpanEnd: priceUnpricedSpan
+        }
       })
 
       return {
@@ -162,12 +197,11 @@ export function workerTelemetry({
           const entry = await setupContext.session.indexEntry()
           attributes = taskAttributes(threadId, entry?.metadata)
         },
-        middleware: [recordUsages, traceRun],
-        agentMiddleware: [recordUsages, traceRun],
-        contribute: [
-          SummaryMiddleware.item(recordUsages),
-          SummaryMiddleware.item(traceRun)
-        ]
+        middleware,
+        agentMiddleware: middleware,
+        contribute: middleware.map((traced) => {
+          return SummaryMiddleware.item(traced)
+        })
       }
     }
   })

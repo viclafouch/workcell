@@ -6,5 +6,5 @@ export {
 } from './slack-platform.ts'
 export { slackConsoleChat } from './slack-console-chat.ts'
 export { SLACK_FORMATTING, slackFormatting } from './slack-formatting.ts'
-export { slackThreadLinks } from './slack-thread-links.ts'
+export { slackThreadLinks, slackThreadUrl } from './slack-thread-links.ts'
 export { slackWords } from './slack-words.ts'

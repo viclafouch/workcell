@@ -92,6 +92,7 @@ catalog:
   '@viclafouch/oxc-config': ^3.0.0
   '@vitejs/plugin-react': ^6.3.0
   chat: 4.45.0
+  codeowners: ^6.0.0
   croner: 11.1.0
   class-variance-authority: ^0.7.1
   cn: ^0.5.2

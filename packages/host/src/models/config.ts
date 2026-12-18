@@ -21,6 +21,7 @@ export type ModelRole =
   | 'title'
   | 'memory'
   | 'grader'
+  | 'sorter'
 
 export type ModelConfig = {
   modelIds: Record<ModelRole, string>
@@ -45,7 +46,8 @@ export function toModelConfig({
       compaction: roleModelIds.compaction ?? defaultModelId,
       title: roleModelIds.title ?? roleModelIds.compaction ?? defaultModelId,
       memory: roleModelIds.memory ?? defaultModelId,
-      grader: roleModelIds.grader ?? defaultModelId
+      grader: roleModelIds.grader ?? defaultModelId,
+      sorter: roleModelIds.sorter ?? defaultModelId
     },
     gatewayUrl
   }

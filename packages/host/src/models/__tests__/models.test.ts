@@ -20,7 +20,8 @@ const MODEL_IDS = {
   compaction: 'claude-haiku-5-5',
   title: 'claude-haiku-5-5',
   memory: 'claude-haiku-5-5',
-  grader: 'kimi-k3'
+  grader: 'kimi-k3',
+  sorter: 'claude-haiku-5-5'
 }
 
 const requestBody = z.looseObject({ model: z.string() })
@@ -221,6 +222,11 @@ describe('createModels on a model gateway', () => {
           provider: 'model-gateway',
           api: 'openai-completions',
           model: 'kimi-k3'
+        },
+        sorter: {
+          provider: 'model-gateway',
+          api: 'anthropic-messages',
+          model: 'claude-haiku-5-5'
         }
       }
     })
@@ -250,7 +256,8 @@ describe('toModelConfig', () => {
         compaction: 'claude-haiku-5-5',
         title: 'claude-haiku-5-5',
         memory: 'claude-haiku-5-5',
-        grader: 'claude-haiku-5-5'
+        grader: 'claude-haiku-5-5',
+        sorter: 'claude-haiku-5-5'
       },
       gatewayUrl: 'https://llm.example.com'
     })
