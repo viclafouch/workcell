@@ -11,7 +11,7 @@ A Workcell pull request leaves the branch its issue links, and its body carries 
 
 Run `mattpocock-skills:pr` and write its template to `.artifacts/<branch>/body.md`. The body carries `Closes #<n>` for each issue the branch closes, and the title carries no number: the squash merge appends the number of the pull request.
 
-Done when every section of the template is filled or cut, and the body names no project, company, person or bot.
+Done when every section of the template is filled or cut, and the body names no project, company, person or agent.
 
 ## 2. Choose the evidence
 

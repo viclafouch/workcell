@@ -1,5 +1,5 @@
 import { defineConfig, mergeConfig } from 'vitest/config'
-import { workcellVitest } from './src/testing/vitest-config.ts'
+import { workcellVitest } from '@workcell/vitest-config'
 
 const TEST_TIMEOUT_FOR_REAL_GIT_AND_POSTGRES_WORK_MS = 15_000
 
@@ -17,7 +17,7 @@ export default mergeConfig(
             POLL_SHARE_OF_THE_TEST_TIMEOUT
         }
       },
-      globalSetup: ['@workcell/core/postgres-global-setup']
+      globalSetup: ['@workcell/postgres/global-setup']
     }
   })
 )

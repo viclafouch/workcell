@@ -6,7 +6,7 @@ import { pendingQuestionOf, withPendingQuestion } from '../live-turn.ts'
 const chatMessage = (id: string, sentAt: number, isMe = false) => {
   return {
     inputId: `chat:acme:C1:100.1:${id}`,
-    authorId: isMe ? 'bot' : 'person',
+    authorId: isMe ? 'orchestrator' : 'person',
     sentAt,
     isMe,
     text: `text of ${id}`
@@ -57,7 +57,7 @@ describe('pendingQuestionOf', () => {
     })
   })
 
-  it('finds nothing once the turn is saved, so chatter that never reached the bot stays out', () => {
+  it('finds nothing once the turn is saved, so chatter that never reached the orchestrator stays out', () => {
     expect(
       pendingQuestionOf({
         messages: [shownQuestion],

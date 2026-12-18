@@ -1,4 +1,4 @@
-import type { PushedCommit } from '#/api/github-api.ts'
+import type { PushedCommit } from '#/api/watch-query.ts'
 import type { HostMerge } from './merge-metadata.ts'
 
 export function isWorkerCommit({ message }: PushedCommit, workerName: string) {

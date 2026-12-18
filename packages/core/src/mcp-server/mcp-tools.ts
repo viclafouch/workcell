@@ -1,16 +1,19 @@
 import type { HarnessMcpCaller } from '@tanstack/ai-mcp/harness'
 import type { IsStarter } from '#/host/allowed-senders.ts'
-import { LIST_WORKERS, WORKER_TOOL_NAMES } from '#/orchestrator/worker-tools.ts'
+import {
+  LIST_WORKERS,
+  WORKER_TOOL_NAMES
+} from '#/orchestrator/worker-tool-names.ts'
 import { CONSOLE_TOOL_NAMES } from './console-tool-names.ts'
 
-export const BOT_TOOL_NAMES = {
-  chat: 'ask_bot',
-  resolve: 'answer_bot',
-  status: 'get_bot_status',
-  cancel: 'stop_bot'
+export const ORCHESTRATOR_TOOL_NAMES = {
+  chat: 'ask_orchestrator',
+  resolve: 'answer_orchestrator',
+  status: 'get_orchestrator_status',
+  cancel: 'stop_orchestrator'
 } as const
 
-const TOOLSETS = ['bot', 'workers', 'console'] as const
+const TOOLSETS = ['orchestrator', 'workers', 'console'] as const
 
 type McpToolset = (typeof TOOLSETS)[number]
 
@@ -23,26 +26,26 @@ type McpToolEntry = {
 
 const MCP_TOOLS: readonly McpToolEntry[] = [
   {
-    name: BOT_TOOL_NAMES.chat,
-    toolset: 'bot',
+    name: ORCHESTRATOR_TOOL_NAMES.chat,
+    toolset: 'orchestrator',
     isReadOnly: false,
     isStarterOnly: false
   },
   {
-    name: BOT_TOOL_NAMES.resolve,
-    toolset: 'bot',
+    name: ORCHESTRATOR_TOOL_NAMES.resolve,
+    toolset: 'orchestrator',
     isReadOnly: false,
     isStarterOnly: false
   },
   {
-    name: BOT_TOOL_NAMES.status,
-    toolset: 'bot',
+    name: ORCHESTRATOR_TOOL_NAMES.status,
+    toolset: 'orchestrator',
     isReadOnly: true,
     isStarterOnly: false
   },
   {
-    name: BOT_TOOL_NAMES.cancel,
-    toolset: 'bot',
+    name: ORCHESTRATOR_TOOL_NAMES.cancel,
+    toolset: 'orchestrator',
     isReadOnly: false,
     isStarterOnly: false
   },

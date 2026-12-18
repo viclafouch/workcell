@@ -1,6 +1,6 @@
 import type { PullRequestReviewState } from '@octokit/graphql-schema'
 import type { TaskEnd } from '@workcell/core'
-import type { Author, WatchedPullRequest } from '#/api/github-api.ts'
+import type { Author, WatchedPullRequest } from '#/api/watch-query.ts'
 
 const REVIEW_STATES_THAT_WAKE = new Set<PullRequestReviewState>([
   'CHANGES_REQUESTED',

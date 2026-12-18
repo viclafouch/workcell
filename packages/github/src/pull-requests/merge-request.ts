@@ -1,8 +1,6 @@
 import type { PullRequestMergeMethod } from '@octokit/graphql-schema'
-import type {
-  RequestMergeParams,
-  WatchedPullRequest
-} from '#/api/github-api.ts'
+import type { RequestMergeParams } from '#/api/merge-api.ts'
+import type { WatchedPullRequest } from '#/api/watch-query.ts'
 
 const MERGE_METHODS = {
   SQUASH: { name: 'squash', setting: 'squashMergeAllowed' },

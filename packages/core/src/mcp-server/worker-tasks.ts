@@ -3,8 +3,8 @@ import {
   CallToolResultV2Schema,
   CancelTaskRequestV2Schema,
   GetTaskRequestV2Schema,
-  InputRequestsV2Schema,
   hasTaskClientCapabilityV2,
+  InputRequestsV2Schema,
   TASKS_EXTENSION_ID_V2,
   UpdateTaskRequestV2Schema,
   type DetailedTaskV2
@@ -22,12 +22,16 @@ import {
   ANSWER_WORKER,
   START_WORKER,
   STOP_WORKER
-} from '#/orchestrator/worker-tools.ts'
-import type { ListedWorker } from '#/workers/live-workers.ts'
-import { answerReplyOrWait, openWaitsOf } from '#/workers/worker-reply.ts'
-import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
-import type { WorkerView } from '#/workers/worker-view.ts'
-import { cancelIdOf, type Workers } from '#/workers/workers.ts'
+} from '#/orchestrator/worker-tool-names.ts'
+import { cancelIdOf } from '#/workers/finish-worker.ts'
+import {
+  answerReplyOrWait,
+  openWaitsOf
+} from '#/workers/people/worker-reply.ts'
+import type { ListedWorker } from '#/workers/view/live-workers.ts'
+import type { ViewWorkers } from '#/workers/view/worker-view-reader.ts'
+import type { WorkerView } from '#/workers/view/worker-view.ts'
+import type { Workers } from '#/workers/workers.ts'
 
 const POLL_INTERVAL_MS = 5000
 

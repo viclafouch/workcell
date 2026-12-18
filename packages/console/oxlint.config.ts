@@ -55,6 +55,10 @@ export default defineConfig({
   },
   overrides: [
     {
+      files: ['src/server/fixture*.ts'],
+      rules: { 'max-lines': ['error', { max: 700 }] }
+    },
+    {
       files: FILES_RUN_BY_NODE,
       rules: {
         'import/no-relative-parent-imports': 'off'

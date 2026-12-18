@@ -7,6 +7,10 @@ const SHARED_MODULE_GRAPH_MESSAGE =
 const [UNUSED_VARS_LEVEL, UNUSED_VARS_OPTIONS] =
   typescript.rules['no-unused-vars']
 
+const MOST_LINES_OF_A_MODULE = 400
+
+const MOST_LINES_OF_A_TEST = 700
+
 export const workcellLint = defineConfig({
   extends: [typescript, turbo, vitest, imports],
   options: {
@@ -16,6 +20,7 @@ export const workcellLint = defineConfig({
   },
   ignorePatterns: ['node_modules/**', 'dist/**'],
   rules: {
+    'max-lines': ['error', { max: MOST_LINES_OF_A_MODULE }],
     'no-unused-vars': [
       UNUSED_VARS_LEVEL,
       { ...UNUSED_VARS_OPTIONS, ignoreUsingDeclarations: true }
@@ -32,5 +37,13 @@ export const workcellLint = defineConfig({
         doMock: SHARED_MODULE_GRAPH_MESSAGE
       }
     ]
-  }
+  },
+  overrides: [
+    {
+      files: ['**/__tests__/**', 'e2e/**'],
+      rules: {
+        'max-lines': ['error', { max: MOST_LINES_OF_A_TEST }]
+      }
+    }
+  ]
 })

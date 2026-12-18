@@ -1,11 +1,11 @@
 import type { HarnessUser } from '@tanstack/ai-harness'
 import type { IntakeTicket, Ticket } from '@workcell/core'
+import type { LinearApi } from './linear-api.ts'
 import {
   STARTED_STATE_TYPE,
-  type LinearApi,
   type LinearTicket,
   type LinearTicketDetails
-} from './linear-api.ts'
+} from './linear-queries.ts'
 import {
   repositoryLabelList,
   ticketTask,

@@ -1,9 +1,9 @@
-import type { PullRequestHeadRef } from '#/api/github-api.ts'
 import {
   splitRepository,
   undefinedOnStatus,
   type GithubOctokit
 } from '#/api/github-octokit.ts'
+import type { PullRequestHeadRef } from '#/api/watch-query.ts'
 
 const MISSING_BRANCH_STATUS = 422
 

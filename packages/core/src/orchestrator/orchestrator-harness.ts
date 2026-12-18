@@ -13,13 +13,11 @@ import {
 import { boundToolOutput } from '@tanstack/ai-harness/plugins/node'
 import { renderCatalog, type SkillSource } from '@tanstack/ai-skills'
 import { skills } from '@tanstack/ai-skills/harness'
-import {
-  untilABudgetStop,
-  workerBudget,
-  type ModelPricing
-} from '#/budget/budget.ts'
+import { untilABudgetStop, workerBudget } from '#/budget/budget.ts'
 import type { BudgetLimits } from '#/budget/limits.ts'
-import { feedback, type FeedbackOptions } from '#/feedback/feedback.ts'
+import type { ModelPricing } from '#/budget/spending.ts'
+import type { FeedbackOptions } from '#/feedback/feedback-report.ts'
+import { feedback } from '#/feedback/feedback.ts'
 import { AGENT_DURABILITY } from '#/host/agent-durability.ts'
 import type { IsStarter } from '#/host/allowed-senders.ts'
 import { durableCompaction } from '#/host/durable-compaction.ts'
@@ -33,13 +31,14 @@ import {
   workerTelemetry,
   type WorkerObservability
 } from '#/telemetry/worker-telemetry.ts'
-import { WEB_FETCH_RULE } from '#/workers/permission-rules.ts'
-import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
+import { WEB_FETCH_RULE } from '#/workers/rules/permission-rules.ts'
+import type { ViewWorkers } from '#/workers/view/worker-view-reader.ts'
 import type { Workers } from '#/workers/workers.ts'
 import { orchestratorTools } from './orchestrator-tools.ts'
 import { starterOnlyGuard } from './starter-only-tools.ts'
 import type { WaysIn } from './ways-in.ts'
-import { WORKER_TOOL_NAMES, workerTools } from './worker-tools.ts'
+import { WORKER_TOOL_NAMES } from './worker-tool-names.ts'
+import { workerTools } from './worker-tools.ts'
 
 const ORCHESTRATOR_HARNESS_NAME = 'workcell/orchestrator'
 

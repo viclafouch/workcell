@@ -69,7 +69,7 @@ export function delegationWayIn({
   repositoryLabels,
   tracker
 }: DelegationWayInParams) {
-  return `A Linear ticket that an allowed starter delegates to the bot, with a repository label (${repositoryLabelList(repositoryLabels)}), joins the queue of ${tracker}`
+  return `A Linear ticket that an allowed starter delegates to the orchestrator, with a repository label (${repositoryLabelList(repositoryLabels)}), joins the queue of ${tracker}`
 }
 
 export function delegationAck(ticket: string) {

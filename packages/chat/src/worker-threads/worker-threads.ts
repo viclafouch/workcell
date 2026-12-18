@@ -1,30 +1,12 @@
-import { z } from 'zod'
 import type { ChatMiddleware } from '@tanstack/ai'
+import { definePlugin } from '@tanstack/ai-harness'
 import {
-  definePlugin,
-  type AnyHarness,
-  type HarnessHost
-} from '@tanstack/ai-harness'
-import {
-  HOST_USER,
   joinCutOffAnswer,
   pausedInterrupts,
   todosOf,
   WorkerSandboxSetup,
-  workerMetadataSchema,
-  type LiveWorker,
-  type MessageWorkerParams,
-  type StopWorkerParams,
-  type ThreadLine,
-  type WorkerApproval,
-  type WorkerChange,
   type WorkerMetadata
 } from '@workcell/core'
-import type {
-  ApprovalClick,
-  ThreadRoute
-} from '#/connection/chat-connection.ts'
-import type { LogLine } from '#/connection/chat-logger.ts'
 import type {
   ChatIdentity,
   ChatMessage,
@@ -32,13 +14,26 @@ import type {
 } from '#/connection/chat-surface.ts'
 import type { SentFileSource } from '#/files/sent-file-uploads.ts'
 import { CHAT_LINES, type ChatLines } from '#/prompts/chat.ts'
+import { followChanges } from './follow-changes.ts'
+import { postLineOnce, type LinePosterOptions } from './line-poster.ts'
+import {
+  identityOfProfile,
+  workerProfiles,
+  type WorkerProfile
+} from './worker-profiles.ts'
 import {
   approvalCard,
-  decidedCard,
-  workerOpening,
   planCard,
+  workerOpening,
   type WorkerThreadLink
 } from './worker-thread-cards.ts'
+import {
+  threadMetadataSchema,
+  threadOf,
+  workerThreadOf,
+  type OpenedThreadMetadata,
+  type ThreadMetadata
+} from './worker-thread-metadata.ts'
 import {
   markAsked,
   messageOfChunk,
@@ -46,9 +41,11 @@ import {
   type ThreadPosts
 } from './worker-thread-posts.ts'
 import {
-  createThreadStatus,
-  type ThreadStatus
-} from './worker-thread-status.ts'
+  routeOfThread,
+  type WorkerLog,
+  type WorkerThreadRoutesOptions
+} from './worker-thread-routes.ts'
+import { createThreadStatus } from './worker-thread-status.ts'
 import {
   stoppedWait,
   unaskedApprovals,
@@ -62,35 +59,9 @@ const THREAD_PLUGIN = 'workcell/chat-worker-thread'
 
 const TODO_WRITE = 'todo_write'
 
-const TURN_STATUSES = new Set<LiveWorker['liveStatus']>(['queued', 'running'])
-
-const threadSchema = z.object({ chatThreadId: z.string() })
-
-const openingSchema = z.object({ messageId: z.string(), links: z.string() })
-
-const postedLinesSchema = z.object({
-  chatPostedLines: z.array(z.string()).default([])
-})
-
-const threadMetadataSchema = workerMetadataSchema.extend({
-  ...threadSchema.partial().shape,
-  chatOpening: openingSchema.optional(),
-  ...postedLinesSchema.partial().shape
-})
-
-type ThreadMetadata = z.infer<typeof threadMetadataSchema>
-
-const openedThreadSchema = threadSchema.extend({ chatOpening: openingSchema })
-
-type OpenedThreadMetadata = z.infer<typeof openedThreadSchema>
-
 type OpenedThread = { threadId: string; identity: ChatIdentity }
 
 type WorkerThreadState = { opened?: OpenedThread }
-
-export type WorkerProfile = { name: string; title: string; iconUrl?: string }
-
-type WorkerLog = { info: LogLine; error: LogLine }
 
 type CreateWorkerThreadsParams = {
   surface: ChatSurface
@@ -103,305 +74,8 @@ type CreateWorkerThreadsParams = {
   sentFiles?: SentFileSource
 }
 
-type WorkerThreadRoutesOptions = {
-  liveWorkers: () => LiveWorker[]
-  workers: {
-    messageWorker: (message: MessageWorkerParams) => Promise<void>
-    answerApproval: (approval: WorkerApproval) => Promise<boolean>
-    stopWorker: (stop: StopWorkerParams) => Promise<boolean>
-  }
-}
-
-type LinePosterOptions = {
-  liveWorkers: () => LiveWorker[]
-  host: Pick<HarnessHost, 'sessions'>
-  harness: AnyHarness
-}
-
-type ClickAnswerOptions = {
-  surface: ChatSurface
-  workers: Pick<WorkerThreadRoutesOptions['workers'], 'answerApproval'>
-  threadId: string
-  workerThreadId: string
-  log: WorkerLog
-  lines: ChatLines
-}
-
-function workerProfiles(workers: readonly WorkerProfile[]) {
-  const profileOf = new Map(
-    workers.map((profile) => {
-      return [profile.name, profile]
-    })
-  )
-
-  return (worker: string): WorkerProfile => {
-    return (
-      profileOf.get(worker) ?? {
-        name: worker,
-        title: worker
-      }
-    )
-  }
-}
-
-function identityOfProfile({ name, iconUrl }: WorkerProfile): ChatIdentity {
-  return { name, iconUrl }
-}
-
 function noLinks(): WorkerThreadLink[] {
   return []
-}
-
-export function threadOf(metadata: unknown): string | undefined {
-  return threadSchema.safeParse(metadata).data?.chatThreadId
-}
-
-async function answerClick(
-  {
-    surface,
-    workers,
-    threadId,
-    workerThreadId,
-    log,
-    lines
-  }: ClickAnswerOptions,
-  { user, waitId, answer, messageId, asked, tell }: ApprovalClick
-) {
-  const isAnswered = await workers.answerApproval({
-    threadId,
-    waitId,
-    approver: { id: user },
-    answer
-  })
-
-  if (!isAnswered) {
-    log.info({ user, waitId }, 'an approval already settled')
-    await tell(lines.settledApproval)
-
-    return
-  }
-
-  log.info({ user, waitId, answer }, 'approval answered')
-  await surface.edit({
-    threadId: workerThreadId,
-    messageId,
-    message: decidedCard({
-      asked,
-      answer,
-      approver: surface.mention(workerThreadId, user),
-      lines
-    })
-  })
-}
-
-type FollowChangesParams = {
-  identityOf: (worker: string) => ChatIdentity
-  surface: ChatSurface
-  status: ThreadStatus
-  openingOf: (
-    metadata: WorkerMetadata,
-    isOpen: boolean
-  ) => { message: ChatMessage }
-}
-
-function followChanges({
-  identityOf,
-  surface,
-  status,
-  openingOf
-}: FollowChangesParams) {
-  return async (change: WorkerChange) => {
-    const threadId = threadOf(change.worker)
-
-    if (threadId === undefined) {
-      return
-    }
-
-    if (change.type === 'finished') {
-      const identity = identityOf(change.worker.name)
-      const opening = openedThreadSchema.safeParse(change.worker).data
-        ?.chatOpening
-
-      if (change.worker.report !== undefined) {
-        await surface.post({
-          target: { threadId },
-          identity,
-          message: { markdown: change.worker.report }
-        })
-      }
-
-      await status.close(threadId, identity)
-
-      if (opening !== undefined) {
-        await surface.edit({
-          threadId,
-          messageId: opening.messageId,
-          message: openingOf(change.worker, false).message
-        })
-      }
-
-      return
-    }
-
-    await status.showLive(threadId, change.worker)
-  }
-}
-
-function workerThreadOf(metadata: WorkerMetadata | undefined) {
-  const threadId = threadOf(metadata)
-
-  return metadata === undefined || threadId === undefined
-    ? undefined
-    : { threadId, worker: metadata.name }
-}
-
-function postLineOnce({
-  liveWorkers,
-  host,
-  harness,
-  surface,
-  identityOf
-}: LinePosterOptions & {
-  surface: ChatSurface
-  identityOf: (worker: string) => ChatIdentity
-}) {
-  return async ({ threadId, inputId, line }: ThreadLine) => {
-    const worker = liveWorkers().find((live) => {
-      return live.threadId === threadId
-    })
-    const chatThreadId = threadOf(worker)
-
-    if (worker === undefined || chatThreadId === undefined) {
-      return
-    }
-
-    const { chatPostedLines } = postedLinesSchema.parse(worker)
-
-    if (chatPostedLines.includes(inputId)) {
-      return
-    }
-
-    await surface.post({
-      target: { threadId: chatThreadId },
-      identity: identityOf(worker.name),
-      message: { markdown: line }
-    })
-    await host.sessions.update({
-      user: HOST_USER,
-      harness,
-      threadId,
-      update: (entry) => {
-        return entry.metadata === undefined
-          ? {}
-          : {
-              metadata: {
-                ...entry.metadata,
-                chatPostedLines: [
-                  ...postedLinesSchema.parse(entry.metadata).chatPostedLines,
-                  inputId
-                ]
-              }
-            }
-      }
-    })
-  }
-}
-
-type RouteOfThreadParams = WorkerThreadRoutesOptions & {
-  chatThreadId: string
-  surface: ChatSurface
-  status: ThreadStatus
-  allowedStarters: readonly string[]
-  logger: { child: (bindings: Record<string, unknown>) => WorkerLog }
-  lines: ChatLines
-}
-
-function routeOfThread({
-  chatThreadId,
-  liveWorkers,
-  workers,
-  surface,
-  status,
-  allowedStarters,
-  logger,
-  lines
-}: RouteOfThreadParams): ThreadRoute | undefined {
-  const worker = liveWorkers().find((live) => {
-    return threadOf(live) === chatThreadId
-  })
-
-  if (worker === undefined) {
-    return undefined
-  }
-
-  const { threadId, name } = worker
-  const log = logger.child({ module: 'chat', threadId, worker: name })
-
-  const ignoresColleague = (user: string) => {
-    const isColleague = !allowedStarters.includes(user)
-
-    if (isColleague) {
-      log.info({ user }, 'a colleague in a worker thread left alone')
-    }
-
-    return isColleague
-  }
-
-  return {
-    reply: async ({ user, text, files, inputId }) => {
-      if (ignoresColleague(user)) {
-        return
-      }
-
-      if (!TURN_STATUSES.has(worker.liveStatus)) {
-        await status.showLine(chatThreadId, lines.readingStatus, name)
-      }
-
-      try {
-        await workers.messageWorker({
-          threadId,
-          sender: { id: user },
-          inputId,
-          message: text,
-          files
-        })
-      } catch (error) {
-        await status.showLive(chatThreadId, worker)
-        throw error
-      }
-    },
-    approve: async (click) => {
-      if (ignoresColleague(click.user)) {
-        return
-      }
-
-      await answerClick(
-        {
-          surface,
-          workers,
-          threadId,
-          workerThreadId: chatThreadId,
-          log,
-          lines
-        },
-        click
-      )
-    },
-    stop: async (user) => {
-      if (ignoresColleague(user)) {
-        return
-      }
-
-      const stopped = await workers.stopWorker({
-        threadId,
-        user: { id: user }
-      })
-
-      if (!stopped) {
-        await status.showLive(chatThreadId, worker)
-      }
-    }
-  }
 }
 
 export function createWorkerThreads({

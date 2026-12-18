@@ -10,7 +10,7 @@ import {
 } from '@tanstack/ai-sandbox'
 import { localProcessSandbox } from '@tanstack/ai-sandbox-local-process'
 import { workcellTracer } from '#/telemetry/worker-telemetry.ts'
-import { createWorkerLifecycle } from '#/workers/lifecycle.ts'
+import { createWorkerLifecycle } from '#/workers/turn/lifecycle.ts'
 import {
   FREE_MODEL_PRICING,
   ROOMY_LIMITS,

@@ -5,9 +5,9 @@ import {
   type StreamChunk
 } from '@tanstack/ai'
 import { definePlugin } from '@tanstack/ai-harness'
+import type { SentFileStore } from '@workcell/postgres'
 import { SEND_FILE_TEXT } from '#/prompts/send-files.ts'
 import { activityContentOf } from '#/session/activities.ts'
-import type { SentFileStore } from '#/store/sent-file-store.ts'
 
 const SEND_FILES_PLUGIN = 'workcell/send-files'
 

@@ -1,5 +1,8 @@
 import { assert, describe, expect, it } from 'vitest'
-import { createDatabase, createMigratedDatabase } from '@workcell/core/testing'
+import {
+  createDatabase,
+  createMigratedDatabase
+} from '@workcell/postgres/testing'
 import { checkDatabaseSchema } from '#/machine-check/check-database-schema.ts'
 
 const COMMANDS = {

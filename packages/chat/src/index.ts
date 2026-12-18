@@ -47,11 +47,9 @@ export {
   type PlanProgress
 } from './prompts/chat.ts'
 export type { WorkerThreadLink } from './worker-threads/worker-thread-cards.ts'
-export {
-  createWorkerThreads,
-  threadOf,
-  type WorkerProfile
-} from './worker-threads/worker-threads.ts'
+export { createWorkerThreads } from './worker-threads/worker-threads.ts'
+export { threadOf } from './worker-threads/worker-thread-metadata.ts'
+export { type WorkerProfile } from './worker-threads/worker-profiles.ts'
 export {
   chatThreadContexts,
   type ChatPerson,

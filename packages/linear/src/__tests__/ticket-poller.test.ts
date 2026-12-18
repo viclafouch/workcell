@@ -18,18 +18,18 @@ import {
   fakeLinear,
   IN_PROGRESS,
   LINEAR_API_KEY,
+  listenToFakeLinear,
   openPoller,
   READY_LABEL,
   recordStarts,
   REQUESTS_RESET_IN_MS,
+  resetFakeLinear,
   RETRY_AFTER_SECONDS,
   roomFor,
-  type StartedWorker,
   stateOf,
   TODO,
-  listenToFakeLinear,
-  resetFakeLinear,
-  uuidOf
+  uuidOf,
+  type StartedWorker
 } from './fake-linear.ts'
 
 describe('the ticket poller', () => {

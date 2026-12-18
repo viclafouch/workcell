@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { createHarnessHost } from '@tanstack/ai-harness'
 import { fakeText } from '@tanstack/ai/testing'
-import { createSchedules, type Schedule } from '#/schedules/schedules.ts'
-import type { Database } from '#/store/database.ts'
-import { createHarnessPersistence } from '#/store/harness-persistence.ts'
+import { createHarnessPersistence, type Database } from '@workcell/postgres'
 import {
   createMigratedDatabase,
   openTestDatabase
-} from '#/testing/test-database.ts'
+} from '@workcell/postgres/testing'
+import { createSchedules, type Schedule } from '#/schedules/schedules.ts'
 import { SILENT_HOST_LOGGER, TEST_STARTER } from '#/testing/test-doubles.ts'
-import type { WorkerTask } from '#/workers/workers.ts'
+import type { WorkerTask } from '#/workers/start/worker-task.ts'
 
 const EVERY_SECOND = '* * * * * *'
 

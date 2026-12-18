@@ -24,7 +24,7 @@ describe('the Slack link of a thread', () => {
     ).toBe('https://acme.slack.com/archives/C0TEST/p1795448000123456')
   })
 
-  it('links the thread of the bot', () => {
+  it('links the thread of the orchestrator', () => {
     expect(
       threadLink({ threadId: 'slack:C0TEST:1795448000.000100', metadata: null })
     ).toBe('https://acme.slack.com/archives/C0TEST/p1795448000000100')

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { mcpServerCard } from '#/mcp-server/server-card.ts'
-import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
   bash,

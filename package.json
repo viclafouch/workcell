@@ -11,8 +11,8 @@
   "scripts": {
     "lint": "turbo run lint lint:root",
     "lint:fix": "turbo run lint:fix lint:fix:root && oxfmt",
-    "lint:root": "oxlint *.ts scripts packages/oxlint-config",
-    "lint:fix:root": "oxlint --fix *.ts scripts packages/oxlint-config",
+    "lint:root": "oxlint *.ts scripts packages/oxlint-config packages/vitest-config && node scripts/check-doc-links.ts",
+    "lint:fix:root": "oxlint --fix *.ts scripts packages/oxlint-config packages/vitest-config",
     "typecheck": "turbo run typecheck typecheck:root",
     "typecheck:root": "tsc --noEmit",
     "format": "oxfmt",

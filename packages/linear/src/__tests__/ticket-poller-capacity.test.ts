@@ -5,10 +5,10 @@ import {
   fiveWaitingTickets,
   IN_PROGRESS,
   keysInQueue,
-  openPoller,
-  TODO,
   listenToFakeLinear,
+  openPoller,
   resetFakeLinear,
+  TODO,
   workersWithCapacity
 } from './fake-linear.ts'
 

@@ -1,12 +1,14 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import type { Database } from '#/store/database.ts'
-import { createSandboxInstanceStore } from '#/store/sandbox-instance-store.ts'
-import { createPostgresSessionIndexStore } from '#/store/session-index-store.ts'
-import { createWorkerChangesStore } from '#/store/worker-changes-store.ts'
+import {
+  createPostgresSessionIndexStore,
+  createSandboxInstanceStore,
+  createWorkerChangesStore,
+  type Database
+} from '@workcell/postgres'
 import {
   createMigratedDatabase,
   openTestDatabase
-} from '#/testing/test-database.ts'
+} from '@workcell/postgres/testing'
 import { WORKER_HARNESS_NAME } from '#/workers/harness.ts'
 import { planWorkerReset, resetWorkers } from '#/workers/worker-reset.ts'
 

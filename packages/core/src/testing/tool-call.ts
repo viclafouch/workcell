@@ -18,12 +18,12 @@ import { memoryPersistence } from '@tanstack/ai-persistence'
 import { sandboxWorkspaceBackend } from '@tanstack/ai-sandbox/harness'
 import type { SkillSource } from '@tanstack/ai-skills'
 import { fakeText } from '@tanstack/ai/testing'
-import type { FeedbackOptions } from '#/feedback/feedback.ts'
+import type { FeedbackOptions } from '#/feedback/feedback-report.ts'
 import { readOnlyCredentials } from '#/host/read-only-credentials.ts'
 import { WORKSPACE_ROOT } from '#/sandbox/sandbox-facts.ts'
 import type { WorkerMetadata } from '#/session/metadata.ts'
 import { defineWorkerHarness } from '#/workers/harness.ts'
-import type { WorkerLifecycle } from '#/workers/lifecycle.ts'
+import type { WorkerLifecycle } from '#/workers/turn/lifecycle.ts'
 import {
   createHostFreeLifecycle,
   type createHostFreeSandbox

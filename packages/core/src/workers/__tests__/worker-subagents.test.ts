@@ -3,12 +3,12 @@ import { z } from 'zod'
 import type { ReadableSpan } from '@opentelemetry/sdk-trace'
 import type { ModelMessage, TextOptions } from '@tanstack/ai'
 import { fakeText, type FakeResponseStep } from '@tanstack/ai/testing'
+import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { createModelPricing } from '#/budget/pricing.ts'
 import { HOST_USER } from '#/host/access.ts'
-import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import { subagentRunsOf } from '#/workers/subagent.ts'
-import type { WorkerView } from '#/workers/worker-view.ts'
+import type { WorkerView } from '#/workers/view/worker-view.ts'
 import {
   bash,
   callTool,

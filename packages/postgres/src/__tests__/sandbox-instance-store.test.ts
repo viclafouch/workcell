@@ -1,0 +1,29 @@
+import { beforeAll, describe } from 'vitest'
+import { runSandboxInstanceStoreConformance } from '@tanstack/ai-sandbox/testkit'
+import type { Database } from '#/database.ts'
+import { createSandboxInstanceStore } from '#/sandbox-instance-store.ts'
+import {
+  createMigratedDatabase,
+  openTestDatabase
+} from '#/testing/test-database.ts'
+
+let database: Database
+
+describe('createSandboxInstanceStore', () => {
+  beforeAll(async () => {
+    database = openTestDatabase(await createMigratedDatabase())
+
+    return async () => {
+      await database.close()
+    }
+  })
+
+  runSandboxInstanceStoreConformance('Postgres', async () => {
+    await database.query(
+      'empty the sandbox instances',
+      'TRUNCATE sandbox_instances'
+    )
+
+    return createSandboxInstanceStore(database)
+  })
+})

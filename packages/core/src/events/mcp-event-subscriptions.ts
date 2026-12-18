@@ -6,10 +6,9 @@ import {
   type MCPEventStore,
   type MCPEventSubscribeResult
 } from '@tanstack/ai-mcp/events'
+import { createMcpEventStore, type Database } from '@workcell/postgres'
 import { toSdkLogger, type LeveledLog } from '#/host/tanstack-logger.ts'
 import { authorizedHeaders } from '#/mcp/mcp-servers.ts'
-import type { Database } from '#/store/database.ts'
-import { createMcpEventStore } from '#/store/mcp-event-store.ts'
 import type { EventIntake } from './event-intake.ts'
 
 export const MCP_EVENTS_PATH = '/events/mcp'

@@ -7,7 +7,7 @@ import type {
   WorkerView
 } from '@workcell/core'
 
-export const HARNESS_NAMES = ['worker', 'bot'] as const
+export const HARNESS_NAMES = ['worker', 'orchestrator'] as const
 
 export type HarnessName = (typeof HARNESS_NAMES)[number]
 
@@ -52,7 +52,7 @@ export type ChatThreadDetails = {
 }
 
 export type ConsoleChat = ChatMark & {
-  bot?: () => Promise<ChatPerson | null>
+  orchestrator?: () => Promise<ChatPerson | null>
   person?: (userId: string) => Promise<ChatPerson | null>
   describe?: (threadId: string) => Promise<ChatThreadDetails>
   threadUrl?: (threadId: string) => Promise<string | undefined>
@@ -74,7 +74,7 @@ export type ConsoleContext = {
   logger: ConsoleLogger
   harness: {
     worker: HarnessRoute
-    bot?: HarnessRoute
+    orchestrator?: HarnessRoute
   }
   workers: {
     capacity: number

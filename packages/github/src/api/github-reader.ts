@@ -1,6 +1,6 @@
 import type { Maybe, PullRequest, Repository } from '@octokit/graphql-schema'
-import type { PullRequestHeadRef } from './github-api.ts'
 import { splitRepository, type GithubOctokit } from './github-octokit.ts'
+import type { PullRequestHeadRef } from './watch-query.ts'
 
 const REVIEW_THREAD_QUERY = `query ReviewThread($id: ID!) {
   node(id: $id) {

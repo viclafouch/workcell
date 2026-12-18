@@ -48,13 +48,13 @@ export const useChatSpeakers = ({
   chatThreadId,
   agentName
 }: UseChatSpeakersParams) => {
-  const isBotThread = harness === 'bot'
+  const isOrchestratorThread = harness === 'orchestrator'
   const brandQuery = useQuery(getBrandQueryOpts())
   const chatMarksQuery = useQuery(getChatMarksQueryOpts())
   const chatThreadQuery = useQuery(getChatThreadQueryOpts(chatThreadId))
   const workerIdentitiesQuery = useQuery({
     ...listWorkerIdentitiesQueryOpts(),
-    enabled: !isBotThread
+    enabled: !isOrchestratorThread
   })
   const chatMarks = chatMarksQuery.data ?? []
   const adapter = chatThreadId === null ? null : chatAdapterOf(chatThreadId)
@@ -62,10 +62,10 @@ export const useChatSpeakers = ({
     chatMarks.find((candidate) => {
       return candidate.adapter === adapter
     }) ?? chatMarks[0]
-  const bot: ChatSpeaker = {
+  const orchestrator: ChatSpeaker = {
     fallback: 'brand',
-    name: brandQuery.data?.name ?? chatMark?.bot?.name,
-    avatarUrl: chatMark?.bot?.avatarUrl
+    name: brandQuery.data?.name ?? chatMark?.orchestrator?.name,
+    avatarUrl: chatMark?.orchestrator?.avatarUrl
   }
   const { people, sentMessages } = indexThread(chatThreadQuery.data)
   const identity = workerIdentitiesQuery.data?.find(({ name }) => {
@@ -75,8 +75,8 @@ export const useChatSpeakers = ({
   const personOf = (message: PersonMessage): PersonSpeaker => {
     const chatInput = chatInputOf(message.id)
 
-    if (chatInput === null && !isBotThread) {
-      return { ...bot, sentAt: message.createdAt }
+    if (chatInput === null && !isOrchestratorThread) {
+      return { ...orchestrator, sentAt: message.createdAt }
     }
 
     const sent =
@@ -99,8 +99,8 @@ export const useChatSpeakers = ({
     details: chatThreadQuery.data ?? null,
     isSettled: chatThreadId === null || !chatThreadQuery.isPending,
     chatMark,
-    agent: isBotThread
-      ? bot
+    agent: isOrchestratorThread
+      ? orchestrator
       : {
           fallback: 'worker' as const,
           name: agentName,

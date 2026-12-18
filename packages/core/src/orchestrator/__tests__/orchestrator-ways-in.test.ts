@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
+import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { createLiveRows } from '#/live/live-rows.ts'
-import { createMigratedDatabase } from '#/testing/test-database.ts'
 import type { QueueRow } from '#/tracker/ticket.ts'
 import {
   callTool,

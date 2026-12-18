@@ -1,7 +1,7 @@
 export { isStarterIn } from '#/host/allowed-senders.ts'
 export { timersKeepingTheProcessAlive } from './live-timers.ts'
 export { readOnlyCredentials } from '#/host/read-only-credentials.ts'
-export { captureChanges, restoreChanges } from '#/workers/changes.ts'
+export { captureChanges, restoreChanges } from '#/workers/sandbox/changes.ts'
 export { askLibraryQuestion, openQuestionHost } from './library-question.ts'
 export { createLibrarySandbox } from '#/sandbox/library-sandbox.ts'
 export {
@@ -13,11 +13,6 @@ export {
   createHostFreeSandbox,
   HOST_FREE_REPOSITORY
 } from './host-free-sandbox.ts'
-export {
-  createDatabase,
-  createMigratedDatabase,
-  openTestDatabase
-} from './test-database.ts'
 export { SILENT_HOST_LOGGER, TEST_STARTER } from './test-doubles.ts'
 export { execInWorkspace } from './sandbox-exec.ts'
 export {

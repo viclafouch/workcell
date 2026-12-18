@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { toolDefinition } from '@tanstack/ai'
 import { definePlugin } from '@tanstack/ai-harness'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
+import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { HOST_USER } from '#/host/access.ts'
 import { StarterOnlyTools } from '#/orchestrator/starter-only-tools.ts'
 import {
@@ -13,7 +14,6 @@ import {
   STANDARDS,
   startSkillServer
 } from '#/skills/__tests__/skill-server.ts'
-import { createMigratedDatabase } from '#/testing/test-database.ts'
 import {
   LONG_HOST_TOOL,
   longHostTool,
@@ -28,10 +28,10 @@ import {
   ORCHESTRATOR_NAME,
   REPOSITORY,
   routedResponses,
+  systemPromptTexts,
   textOf,
   TICKET_START,
   toolResults,
-  systemPromptTexts,
   toolResultsOf
 } from '#/workers/__tests__/worker-fixtures.ts'
 import {

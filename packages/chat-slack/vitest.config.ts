@@ -1,1 +1,1 @@
-export { workcellVitest as default } from '@workcell/core/vitest-config'
+export { workcellVitest as default } from '@workcell/vitest-config'

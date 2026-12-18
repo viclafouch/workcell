@@ -9,14 +9,16 @@ import { fakeText } from '@tanstack/ai/testing'
 import { createModelPricing, openWorkcell } from '@workcell/core'
 import {
   createHostFreeSandbox,
-  createMigratedDatabase,
-  openTestDatabase,
   SILENT_HOST_LOGGER,
   TEST_STARTER
 } from '@workcell/core/testing'
+import {
+  createMigratedDatabase,
+  openTestDatabase
+} from '@workcell/postgres/testing'
 import { execFileAsync } from '#/exec-file.ts'
 import { createLogger } from '#/logger.ts'
-import { type HttpRoute, openHttpLayer } from '#/service/http-layer.ts'
+import { openHttpLayer, type HttpRoute } from '#/service/http-layer.ts'
 import { mcpRoute } from '#/service/mcp-route.ts'
 
 const SPEC_VERSION = '2026-07-28'
@@ -54,16 +56,20 @@ async function openConformanceWorkcell() {
   })
   const model = fakeText()
   const workcell = await openWorkcell({
-    database,
-    migrateCommand: 'pnpm db:migrate',
+    store: { database, migrateCommand: 'pnpm db:migrate' },
     logger: silentWorkcellLogger,
-    models: { worker: model, compaction: model },
-    pricing: createModelPricing({ [model.model]: { input: 0, output: 0 } }),
+    models: {
+      worker: model,
+      compaction: model,
+      pricing: createModelPricing({ [model.model]: { input: 0, output: 0 } })
+    },
     secrets: { [TOKEN_SECRET_NAME]: TOKEN },
-    sandboxes: {},
-    sandboxProvider: {
-      destroy: hostFree.provider.destroy,
-      list: hostFree.list
+    sandboxes: {
+      provider: {
+        destroy: hostFree.provider.destroy,
+        list: hostFree.list
+      },
+      repositories: {}
     },
     senders: {
       starterIds: [TEST_STARTER.id],
@@ -81,21 +87,23 @@ async function openConformanceWorkcell() {
         repositories: {},
         pullIntervalMs: 60_000
       },
-      name: 'Bot',
+      name: 'Orchestrator',
       limits: { maxCostUsd: 1 },
       plugins: []
     },
-    gitIdentity: {
-      name: 'Host Developer',
-      email: 'host@example.com',
-      coAuthorEmail: 'noreply@example.com'
+    workers: {
+      names: ['Alpha'],
+      gitIdentity: {
+        name: 'Host Developer',
+        email: 'host@example.com',
+        coAuthorEmail: 'noreply@example.com'
+      },
+      capacity: 1,
+      maxRunningTurns: 1,
+      limits: { maxCostUsd: 1 },
+      skills: { dirs: [] },
+      plugins: []
     },
-    workerNames: ['Alpha'],
-    skills: { dirs: [] },
-    defaultLimits: { maxCostUsd: 1 },
-    plugins: [],
-    capacity: 1,
-    maxRunningTurns: 1,
     mcp: { tokens: { [TOKEN_SECRET_NAME]: TEST_STARTER.id } }
   })
   stack.use(workcell)

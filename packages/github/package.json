@@ -41,7 +41,9 @@
     "@tanstack/ai-persistence": "catalog:",
     "@types/node": "catalog:",
     "@workcell/core": "workspace:*",
+    "@workcell/egress": "workspace:*",
     "@workcell/oxlint-config": "workspace:*",
+    "@workcell/vitest-config": "workspace:*",
     "eslint-plugin-turbo": "catalog:",
     "msw": "catalog:",
     "oxlint": "catalog:",
@@ -54,6 +56,7 @@
     "@tanstack/ai": "catalog:",
     "@tanstack/ai-harness": "catalog:",
     "@workcell/core": "workspace:*",
+    "@workcell/egress": "workspace:*",
     "zod": "catalog:"
   }
 }

@@ -8,7 +8,7 @@ import {
   feedbackReportsOf,
   toolFailureCountsOf,
   type FeedbackReport
-} from '#/feedback/feedback.ts'
+} from '#/feedback/feedback-report.ts'
 import { HOST_USER } from '#/host/access.ts'
 import { workerMetadataSchema, type TaskOutcome } from '#/session/metadata.ts'
 import type { SkillVersions } from '#/skills/skill-versions.ts'

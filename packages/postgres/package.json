@@ -1,0 +1,59 @@
+{
+  "name": "@workcell/postgres",
+  "private": true,
+  "description": "The memory of the host on plain Postgres: the TanStack stores of the sessions, the saved changes, the sandboxes and the events, with their migrations.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/viclafouch/workcell.git",
+    "directory": "packages/postgres"
+  },
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./global-setup": "./src/testing/postgres-global-setup.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:changed": "vitest run --changed",
+    "db:migration:create": "node-pg-migrate create --migrations-dir src/migrations --migration-file-language sql"
+  },
+  "dependencies": {
+    "@tanstack/pacer": "catalog:",
+    "node-pg-migrate": "catalog:",
+    "pg": "catalog:"
+  },
+  "devDependencies": {
+    "@tanstack/ai": "catalog:",
+    "@tanstack/ai-harness": "catalog:",
+    "@tanstack/ai-mcp": "catalog:",
+    "@tanstack/ai-persistence": "catalog:",
+    "@tanstack/ai-sandbox": "catalog:",
+    "@testcontainers/postgresql": "catalog:",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "@workcell/oxlint-config": "workspace:*",
+    "@workcell/vitest-config": "workspace:*",
+    "eslint-plugin-turbo": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "@tanstack/ai-harness": "catalog:",
+    "@tanstack/ai-mcp": "catalog:",
+    "@tanstack/ai-persistence": "catalog:",
+    "@tanstack/ai-sandbox": "catalog:",
+    "zod": "catalog:"
+  }
+}

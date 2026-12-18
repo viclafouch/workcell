@@ -9,11 +9,9 @@ export {
   type BranchPullRequest,
   type PullRequestCloser
 } from './pull-requests/pull-request-closer.ts'
-export type { ReviewGate } from './pull-requests/pull-request-events.ts'
-export {
-  createPullRequestWatcher,
-  type WatchedWorker
-} from './pull-requests/pull-request-watcher.ts'
+export type { ReviewGate } from './pull-requests/red-checks.ts'
+export { createPullRequestWatcher } from './pull-requests/pull-request-watcher.ts'
+export { type WatchedWorker } from './pull-requests/watched-worker.ts'
 export { pullRequestPlugins } from './plugins/pull-request-plugins.ts'
 export { githubServer } from './plugins/github-server.ts'
 export {

@@ -50,19 +50,21 @@ test.describe('the board', () => {
     await expect(done).toContainText('Blocked')
   })
 
-  test('a bot thread links to the worker it started, and the worker links back', async ({
+  test('an orchestrator thread links to the worker it started, and the worker links back', async ({
     page
   }) => {
-    await page.goto('/threads/bot-standup')
+    await page.goto('/threads/orchestrator-standup')
 
     await page.getByRole('tab', { name: 'Workers' }).click()
     await page
       .getByRole('list', { name: 'Workers this thread started' })
       .getByRole('link', { name: /Alpha/u })
       .click()
-    await page.getByRole('link', { name: 'Started in a bot thread' }).click()
+    await page
+      .getByRole('link', { name: 'Started in an orchestrator thread' })
+      .click()
 
-    await expect(page).toHaveURL(/\/threads\/bot-standup$/u)
+    await expect(page).toHaveURL(/\/threads\/orchestrator-standup$/u)
   })
 
   test('the theme switch pins the other colour scheme and keeps it on reload', async ({

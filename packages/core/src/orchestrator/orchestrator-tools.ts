@@ -2,7 +2,7 @@ import { definePlugin, PermissionRules } from '@tanstack/ai-harness'
 import type { IsStarter } from '#/host/allowed-senders.ts'
 import { senderPrompt, waysInPrompt } from '#/prompts/orchestrator.ts'
 import type { WaysIn } from './ways-in.ts'
-import { LIST_WORKERS, WORKER_TOOL_NAMES } from './worker-tools.ts'
+import { LIST_WORKERS, WORKER_TOOL_NAMES } from './worker-tool-names.ts'
 
 const TOOLS_PLUGIN = 'workcell/orchestrator-tools'
 

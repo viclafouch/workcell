@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import type { PullRequestAllowedMergeMethods } from '@octokit/graphql-schema'
-import type { WatchedPullRequest } from '#/api/github-api.ts'
+import type { WatchedPullRequest } from '#/api/watch-query.ts'
 import {
-  EVERY_MERGE_METHOD,
-  REPOSITORY,
-  WORKER,
-  PULL_REQUEST_URL,
-  MERGE_UUID,
-  pendingMerge,
-  githubFake,
-  openPullRequest,
   checks,
-  rollup,
-  workflowRuns,
+  EVERY_MERGE_METHOD,
+  githubFake,
+  MERGE_UUID,
+  openPullRequest,
   openWatcher,
+  pendingMerge,
+  pollTwice,
+  PULL_REQUEST_URL,
+  REPOSITORY,
+  rollup,
   serveGithubPerTest,
-  pollTwice
+  WORKER,
+  workflowRuns
 } from './pull-request-watcher-fixtures.ts'
 
 function onTheBranch(changes: Parameters<typeof openPullRequest>[0] = {}) {

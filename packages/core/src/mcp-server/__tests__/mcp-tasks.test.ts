@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { CreateTaskResultV2Schema } from '@modelcontextprotocol/ext-tasks/core/v2'
-import { createMigratedDatabase } from '#/testing/test-database.ts'
+import { createMigratedDatabase } from '@workcell/postgres/testing'
 import {
   bash,
   finishTask,

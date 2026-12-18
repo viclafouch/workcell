@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { FeedbackReport } from '#/feedback/feedback.ts'
+import type { FeedbackReport } from '#/feedback/feedback-report.ts'
 import { createRecentFeedback } from '#/feedback/recent-feedback.ts'
 
 const KEPT_REPORTS = 100

@@ -161,7 +161,7 @@ describe('the Linear delegation', () => {
     expect(started).toStrictEqual([])
   })
 
-  it('asks for a delegation when a person only mentions the bot on a ticket', async () => {
+  it('asks for a delegation when a person only mentions the orchestrator on a ticket', async () => {
     const started: StartedWorker[] = []
     const { delegation } = openDelegation(recordStarts(started))
 

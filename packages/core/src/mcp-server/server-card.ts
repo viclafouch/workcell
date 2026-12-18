@@ -10,7 +10,7 @@ export const MCP_SERVER_IDENTITY = {
   title: 'Workcell',
   version: corePackage.version,
   description:
-    'Ask the bot of a project, and start, follow and answer its coding agents.'
+    'Ask the orchestrator of a project, and start, follow and answer its coding agents.'
 }
 
 export function mcpServerCard(url: URL) {

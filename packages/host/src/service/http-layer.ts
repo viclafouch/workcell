@@ -1,4 +1,5 @@
-import { type Server, serve, type ServerMiddleware } from 'srvx'
+import { serve, type Server, type ServerMiddleware } from 'srvx'
+import { BodyTooLargeError } from 'srvx/body-limit'
 import {
   hostHeaderValidationResponse,
   localhostAllowedHostnames
@@ -10,6 +11,8 @@ export const LOOPBACK = '127.0.0.1'
 const NOT_FOUND = 404
 
 const INTERNAL_SERVER_ERROR = 500
+
+const MOST_BODY_BYTES = 26_214_400
 
 export type HttpRoute = {
   path: `/${string}`
@@ -103,6 +106,7 @@ async function openListener({
     manual: true,
     silent: true,
     gracefulShutdown: false,
+    maxRequestBodySize: MOST_BODY_BYTES,
     middleware: guardsOwnSite ? [refuseForeignHosts] : [],
     fetch: (request) => {
       const route = routeOf(new URL(request.url).pathname)
@@ -114,6 +118,10 @@ async function openListener({
       return route.fetch(request)
     },
     error: (error) => {
+      if (error instanceof BodyTooLargeError) {
+        return new Response(null, { status: error.status })
+      }
+
       logger.error({ error, listener: name }, 'An HTTP route failed.')
 
       return new Response(null, { status: INTERNAL_SERVER_ERROR })

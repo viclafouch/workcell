@@ -1,6 +1,6 @@
 import type { CheckRunState } from '@octokit/graphql-schema'
-import type { StatusContext, WatchedPullRequest } from '#/api/github-api.ts'
-import type { ReviewGate } from './pull-request-events.ts'
+import type { StatusContext, WatchedPullRequest } from '#/api/watch-query.ts'
+import type { ReviewGate } from './red-checks.ts'
 
 const RUNNING_CHECK_RUN_STATES = new Set<CheckRunState>([
   'QUEUED',

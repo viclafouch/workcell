@@ -11,9 +11,9 @@ import {
   type StreamChunk
 } from '@tanstack/ai'
 import { definePlugin } from '@tanstack/ai-harness'
-import type { ModelPricing } from '#/budget/budget.ts'
+import type { ModelPricing } from '#/budget/spending.ts'
 import { SUBAGENT_TEXT } from '#/prompts/worker.ts'
-import { FINISH_TASK } from './lifecycle.ts'
+import { FINISH_TASK } from '#/workers/turn/finish-task.ts'
 
 const SUBAGENT_PLUGIN = 'workcell/subagent'
 

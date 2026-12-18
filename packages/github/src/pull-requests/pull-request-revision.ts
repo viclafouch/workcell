@@ -1,5 +1,5 @@
 import { hash } from 'node:crypto'
-import type { WatchedPullRequest } from '#/api/github-api.ts'
+import type { WatchedPullRequest } from '#/api/watch-query.ts'
 
 export function revisionOf({
   headRefOid,

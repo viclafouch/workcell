@@ -1,6 +1,7 @@
+import { BodyTooLargeError, limitRequestBody } from 'srvx/body-limit'
 import type { EventIntake, TakenEvent } from './event-intake.ts'
 
-const MAX_BODY_BYTES = 26_214_400
+const LARGEST_DELIVERY_BYTES = 26_214_400
 
 const HTTP = {
   noContent: 204,
@@ -29,6 +30,18 @@ function empty(status: number, headers?: Record<string, string>) {
   return new Response(null, { status, headers })
 }
 
+async function deliveredBody(request: Request) {
+  try {
+    return await limitRequestBody(request, LARGEST_DELIVERY_BYTES).bytes()
+  } catch (error) {
+    if (error instanceof BodyTooLargeError) {
+      return null
+    }
+
+    throw error
+  }
+}
+
 function eventOfDelivery(
   bridge: WebhookBridge,
   request: Request,
@@ -55,11 +68,11 @@ export function webhookBridgeRoute({
         return empty(HTTP.methodNotAllowed, { allow: 'POST' })
       }
 
-      if (Number(request.headers.get('content-length')) > MAX_BODY_BYTES) {
+      const body = await deliveredBody(request)
+
+      if (body === null) {
         return empty(HTTP.contentTooLarge)
       }
-
-      const body = new Uint8Array(await request.arrayBuffer())
 
       if (!bridge.isSigned(request, body)) {
         logger.error(

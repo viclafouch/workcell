@@ -584,7 +584,7 @@ describe('the GitHub server of a worker', () => {
   })
 })
 
-function runBotCall(toolCall: ToolCall) {
+function runOrchestratorCall(toolCall: ToolCall) {
   return runWorkerToolCall({
     hostFree,
     toolCall,
@@ -602,7 +602,7 @@ function runBotCall(toolCall: ToolCall) {
   })
 }
 
-describe('the GitHub server of the bot', () => {
+describe('the GitHub server of the orchestrator', () => {
   beforeAll(async () => {
     network.listen({ onUnhandledFrame: 'error' })
     hostFree = await createHostFreeSandbox()
@@ -626,7 +626,7 @@ describe('the GitHub server of the bot', () => {
       pullNumber: OWN_PULL_REQUEST
     }
 
-    const { asked } = await runBotCall({
+    const { asked } = await runOrchestratorCall({
       name: 'github_pull_request_read',
       input: read
     })
@@ -639,7 +639,7 @@ describe('the GitHub server of the bot', () => {
   })
 
   it('refuses to read a repository outside the list', async () => {
-    const { result } = await runBotCall({
+    const { result } = await runOrchestratorCall({
       name: 'github_pull_request_read',
       input: { owner: 'acme', repo: 'secret', method: 'get', pullNumber: 1 }
     })

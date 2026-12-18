@@ -1,5 +1,6 @@
 import type { FileUpload } from 'chat'
-import type { SentFile, SentFileStore } from '@workcell/core'
+import type { SentFile } from '@workcell/core'
+import type { SentFileStore } from '@workcell/postgres'
 
 export type SentFileSource = Pick<SentFileStore, 'take'>
 

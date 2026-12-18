@@ -15,14 +15,14 @@ import {
   TracerProvider
 } from '@opentelemetry/sdk-trace'
 import { createHarnessHost } from '@tanstack/ai-harness'
-import { createEventIntake, type TakenEvent } from '#/events/event-intake.ts'
-import { openMcpEventSubscriptions } from '#/events/mcp-event-subscriptions.ts'
-import { acceptAllowedSenders } from '#/host/allowed-senders.ts'
-import { createHarnessPersistence } from '#/store/harness-persistence.ts'
+import { createHarnessPersistence } from '@workcell/postgres'
 import {
   createMigratedDatabase,
   openTestDatabase
-} from '#/testing/test-database.ts'
+} from '@workcell/postgres/testing'
+import { createEventIntake, type TakenEvent } from '#/events/event-intake.ts'
+import { openMcpEventSubscriptions } from '#/events/mcp-event-subscriptions.ts'
+import { acceptAllowedSenders } from '#/host/allowed-senders.ts'
 import { SILENT_HOST_LOGGER, TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
   createEventsServer,

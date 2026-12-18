@@ -89,7 +89,7 @@ export function chatThreadContexts(adapter: Adapter) {
     return user === null ? null : withAvatar(personOf(user))
   }
 
-  const bot = async () => {
+  const orchestrator = async () => {
     return adapter.botUserId === undefined ? null : person(adapter.botUserId)
   }
 
@@ -137,5 +137,5 @@ export function chatThreadContexts(adapter: Adapter) {
     return readings.getOrInsertComputed(threadId, readOnce)
   }
 
-  return { bot, person, describe }
+  return { orchestrator, person, describe }
 }

@@ -1,10 +1,10 @@
 import { TOOL_ERROR_CODES } from '#/host/failure-codes.ts'
-import { InvalidAnswerError } from '#/workers/person-inputs.ts'
+import { InvalidAnswerError } from '#/workers/people/person-inputs.ts'
 import {
   NoFreePlaceError,
   UnknownRepositoryError,
   WorkerBusyError
-} from '#/workers/workers.ts'
+} from '#/workers/start/start-refusals.ts'
 
 type ToolErrorCode = (typeof TOOL_ERROR_CODES)[number]
 

@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { definePlugin } from '@tanstack/ai-harness'
 import { runCli } from '@tanstack/ai-harness-cli'
+import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { HOST_USER } from '#/host/access.ts'
-import { createMigratedDatabase } from '#/testing/test-database.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
   ASK_DRAFT_OR_READY,

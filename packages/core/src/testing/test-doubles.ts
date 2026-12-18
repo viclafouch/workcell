@@ -1,7 +1,7 @@
 import { toolDefinition } from '@tanstack/ai'
 import { definePlugin, PermissionRules } from '@tanstack/ai-harness'
-import type { ModelPricing } from '#/budget/budget.ts'
 import type { BudgetLimits } from '#/budget/limits.ts'
+import type { ModelPricing } from '#/budget/spending.ts'
 
 export const FREE_MODEL_PRICING: ModelPricing = {
   requirePrices: () => {},
