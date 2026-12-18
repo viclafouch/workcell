@@ -45,7 +45,21 @@ A file that holds a secret of your team never leaves its closed box: Workcell te
 
 - **The people on the allowed list** talk to it in any channel where it is a member. They start, steer and stop work.
 - **Everyone else** asks questions in the channels your team opened to it. A request for work gets a short no: only the people on the allowed list start work.
-- **Elsewhere**, it stays silent.
+- **Elsewhere**, it stays silent, and so it does in the channel where it sorts the review requests.
+
+## Let it sort the review requests
+
+Your team can give the orchestrator one channel where people ask for approvals. It reads the review pages they link, and posts a short brief in the channel of your reviewers. It writes nothing in the channel where people ask, even when someone mentions it there.
+
+1. Read the brief: what the page is for, then what it changes in the part your team owns.
+2. Open the page when the brief asks for a review: it mentions your reviewers. The orchestrator always asks for one when the change is too long for it to read whole, or touches a kind of file your team chose to always read, such as the notes written for agents.
+3. Click the approve button when every change in your part is routine, or repeats a page of the same person that your team approved before. The brief then links that page. The button approves with the GitHub account your team chose, and only the owner of that account sees it.
+
+- **Nothing to do**: when the page touches nothing your team owns, the brief says so and mentions nobody.
+- **A page your team approved already**, or a page that is merged or closed, gets no brief. A new version that cancels the approval gets one when someone asks again.
+- **A request sent while Workcell is off** gets its brief at the next start, when it is a few days old at most. What people asked before Workcell first read the channel stays as it is.
+- **A page it cannot read**: it tries again a few times, then asks your reviewers to have a look.
+- **The requests of your reviewers themselves** get no brief.
 
 ## Follow a worker at work
 
@@ -90,6 +104,7 @@ The buttons show only for the people on the allowed list. An approval waits for 
 - Read a channel it is not a member of.
 - Answer a thread it did not join, unless you mention it.
 - Answer in a channel shared with another company.
+- Approve a review page by itself: a person clicks, and a page that changed since the brief stays as it is.
 - Change a file in the code it reads, or write in Linear or on GitHub when it answers a question.
 
 Next: hand a small task to the orchestrator, then open the thread of its worker and read its plan.

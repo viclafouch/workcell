@@ -84,7 +84,8 @@ function mapRoles<Value>(
     compaction: toValue('compaction'),
     title: toValue('title'),
     memory: toValue('memory'),
-    grader: toValue('grader')
+    grader: toValue('grader'),
+    sorter: toValue('sorter')
   }
 }
 

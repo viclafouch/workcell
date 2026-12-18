@@ -90,6 +90,7 @@ Your team connects GitHub to Workcell once, so GitHub calls Workcell the moment 
 - Erase history or delete a line of work on GitHub.
 - Answer a conversation of a review page that another worker opened.
 - Write on GitHub for a question you ask the orchestrator.
+- Approve a review page with no click of a person. The approve button of a brief, in Slack, is the one way the orchestrator approves.
 
 Your team can refuse more actions, such as a command the worker should never run.
 

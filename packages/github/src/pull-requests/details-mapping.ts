@@ -104,7 +104,7 @@ export function personOf(person: Person): PullRequestPerson | undefined {
 export function stateOf({
   state,
   isDraft
-}: DetailsNode): PullRequestDetails['state'] {
+}: Pick<DetailsNode, 'state' | 'isDraft'>): PullRequestDetails['state'] {
   if (state === 'MERGED') {
     return 'merged'
   }

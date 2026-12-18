@@ -12,9 +12,9 @@ import {
   type ApprovalClick,
   type ChatPrompt,
   type OrchestratorRoute,
-  type ThreadRoute,
-  type WordsOf
+  type ThreadRoute
 } from '#/connection/chat-connection.ts'
+import type { WordsOf } from '#/connection/message-words.ts'
 
 const STARTER = 'U_STARTER'
 

@@ -7,8 +7,7 @@ export {
   type ApprovalClick,
   type ChatPrompt,
   type OrchestratorRoute,
-  type ThreadRoute,
-  type WordsOf
+  type ThreadRoute
 } from './connection/chat-connection.ts'
 export {
   toChatLogger,
@@ -56,3 +55,12 @@ export {
   type ChatThreadContext,
   type ChatThreadMessage
 } from './console/chat-thread-contexts.ts'
+export {
+  createReviewRelay,
+  type ReviewRelayRoute
+} from './review-relay/review-relay.ts'
+export {
+  REVIEW_RELAY_LINES,
+  type ReviewRelayLines
+} from './prompts/review-relay.ts'
+export type { WordsOf } from './connection/message-words.ts'

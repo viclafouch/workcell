@@ -24,35 +24,18 @@ import {
 } from './details-mapping.ts'
 import { PULL_REQUEST_QUERY, type DetailsData } from './details-query.ts'
 import { GITHUB_MARK } from './github-mark.ts'
-import { githubBranchUrl, githubRepositoryUrl } from './pull-request-url.ts'
+import {
+  githubBranchUrl,
+  githubRepositoryUrl,
+  pullRequestRefOf,
+  type PullRequestRef
+} from './pull-request-url.ts'
 
 const ACTIONS_PAGE_SIZE = 100
 
 const NOT_FOUND_STATUS = 404
 
 const FORBIDDEN_STATUS = 403
-
-const PULL_REQUEST_LINK = new URLPattern({
-  protocol: 'https',
-  hostname: 'github.com',
-  pathname: '/:owner/:repo/pull/:number'
-})
-
-type PullRequestRef = { owner: string; repo: string; number: number }
-
-function refOf(url: string): PullRequestRef | undefined {
-  const link = PULL_REQUEST_LINK.exec(url)?.pathname.groups
-
-  if (
-    link?.owner === undefined ||
-    link.repo === undefined ||
-    link.number === undefined
-  ) {
-    return undefined
-  }
-
-  return { owner: link.owner, repo: link.repo, number: Number(link.number) }
-}
 
 export function githubPullRequests(octokit: GithubOctokit): PullRequests {
   const readNode = async ({ owner, repo, number }: PullRequestRef) => {
@@ -124,7 +107,7 @@ export function githubPullRequests(octokit: GithubOctokit): PullRequests {
   }
 
   const read = async (url: string): Promise<PullRequestDetails | null> => {
-    const ref = refOf(url)
+    const ref = pullRequestRefOf(url)
 
     if (ref === undefined) {
       return null
@@ -184,7 +167,7 @@ export function githubPullRequests(octokit: GithubOctokit): PullRequests {
   }
 
   const diff = async (url: string) => {
-    const ref = refOf(url)
+    const ref = pullRequestRefOf(url)
 
     if (ref === undefined) {
       return null

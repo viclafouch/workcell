@@ -187,7 +187,7 @@ export function slackSessionStatus(slack: SlackAdapter): PlatformExtras {
   }
 }
 
-export function openSlackChat() {
+export function openSlackChat(state = createMemoryState()) {
   const logger = toChatLogger(SILENT_CHAT_LOGGER)
   const slack = createSlackAdapter({
     botToken: BOT_TOKEN,
@@ -198,7 +198,7 @@ export function openSlackChat() {
   const chat = new Chat({
     userName: 'workcell',
     adapters: { slack },
-    state: createMemoryState(),
+    state,
     concurrency: 'concurrent',
     logger
   })
