@@ -56,7 +56,13 @@
       "dependsOn": ["^build"]
     },
     "//#lint:root": {
-      "cache": false
+      "inputs": [
+        "*.ts",
+        "scripts/**",
+        "package.json",
+        "packages/oxlint-config/**",
+        "packages/vitest-config/**"
+      ]
     },
     "//#lint:fix:root": {
       "cache": false

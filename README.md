@@ -17,10 +17,6 @@ Coding agents that take an issue to a merged pull request, each one in its own s
 - **A schedule starts a worker at a fixed time**: each entry of the `schedules` option names a cron rule, a starter, a repository and a task. A slot starts one worker, across a restart and across hosts on one database.
 - **A weekly retro learns from the week**: a schedule with the `retro` skill reads the outcomes, the interventions, the failures of each tool, the tool sequences that repeat and the reports of the agents, then proposes its few lessons as pull requests on the files the agents already read. A person merges each one or closes it.
 
-## How the code is laid out
-
-[ARCHITECTURE.md](ARCHITECTURE.md) follows one task through the code, from the ticket to the merge, with a link at each step.
-
 ## The options of a project
 
 `openWorkcell` opens everything. The two kinds of agent are two blocks that read alike, each with its limits, skills, MCP servers and plugins:
