@@ -67,7 +67,10 @@ export type {
 export { WORKSPACE_ROOT } from '#/sandbox/sandbox-facts.ts'
 export { StarterOnlyTools } from '#/orchestrator/starter-only-tools.ts'
 export { instructionFiles } from '#/prompts/instruction-files.ts'
-export { maintenanceSetup } from '#/sandbox/maintenance-setup.ts'
+export {
+  maintenanceSetup,
+  pnpmMaintenance
+} from '#/sandbox/maintenance-setup.ts'
 export type { Prebuild } from '#/workers/sandbox/prebuilds.ts'
 export { handSkillServers } from '#/skills/hand-skills.ts'
 export { mcpSkillSource } from '#/skills/mcp-skill-source.ts'

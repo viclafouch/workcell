@@ -1,5 +1,6 @@
 import { randomUUIDv7 } from 'node:crypto'
 import Dockerode from 'dockerode'
+import { z } from 'zod'
 import type { SandboxDefinition } from '@tanstack/ai-sandbox'
 import type { Prebuild } from '@workcell/core'
 import { hasStatus, isNotFound } from './docker-errors.ts'
@@ -44,6 +45,18 @@ async function removeImage(docker: Dockerode, id: string) {
   }
 }
 
+const writtenContainersSchema = z.tuple([
+  z.object({ SizeRw: z.number().default(0) })
+])
+
+async function writtenBytesOf(docker: Dockerode, id: string) {
+  const [{ SizeRw }] = writtenContainersSchema.parse(
+    await docker.listContainers({ size: true, filters: { id: [id] } })
+  )
+
+  return SizeRw
+}
+
 type ImageCommit = {
   sandbox: SandboxDefinition
   tag: string
@@ -62,6 +75,7 @@ async function commitSetup(
   })
 
   try {
+    const layerBytes = await writtenBytesOf(docker, handle.id)
     await docker.getContainer(handle.id).commit({
       repo: tag,
       changes: `LABEL ${Object.entries(labels)
@@ -70,6 +84,8 @@ async function commitSetup(
         })
         .join(' ')}`
     })
+
+    return layerBytes
   } finally {
     await sandbox.provider.destroy({ id: handle.id })
   }
@@ -148,14 +164,14 @@ async function ensureSandboxImage({
     return
   }
 
-  await commitSetup(docker, {
+  const layerBytes = await commitSetup(docker, {
     sandbox: next.isRefresh ? refresh : build,
     tag,
     signal,
     labels: next.labels
   })
   logger.info(
-    { tag, version, refreshes: next.refreshes },
+    { tag, version, refreshes: next.refreshes, layerBytes },
     next.isRefresh ? 'sandbox image refreshed' : 'sandbox image built'
   )
 
