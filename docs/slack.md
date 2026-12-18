@@ -57,7 +57,7 @@ Your team can give the orchestrator one channel where people ask for approvals. 
 
 - **Nothing to do**: when the page touches nothing your team owns, the brief says so and mentions nobody.
 - **A page your team approved already**, or a page that is merged or closed, gets no brief. A new version that cancels the approval gets one when someone asks again.
-- **A request sent while Workcell is off** gets its brief at the next start, when it is a few days old at most.
+- **A request sent while Workcell is off** gets its brief at the next start, when it is a few days old at most. What people asked before Workcell first read the channel stays as it is.
 - **A page it cannot read**: it tries again a few times, then asks your reviewers to have a look.
 - **The requests of your reviewers themselves** get no brief.
 

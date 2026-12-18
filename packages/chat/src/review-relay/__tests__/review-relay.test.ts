@@ -59,8 +59,6 @@ function slackTime(ago: Temporal.DurationLike) {
 
 const A_MINUTE_AGO = slackTime({ minutes: 1 })
 
-const SOME_SECONDS_AGO = slackTime({ seconds: 10 })
-
 const slackApi = useSlackApi()
 
 type BedParams = {
@@ -366,19 +364,39 @@ describe('the relay of the review requests', () => {
     expect(posts()[0]?.blocks).toContain('I could not read')
   })
 
-  it('reads a request and a reply it missed at the next start, once across two starts', async () => {
-    const state = createMemoryState()
+  it('leaves alone what was posted before it first watched the channel', async () => {
     const ask = posted(`approve please ${PULL_REQUEST_URL}`, {
       ts: A_MINUTE_AGO
     })
+    threadHolds(ask)
+    slackApi.answer('conversations.history', { ok: true, messages: [ask] })
+    await using bed = await openBed()
+
+    await bed.relay.catchUp()
+
+    expect(bed.sorted).toStrictEqual([])
+    expect(posts()).toStrictEqual([])
+  })
+
+  it('reads a request and a reply it missed at the next start, once across two starts', async () => {
+    const state = createMemoryState()
+
+    {
+      await using bed = await openBed({ state })
+      await bed.relay.catchUp()
+    }
+
+    const askedAt = slackTime({ seconds: -1 })
+    const repliedAt = slackTime({ seconds: -2 })
+    const ask = posted(`approve please ${PULL_REQUEST_URL}`, { ts: askedAt })
     const reply = posted('approve again please', {
-      ts: SOME_SECONDS_AGO,
-      thread_ts: A_MINUTE_AGO
+      ts: repliedAt,
+      thread_ts: askedAt
     })
     threadHolds(ask, reply)
     slackApi.answer('conversations.history', {
       ok: true,
-      messages: [{ ...ask, reply_count: 1, latest_reply: SOME_SECONDS_AGO }]
+      messages: [{ ...ask, reply_count: 1, latest_reply: repliedAt }]
     })
 
     {
