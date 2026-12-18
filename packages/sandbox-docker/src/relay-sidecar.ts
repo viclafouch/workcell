@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs'
 import { createServer, type Socket } from 'node:net'
 import { connect } from 'node:tls'
 
-const CONFIG_PATH = '/run/workcell-relay/config.json'
-const DNS_PORT = 53
-const HTTPS_PORT = 443
+const [, configPath = '', dnsPort, httpsPort] = process.argv
+
 const DNS_HEADER_BYTES = 12
 const DNS_QUESTION_TAIL_BYTES = 5
 const DNS_TYPE_OFFSET_FROM_QUESTION_END = 4
 const DNS_ANSWER_BYTES = 16
-const DNS_RESPONSE_FLAGS = 33_152
+const DNS_NO_ERROR_FLAGS = 33_152
+const DNS_NO_SUCH_NAME_FLAGS = 33_155
 const DNS_NAME_POINTER_TO_QUESTION = 49_164
 const DNS_TYPE_A = 1
 const DNS_CLASS_IN = 1
@@ -27,6 +27,7 @@ const ANSWER_ADDRESS_OFFSET = 12
 
 type RelayConfig = {
   sandboxAddress: string
+  hosts: readonly string[]
   proxyHost: string
   proxyPort: number
   serverName: string
@@ -35,49 +36,64 @@ type RelayConfig = {
   privateKey: string
 }
 
-function readConfig(): RelayConfig {
-  const parsed: unknown = JSON.parse(readFileSync(CONFIG_PATH, 'utf8'))
+const TEXT_FIELDS = [
+  'sandboxAddress',
+  'proxyHost',
+  'serverName',
+  'authority',
+  'certificate',
+  'privateKey'
+] as const satisfies (keyof RelayConfig)[]
 
-  if (
-    typeof parsed !== 'object' ||
-    parsed === null ||
-    !('sandboxAddress' in parsed) ||
-    typeof parsed.sandboxAddress !== 'string' ||
-    !('proxyHost' in parsed) ||
-    typeof parsed.proxyHost !== 'string' ||
-    !('proxyPort' in parsed) ||
-    typeof parsed.proxyPort !== 'number' ||
-    !('serverName' in parsed) ||
-    typeof parsed.serverName !== 'string' ||
-    !('authority' in parsed) ||
-    typeof parsed.authority !== 'string' ||
-    !('certificate' in parsed) ||
-    typeof parsed.certificate !== 'string' ||
-    !('privateKey' in parsed) ||
-    typeof parsed.privateKey !== 'string'
-  ) {
-    throw new Error(`The relay config at ${CONFIG_PATH} is incomplete.`)
-  }
-
-  return {
-    sandboxAddress: parsed.sandboxAddress,
-    proxyHost: parsed.proxyHost,
-    proxyPort: parsed.proxyPort,
-    serverName: parsed.serverName,
-    authority: parsed.authority,
-    certificate: parsed.certificate,
-    privateKey: parsed.privateKey
-  }
+function matchesText(value: unknown) {
+  return typeof value === 'string'
 }
 
-function questionEnd(query: Buffer) {
+function matchIsRelayConfig(value: unknown): value is RelayConfig {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+
+  const fields = new Map<string, unknown>(Object.entries(value))
+  const hosts = fields.get('hosts')
+
+  return (
+    TEXT_FIELDS.every((name) => {
+      return matchesText(fields.get(name))
+    }) &&
+    typeof fields.get('proxyPort') === 'number' &&
+    Array.isArray(hosts) &&
+    hosts.every(matchesText)
+  )
+}
+
+function readConfig() {
+  const parsed: unknown = JSON.parse(readFileSync(configPath, 'utf8'))
+
+  if (!matchIsRelayConfig(parsed)) {
+    throw new Error(`The relay config at ${configPath} is incomplete.`)
+  }
+
+  return parsed
+}
+
+function readQuestion(query: Buffer) {
+  const labels: string[] = []
   let offset = DNS_HEADER_BYTES
 
   while (offset < query.length && query[offset] !== 0) {
-    offset += (query[offset] ?? 0) + 1
+    const labelEnd = offset + 1 + (query[offset] ?? 0)
+    labels.push(query.toString('latin1', offset + 1, labelEnd))
+    offset = labelEnd
   }
 
-  return offset + DNS_QUESTION_TAIL_BYTES
+  return { name: labels.join('.'), end: offset + DNS_QUESTION_TAIL_BYTES }
+}
+
+function matchesAHost(name: string, hosts: readonly string[]) {
+  return hosts.some((hostname) => {
+    return new URLPattern({ hostname }).test({ hostname: name })
+  })
 }
 
 function addressRecord(address: string) {
@@ -94,25 +110,33 @@ function addressRecord(address: string) {
   return record
 }
 
-function answerQuery(query: Buffer, address: string) {
-  const end = questionEnd(query)
+function answerQuery(
+  query: Buffer,
+  { sandboxAddress, hosts }: Pick<RelayConfig, 'sandboxAddress' | 'hosts'>
+) {
+  const { name, end } = readQuestion(query)
 
   if (end > query.length || end < DNS_TYPE_OFFSET_FROM_QUESTION_END) {
     return null
   }
 
-  const isAddressQuery =
+  const isKnown = matchesAHost(name, hosts)
+  const hasAddress =
+    isKnown &&
     query.readUInt16BE(end - DNS_TYPE_OFFSET_FROM_QUESTION_END) === DNS_TYPE_A
   const header = Buffer.alloc(DNS_HEADER_BYTES)
   query.copy(header, 0, 0, DNS_FLAGS_OFFSET)
-  header.writeUInt16BE(DNS_RESPONSE_FLAGS, DNS_FLAGS_OFFSET)
+  header.writeUInt16BE(
+    isKnown ? DNS_NO_ERROR_FLAGS : DNS_NO_SUCH_NAME_FLAGS,
+    DNS_FLAGS_OFFSET
+  )
   header.writeUInt16BE(1, DNS_QUESTION_COUNT_OFFSET)
-  header.writeUInt16BE(isAddressQuery ? 1 : 0, DNS_ANSWER_COUNT_OFFSET)
+  header.writeUInt16BE(hasAddress ? 1 : 0, DNS_ANSWER_COUNT_OFFSET)
   const question = query.subarray(DNS_HEADER_BYTES, end)
 
   return Buffer.concat(
-    isAddressQuery
-      ? [header, question, addressRecord(address)]
+    hasAddress
+      ? [header, question, addressRecord(sandboxAddress)]
       : [header, question]
   )
 }
@@ -159,11 +183,11 @@ dns.on('message', (query, sender) => {
     return
   }
 
-  const answer = answerQuery(query, config.sandboxAddress)
+  const answer = answerQuery(query, config)
 
   if (answer !== null) {
     dns.send(answer, sender.port, sender.address)
   }
 })
-dns.bind(DNS_PORT)
-createServer(relayToProxy).listen(HTTPS_PORT)
+dns.bind(Number(dnsPort))
+createServer(relayToProxy).listen(Number(httpsPort))

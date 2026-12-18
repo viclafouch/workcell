@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { dirname } from 'node:path/posix'
 import { text } from 'node:stream/consumers'
 import type Dockerode from 'dockerode'
 import type { SandboxRegistration } from '@workcell/egress'
@@ -15,10 +16,14 @@ const RELAY_SOURCE_URL = new URL(
   import.meta.resolve('@workcell/sandbox-docker/relay-sidecar')
 )
 
+const RELAY_CONFIG_PATH = '/run/workcell-relay/config.json'
+const DNS_PORT = '53'
+const HTTPS_PORT = '443'
+
 const WRITE_RELAY_CONFIG = [
-  'mkdir -p /run/workcell-relay',
+  `mkdir -p ${dirname(RELAY_CONFIG_PATH)}`,
   'umask 077',
-  'printf "%s" "$WORKCELL_RELAY_CONFIG" > /run/workcell-relay/config.json'
+  `printf "%s" "$WORKCELL_RELAY_CONFIG" > ${RELAY_CONFIG_PATH}`
 ].join(' && ')
 
 const TRUST_EGRESS_AUTHORITY = `
@@ -134,7 +139,10 @@ export async function createRelay(
         'node',
         '--input-type=module-typescript',
         '--eval',
-        await readFile(RELAY_SOURCE_URL, 'utf8')
+        await readFile(RELAY_SOURCE_URL, 'utf8'),
+        RELAY_CONFIG_PATH,
+        DNS_PORT,
+        HTTPS_PORT
       ],
       Labels: relayLabels,
       HostConfig: {
@@ -188,6 +196,7 @@ export async function configureRelay({
     env: {
       WORKCELL_RELAY_CONFIG: JSON.stringify({
         sandboxAddress: await relayAddress(relay, egressName),
+        hosts: registration.relay.hosts,
         proxyHost: proxy.host,
         proxyPort: proxy.port,
         serverName: registration.relay.serverName,

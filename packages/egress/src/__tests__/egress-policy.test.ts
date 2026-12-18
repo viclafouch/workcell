@@ -5,6 +5,7 @@ import {
   credentialPlaceholder,
   decideEgressConnection,
   decideEgressRequest,
+  reachableHosts,
   type SandboxEgress
 } from '#/egress-policy.ts'
 
@@ -231,6 +232,22 @@ describe('the header value of a credential', () => {
     ]).toStrictEqual([
       'Bearer secret-value',
       'Basic eC1hY2Nlc3MtdG9rZW46c2VjcmV0LXZhbHVl'
+    ])
+  })
+})
+
+describe('the hosts that a sandbox reaches', () => {
+  it('names each allowed host and each host of a credential once', () => {
+    expect(
+      reachableHosts({
+        allowedHosts: ['registry.example', 'objects.cdn(\\d+).example'],
+        credentials: [GIT_RULE, API_RULE, REGISTRY_RULE]
+      })
+    ).toStrictEqual([
+      'forge.example',
+      'api.forge.example',
+      'registry.example',
+      'objects.cdn(\\d+).example'
     ])
   })
 })
