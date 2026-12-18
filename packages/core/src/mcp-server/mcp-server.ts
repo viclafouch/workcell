@@ -1,12 +1,14 @@
 import type { AnyHarness, HarnessHost, HarnessUser } from '@tanstack/ai-harness'
 import {
   createHarnessMcpServer,
+  type HarnessMcpCaller,
   type HarnessMcpServerOptions
 } from '@tanstack/ai-mcp/harness'
-import { mcpThreadOf } from '#/host/allowed-senders.ts'
+import { mcpThreadOf, type IsStarter } from '#/host/allowed-senders.ts'
 import { StartRefusalError } from '#/host/start-refusal.ts'
-import { MCP_SERVER_INSTRUCTIONS } from '#/prompts/mcp-server.ts'
+import { MCP_BOT_TOOLS, mcpInstructions } from '#/prompts/mcp-server.ts'
 import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
+import { listedMcpTools } from './mcp-tools.ts'
 import { MCP_SERVER_IDENTITY } from './server-card.ts'
 import { workerTasks } from './worker-tasks.ts'
 
@@ -45,12 +47,15 @@ export function mcpPeople(
   }
 }
 
-export type OpenMcpServerOptions = Pick<HarnessMcpServerOptions, 'setup'>
+export type OpenMcpServerOptions = {
+  consoleApp?: HarnessMcpServerOptions['setup']
+}
 
 type McpServerSources = {
   mcp: McpServerOptions | undefined
   orchestrator: { harness: AnyHarness } | undefined
   host: HarnessHost
+  isStarter: IsStarter
   workers: Parameters<typeof workerTasks>[0]['workers']
   viewWorkers: ViewWorkers
 }
@@ -61,12 +66,20 @@ async function openMcpServer({
   mcp,
   orchestrator,
   host,
+  isStarter,
   workers,
   viewWorkers,
-  setup
+  consoleApp
 }: OpenMcpServerParams) {
   if (mcp === undefined || orchestrator === undefined) {
     return
+  }
+
+  const listedFor = (caller: HarnessMcpCaller) => {
+    return listedMcpTools(
+      { isStarter, hasConsole: consoleApp !== undefined },
+      caller
+    )
   }
 
   return createHarnessMcpServer({
@@ -74,14 +87,31 @@ async function openMcpServer({
     harness: orchestrator.harness,
     name: MCP_SERVER_IDENTITY.name,
     version: MCP_SERVER_IDENTITY.version,
-    instructions: MCP_SERVER_INSTRUCTIONS,
-    setup,
+    tools: MCP_BOT_TOOLS,
+    prefixNames: false,
+    setup: consoleApp,
+    scope: (caller) => {
+      const listed = listedFor(caller)
+
+      return {
+        tools: (name) => {
+          return listed.includes(name)
+        },
+        instructions: mcpInstructions({
+          listed,
+          isStarter: isStarter(caller.user)
+        })
+      }
+    },
     extensions: [
       workerTasks({
         workers,
         viewWorkers,
         personOf: async (request) => {
           return (await host.getUserOfRequest({ request })) ?? null
+        },
+        lists: (caller, tool) => {
+          return listedFor(caller).includes(tool)
         }
       })
     ],

@@ -1,16 +1,16 @@
 import type { App } from '@modelcontextprotocol/ext-apps/react'
 import { queryOptions } from '@tanstack/react-query'
-import { SHOW_BOARD_TOOL, SHOW_WORKER_TOOL } from '#/constants/console-app.ts'
+import { CONSOLE_TOOL_NAMES } from '@workcell/core/client'
 import { boardOf, panelOf } from '#/lib/console-app-results.ts'
 
 const LIVE_REFRESH_MS = 10_000
 
-export const showBoardQueryOpts = (app: App) => {
+export const getBoardQueryOpts = (app: App) => {
   return queryOptions({
-    queryKey: [SHOW_BOARD_TOOL],
+    queryKey: [CONSOLE_TOOL_NAMES.board],
     queryFn: async () => {
       const result = await app.callServerTool({
-        name: SHOW_BOARD_TOOL,
+        name: CONSOLE_TOOL_NAMES.board,
         arguments: {}
       })
 
@@ -21,12 +21,12 @@ export const showBoardQueryOpts = (app: App) => {
   })
 }
 
-export const showWorkerQueryOpts = (app: App, threadId: string) => {
+export const getWorkerQueryOpts = (app: App, threadId: string) => {
   return queryOptions({
-    queryKey: [SHOW_WORKER_TOOL, threadId],
+    queryKey: [CONSOLE_TOOL_NAMES.worker, threadId],
     queryFn: async () => {
       const result = await app.callServerTool({
-        name: SHOW_WORKER_TOOL,
+        name: CONSOLE_TOOL_NAMES.worker,
         arguments: { worker: threadId }
       })
 

@@ -62,22 +62,22 @@ export function libraryMapPrompt(map: string) {
 
 export const ORCHESTRATOR_TOOLS_TEXT = {
   listWorkers:
-    'Count the live workers and list them, read from the registry now: for each, its name, its topic, its repository, its status in words, its spend against its budget, its branch, its pull request, its open waits, each with the id its answer takes, and the last reply of a worker that sleeps on a question. A worker tool reaches a live worker by its name. Then the tasks that finished in the last days, apart and latest end first, since their names come back on new workers, each with how it ended; the tickets that wait in the queue of each way in, in the order their workers start, with the cause when one cannot start yet; and the free places for a worker now. Every date is an RFC 3339 string. It also says whether you may start, steer, answer or stop a worker.',
+    'Read the live workers with their status, spend, pull request and open waits, each with the waitId its answer takes; the latest finished tasks; the queue, with why a ticket cannot start; the free places; and your rights.',
   startWorker:
-    'Start a worker on a task that needs its own sandbox and its own context, such as a ticket to take to a pull request. The worker runs on its own, in its own thread, and outlives this conversation. It spends up to the budget its result gives, then asks a person before it spends more. The same task sent again by the same starter gives back the worker already on it.',
+    'Start a worker on one task that needs its own sandbox, such as a ticket to take to a merged pull request. It runs on its own up to its budget. The same task from the same starter gives back the worker already on it.',
   task: 'The task, in full: the worker reads nothing else.',
   subject:
     'What the task is about, as the people of the chat read it on the thread of the worker: the id of its ticket when it has one, else a name of a few words in the language of the chat. Never a line of the task itself.',
   messageWorker:
-    'Send a message to a live worker to steer its work: it reads it at its next step, and wakes when it sleeps. To answer one of its open waits, its question, its budget stop or its approval, answer_worker takes the wait by its id.',
+    'Steer a live worker: it reads your message at its next step, and wakes when it sleeps. To answer one of its open waits, use answer_worker.',
   stopWorker:
-    'Stop the running turn of a live worker. The worker keeps its task and its sandbox, and a message wakes it again.',
+    'Stop the running turn of a live worker. It keeps its task and its sandbox, and a message wakes it again.',
   answerWorker:
-    'Answer an open wait of a worker, as the list of workers shows it: its question, its budget stop or its approval. The worker goes on with the answer.',
+    'Answer an open wait of a worker by its waitId from list_workers: its question, its budget stop, its approval, or the reply it sleeps on. The worker goes on with the answer.',
   waitId:
     'The id of the wait, from the waits of the worker in the list of workers.',
   answer:
-    'For an approval: approve or reject. For a budget stop: go on, to spend its budget once more, or stop. For a question: the answer in words.',
+    'For an approval: approve or reject. For a budget stop: go on, to spend its budget once more, or stop. For a question or a reply: the answer in words.',
   name: 'The name of a live worker, such as Alpha, as the list of workers gives it. Any case.',
   message: 'What the worker reads, in the words of a person of the team.'
 }
@@ -86,10 +86,10 @@ const FOLLOW_IN_LIST = 'Follow it in the list of workers'
 
 export const WORKER_NEXT = {
   started: (name: string) => {
-    return `${name} runs on its own. ${FOLLOW_IN_LIST}: its waits, its last reply and its outcome show there.`
+    return `${name} runs on its own. ${FOLLOW_IN_LIST}: its waits and its outcome show there.`
   },
   messaged: (name: string) => {
-    return `${name} reads it at its next step. Its answer shows as its lastReply in the list of workers.`
+    return `${name} reads it at its next step. A reply it waits on shows as a wait in the list of workers.`
   },
   stopped: (name: string) => {
     return `${name} keeps its task and its sandbox. A message wakes it.`

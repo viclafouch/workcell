@@ -1,16 +1,31 @@
 diff --git a/dist/esm/harness.d.ts b/dist/esm/harness.d.ts
-index 772edee..fa2c723 100644
+index 772edee..dcd087c 100644
 --- a/dist/esm/harness.d.ts
 +++ b/dist/esm/harness.d.ts
-@@ -3,6 +3,7 @@ import { AnyHarness, HarnessHost, HarnessUser } from '@tanstack/ai-harness';
+@@ -3,6 +3,22 @@ import { AnyHarness, HarnessHost, HarnessUser } from '@tanstack/ai-harness';
  import { OpenAccess } from '@tanstack/ai-harness/server';
  import { MCPToolContext } from './server/context.js';
  import { MCPHandleOptions } from './server/index.js';
-+import { MCPServerOptions } from './server/create-server.js';
++import { MCPServerOptions, MCPServerScope } from './server/create-server.js';
++import { ToolAnnotations } from '@modelcontextprotocol/server';
++/** A built-in tool of {@link createHarnessMcpServer}. */
++export type HarnessMcpBuiltInTool = 'chat' | 'steer' | 'cancel' | 'approve' | 'reject' | 'resolve' | 'answer' | 'status';
++/** Another name, title or description for a built-in tool. */
++export type HarnessMcpToolOverride = {
++    name?: string;
++    title?: string;
++    description?: string;
++    annotations?: ToolAnnotations;
++};
++/** Who makes a call: the user of the host, and the HTTP request when there is one. */
++export type HarnessMcpCaller<U extends HarnessUser = HarnessUser> = {
++    user: U | undefined;
++    request: Request | undefined;
++};
  export { mcp } from './harness-plugin.js';
  export type { McpServerConfig, McpServerStatus } from './harness-plugin.js';
  /** Options for {@link createHarnessMcpServer}. */
-@@ -23,8 +24,17 @@ export interface HarnessMcpServerOptions<U extends HarnessUser = HarnessUser> {
+@@ -23,8 +39,33 @@ export interface HarnessMcpServerOptions<U extends HarnessUser = HarnessUser> {
       * every thread to everyone by mistake.
       */
      openAccess?: OpenAccess<U>;
@@ -18,9 +33,25 @@ index 772edee..fa2c723 100644
 -    threadId?: string;
 +    /**
 +     * The conversation of a tool call that names no `threadId`. Default
-+     * `'main'`. A function gives each user a conversation of their own.
++     * `'main'`. A function gives each user a conversation of their own: the
++     * tools then take no `threadId`.
 +     */
 +    threadId?: string | ((user: U | undefined) => string);
++    /**
++     * A built-in tool to leave out (`false`), or to serve under another name,
++     * title or description.
++     */
++    tools?: Partial<Record<HarnessMcpBuiltInTool, false | HarnessMcpToolOverride>>;
++    /**
++     * `false` serves each exposed agent, command and tool under its own name,
++     * with no `agent_`, `command_` or `tool_` prefix. Default `true`.
++     */
++    prefixNames?: boolean;
++    /**
++     * What one caller sees: the tools listed for the user and the HTTP
++     * request of the call, and the instructions that match them.
++     */
++    scope?: (caller: HarnessMcpCaller<U>) => MCPServerScope | undefined;
 +    /** How the tools of this server fit together, sent as its `instructions`. */
 +    instructions?: string;
 +    /** MCP extensions this server serves, as `createMCPServer` takes them. */
@@ -31,96 +62,254 @@ index 772edee..fa2c723 100644
       * What happens when a turn stops for a tool call that needs approval.
       * - `'ask'` (default): ask the user in the MCP client (elicitation). A
 diff --git a/dist/esm/harness.js b/dist/esm/harness.js
-index 37699dc..24906d3 100644
+index 37699dc..bd83635 100644
 --- a/dist/esm/harness.js
 +++ b/dist/esm/harness.js
-@@ -134,7 +134,7 @@ async function createHarnessMcpServer(options) {
+@@ -16,6 +16,8 @@ var MEDIA_URI_PREFIX = "harness-media://";
+ var INLINE_MEDIA_MAX_BYTES = 5242880;
+ /** The `ctx.context` key of the token that names the user of a request. */
+ var CALLER_KEY = "harnessCaller";
++/** The `ctx.context` key of the HTTP request of a call. */
++var REQUEST_KEY = "harnessRequest";
+ var threadIdSchema = {
+ 	type: "string",
+ 	description: "The conversation id. Leave it out to use the default conversation."
+@@ -24,7 +26,7 @@ var nameSchema = {
+ 	type: "string",
+ 	description: "The file name. Optional."
+ };
+-var attachmentsSchema = {
++var allAttachmentsSchema = {
+ 	type: "array",
+ 	description: "Files to send with the message.",
+ 	items: { anyOf: [
+@@ -134,7 +136,27 @@ async function createHarnessMcpServer(options) {
  	const access = host.hasAccess;
  	const users = requestUsers("createHarnessMcpServer", host, openAccess);
  	const { fixed } = users;
 -	const defaultThread = options.threadId ?? "main";
 +	const defaultThreadOf = (user) => typeof options.threadId === "function" ? options.threadId(user) : options.threadId ?? "main";
++	const threadPerUser = typeof options.threadId === "function";
++	const withThread = (schema) => threadPerUser ? strictInput(schema) : withThreadId(schema);
++	const threadOfCall = (args, context) => threadPerUser ? defaultThreadOf(userOf(context)) : threadOf(args, defaultThreadOf(userOf(context)));
++	const builtIn = (key, config) => {
++		const override = options.tools?.[key];
++		if (override === void 0 || override === false) return config;
++		return {
++			...config,
++			name: override.name ?? config.name,
++			description: override.description ?? config.description,
++			metadata: {
++				...config.metadata,
++				...override.title === void 0 ? {} : { title: override.title },
++				annotations: {
++					...config.metadata?.annotations,
++					...override.annotations
++				}
++			}
++		};
++	};
  	const approvals = options.approvals ?? "ask";
  	const filePaths = options.filePaths ?? [];
  	const waiting = /* @__PURE__ */ new Map();
-@@ -178,7 +178,7 @@ async function createHarnessMcpServer(options) {
+@@ -178,7 +200,7 @@ async function createHarnessMcpServer(options) {
  	*/
  	const onSession = (work) => async (args, ctx) => {
  		try {
 -			const session = await open(threadOf(args, defaultThread), ctx.context);
-+			const session = await open(threadOf(args, defaultThreadOf(userOf(ctx.context))), ctx.context);
++			const session = await open(threadOfCall(args, ctx.context), ctx.context);
  			try {
  				return await work(session, args, ctx.context);
  			} finally {
-@@ -196,7 +196,7 @@ async function createHarnessMcpServer(options) {
+@@ -194,10 +216,11 @@ async function createHarnessMcpServer(options) {
+ 	* `host.observe`, so it opens no session and mounts no plugins. A refused
+ 	* read becomes a tool error that says so.
  	*/
- 	const onView = (work) => async (args, ctx) => {
+-	const onView = (work) => async (args, ctx) => {
++	const onView = (work, unopened) => async (args, ctx) => {
  		try {
 -			return await work(await observe(threadOf(args, defaultThread), ctx.context));
-+			return await work(await observe(threadOf(args, defaultThreadOf(userOf(ctx.context))), ctx.context));
++			return await work(await observe(threadOfCall(args, ctx.context), ctx.context));
  		} catch (error) {
++			if (error instanceof AccessDeniedError && threadPerUser && unopened !== void 0) return unopened;
  			if (error instanceof AccessDeniedError) throw deniedError(error);
  			throw error;
-@@ -264,6 +264,7 @@ async function createHarnessMcpServer(options) {
+ 		}
+@@ -262,28 +285,30 @@ async function createHarnessMcpServer(options) {
+ 			payload: approved
+ 		})), context);
  	}
- 	const chat = toolDefinition({
+-	const chat = toolDefinition({
++	const chat = toolDefinition(builtIn("chat", {
  		name: "chat",
 +		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
  		description: "Send a message to the harness and wait for its answer. While a turn runs, the message waits in the queue. The result has the answer text, the status, the interrupts and questions that wait for you, and the media that the turn made.",
- 		inputSchema: withThreadId({
+-		inputSchema: withThreadId({
++		inputSchema: withThread({
  			type: "object",
-@@ -282,6 +283,7 @@ async function createHarnessMcpServer(options) {
+ 			properties: {
+ 				message: {
+ 					type: "string",
+ 					description: "The message."
+ 				},
+-				attachments: attachmentsSchema
++				attachments: attachmentsSchemaOf(filePaths)
+ 			},
+ 			required: ["message"]
+ 		})
+-	}).server(onSession(async (session, args, context) => {
++	})).server(onSession(async (session, args, context) => {
+ 		const message = await userInputOf(session, args, filePaths);
+ 		return finish(session, session.send(message, { busy: "queue" }), context);
  	}));
- 	const steer = toolDefinition({
+-	const steer = toolDefinition({
++	const steer = toolDefinition(builtIn("steer", {
  		name: "steer",
 +		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
  		description: "Add a message to the running turn. The model reads it at its next step. With no running turn, the message starts a new turn.",
- 		inputSchema: withThreadId({
+-		inputSchema: withThreadId({
++		inputSchema: withThread({
  			type: "object",
-@@ -294,21 +296,25 @@ async function createHarnessMcpServer(options) {
- 	}).server(onSession(async (session, args) => session.send(textArg(args, "message"), { mode: "steer" }).receipt));
- 	const cancel = toolDefinition({
+ 			properties: { message: {
+ 				type: "string",
+@@ -291,35 +316,40 @@ async function createHarnessMcpServer(options) {
+ 			} },
+ 			required: ["message"]
+ 		})
+-	}).server(onSession(async (session, args) => session.send(textArg(args, "message"), { mode: "steer" }).receipt));
+-	const cancel = toolDefinition({
++	})).server(onSession(async (session, args) => session.send(textArg(args, "message"), { mode: "steer" }).receipt));
++	const cancel = toolDefinition(builtIn("cancel", {
  		name: "cancel",
 +		metadata: { annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } },
  		description: "Cancel the running turn.",
- 		inputSchema: withThreadId(void 0)
- 	}).server(onSession(async (session) => session.cancel()));
- 	const approve = toolDefinition({
+-		inputSchema: withThreadId(void 0)
+-	}).server(onSession(async (session) => session.cancel()));
+-	const approve = toolDefinition({
++		inputSchema: withThread(void 0)
++	})).server(onSession(async (session) => session.cancel()));
++	const approve = toolDefinition(builtIn("approve", {
  		name: "approve",
 +		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
  		description: "Approve every tool call that waits for approval, then wait for the turn to continue. When an interrupt of another kind also waits, use resolve.",
- 		inputSchema: withThreadId(void 0)
- 	}).server(onSession(async (session, _args, context) => decideAll(session, true, context)));
- 	const reject = toolDefinition({
+-		inputSchema: withThreadId(void 0)
+-	}).server(onSession(async (session, _args, context) => decideAll(session, true, context)));
+-	const reject = toolDefinition({
++		inputSchema: withThread(void 0)
++	})).server(onSession(async (session, _args, context) => decideAll(session, true, context)));
++	const reject = toolDefinition(builtIn("reject", {
  		name: "reject",
 +		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
  		description: "Reject every tool call that waits for approval, then wait for the turn to continue. When an interrupt of another kind also waits, use resolve.",
- 		inputSchema: withThreadId(void 0)
- 	}).server(onSession(async (session, _args, context) => decideAll(session, false, context)));
- 	const resolve = toolDefinition({
+-		inputSchema: withThreadId(void 0)
+-	}).server(onSession(async (session, _args, context) => decideAll(session, false, context)));
+-	const resolve = toolDefinition({
++		inputSchema: withThread(void 0)
++	})).server(onSession(async (session, _args, context) => decideAll(session, false, context)));
++	const resolve = toolDefinition(builtIn("resolve", {
  		name: "resolve",
 +		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
  		description: "Answer every interrupt of the stopped turn, or every wait of a background agent run, then wait for the work to continue. Give one decision for each one, by its id (interruptId is the waitId). For an approval, set approved. For a client tool, set payload to the tool output. For any other kind, set payload to a value that matches its schema.",
- 		inputSchema: withThreadId({
+-		inputSchema: withThreadId({
++		inputSchema: withThread({
  			type: "object",
-@@ -359,6 +365,7 @@ async function createHarnessMcpServer(options) {
+ 			properties: { decisions: {
+ 				type: "array",
++				description: "One decision for each open wait.",
+ 				items: {
+ 					type: "object",
+ 					properties: {
+-						interruptId: {
++						waitId: {
+ 							type: "string",
+-							description: "The id of the interrupt."
++							description: "The id of the wait."
+ 						},
+ 						approved: {
+ 							type: "boolean",
+@@ -327,14 +357,21 @@ async function createHarnessMcpServer(options) {
+ 						},
+ 						payload: { description: "The answer. For a client tool, the tool output. For any other kind, a value that matches its schema." }
+ 					},
+-					required: ["interruptId"]
++					required: ["waitId"],
++					additionalProperties: false
+ 				}
+ 			} },
+ 			required: ["decisions"]
+ 		})
+-	}).server(onSession(async (session, args, context) => {
++	})).server(onSession(async (session, args, context) => {
+ 		const decisions = decisionsOf(args);
+ 		const { pendingWaits } = session.snapshot();
++		const questionIds = new Set(pendingWaits.flatMap(({ waitId, interrupt }) => interrupt ? [] : [waitId]));
++		if (decisions.length > 0 && decisions.every(({ interruptId }) => questionIds.has(interruptId))) {
++			if (decisions.length > 1) throw new Error("Answer one question per call.");
++			const [{ interruptId, payload }] = decisions;
++			return answerQuestion(session, interruptId, payload, context);
++		}
+ 		const runIds = new Set(decisions.flatMap(({ interruptId }) => pendingWaits.flatMap((wait) => wait.waitId === interruptId && wait.interrupt ? [wait.runId] : [])));
+ 		if (runIds.size > 1) throw new Error("One resolve answers the waits of one run.");
+ 		const [runId] = runIds;
+@@ -357,10 +394,11 @@ async function createHarnessMcpServer(options) {
+ 		};
+ 		return finish(session, run, context);
  	}));
- 	const answer = toolDefinition({
+-	const answer = toolDefinition({
++	const answer = toolDefinition(builtIn("answer", {
  		name: "answer",
 +		metadata: { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
  		description: "Answer a question from the harness (in questions), then wait for the work that asked it.",
- 		inputSchema: withThreadId({
+-		inputSchema: withThreadId({
++		inputSchema: withThread({
  			type: "object",
-@@ -388,6 +395,7 @@ async function createHarnessMcpServer(options) {
- 	}));
- 	const status = toolDefinition({
+ 			properties: {
+ 				questionId: {
+@@ -371,12 +409,12 @@ async function createHarnessMcpServer(options) {
+ 			},
+ 			required: ["questionId", "value"]
+ 		})
+-	}).server(onSession(async (session, args, context) => {
+-		const questionId = textArg(args, "questionId");
++	})).server(onSession(async (session, args, context) => answerQuestion(session, textArg(args, "questionId"), isRecord(args) ? args.value : void 0, context)));
++	async function answerQuestion(session, questionId, value, context) {
+ 		const operation = waiting.get(questionId);
+ 		const receipt = await session.answer({
+ 			questionId,
+-			value: isRecord(args) ? args.value : void 0
++			value
+ 		});
+ 		if (receipt.status === "rejected") throw new Error(`The harness refused the answer: ${receipt.reason ?? "no reason"}.`);
+ 		waiting.delete(questionId);
+@@ -385,12 +423,13 @@ async function createHarnessMcpServer(options) {
+ 			...pending(session.snapshot())
+ 		};
+ 		return finish(session, operation, context);
+-	}));
+-	const status = toolDefinition({
++	}
++	const status = toolDefinition(builtIn("status", {
  		name: "status",
 +		metadata: { annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false } },
  		description: "Show what the harness does now: the status, every wait (the interrupts, the questions, and the waits of background agents), the background agents, and the queued turns.",
- 		inputSchema: withThreadId(void 0)
- 	}).server(onView(async (view) => {
-@@ -404,7 +412,7 @@ async function createHarnessMcpServer(options) {
+-		inputSchema: withThreadId(void 0)
+-	}).server(onView(async (view) => {
++		inputSchema: withThread(void 0)
++	})).server(onView(async (view) => {
+ 		const snapshot = await view.snapshot();
+ 		return {
+ 			status: snapshot.status,
+@@ -402,9 +441,16 @@ async function createHarnessMcpServer(options) {
+ 			})),
+ 			queuedTurns: snapshot.queuedTurns
  		};
++	}, {
++		status: "idle",
++		interrupts: [],
++		questions: [],
++		waits: [],
++		agents: [],
++		queuedTurns: []
  	}));
  	const session = access ? void 0 : await host.open(harness, {
 -		threadId: defaultThread,
@@ -128,7 +317,55 @@ index 37699dc..24906d3 100644
  		user: fixed
  	});
  	const defined = [...harness.agents ?? [], ...harness.subagents?.agents ?? []];
-@@ -512,6 +520,9 @@ async function createHarnessMcpServer(options) {
+@@ -416,10 +462,10 @@ async function createHarnessMcpServer(options) {
+ 			description: agent.description,
+ 			agent
+ 		}];
+-	})).map(({ item: { name, agent }, toolName, description }) => toolDefinition({
++	}), options.prefixNames !== false).map(({ item: { name, agent }, toolName, description }) => toolDefinition({
+ 		name: toolName,
+ 		description,
+-		inputSchema: withThreadId(convertSchemaToJsonSchema(agent.inputSchema))
++		inputSchema: withThread(convertSchemaToJsonSchema(agent.inputSchema))
+ 	}).server(onSession(async (target, args, context) => {
+ 		const handle = target.agent(name);
+ 		if (handle === void 0) throw new Error(`Unknown agent: ${name}`);
+@@ -428,10 +474,10 @@ async function createHarnessMcpServer(options) {
+ 	const exposedCommands = harness.expose?.commands ?? [];
+ 	const commands = (session?.describe().commands ?? []).filter(({ name }) => exposedCommands.includes(name));
+ 	await session?.close();
+-	const commandTools = toolNames("command", commands).map(({ item: command, toolName, description }) => toolDefinition({
++	const commandTools = toolNames("command", commands, options.prefixNames !== false).map(({ item: command, toolName, description }) => toolDefinition({
+ 		name: toolName,
+ 		description,
+-		inputSchema: withThreadId(isJsonSchema(command.input) ? command.input : void 0)
++		inputSchema: withThread(isJsonSchema(command.input) ? command.input : void 0)
+ 	}).server(onSession(async (target, args, context) => {
+ 		return finish(target, target.runCommand({
+ 			name: command.name,
+@@ -439,10 +485,10 @@ async function createHarnessMcpServer(options) {
+ 		}), context);
+ 	})));
+ 	const exposedTools = harness.expose?.tools ?? [];
+-	const toolTools = toolNames("tool", (harness.tools ?? []).filter(({ name }) => exposedTools.includes(name))).map(({ item: tool, toolName, description }) => toolDefinition({
++	const toolTools = toolNames("tool", (harness.tools ?? []).filter(({ name }) => exposedTools.includes(name)), options.prefixNames !== false).map(({ item: tool, toolName, description }) => toolDefinition({
+ 		name: toolName,
+ 		description,
+-		inputSchema: withThreadId(convertSchemaToJsonSchema(tool.inputSchema)),
++		inputSchema: withThread(convertSchemaToJsonSchema(tool.inputSchema)),
+ 		outputSchema: tool.outputSchema,
+ 		metadata: tool.metadata
+ 	}).server(onSession(async (target, args, context) => {
+@@ -460,7 +506,7 @@ async function createHarnessMcpServer(options) {
+ 	const appendTools = recordTypes.length === 0 ? [] : [toolDefinition({
+ 		name: "append",
+ 		description: `Add records to the session log of a thread. The model sees what the host makes of them at its next call. Record types: ${recordTypes.join(", ")}.`,
+-		inputSchema: withThreadId({
++		inputSchema: withThread({
+ 			type: "object",
+ 			properties: { records: {
+ 				type: "array",
+@@ -512,29 +558,50 @@ async function createHarnessMcpServer(options) {
  		name: options.name ?? harness.name,
  		version: options.version ?? "1.0.0",
  		sessions: "memory",
@@ -136,10 +373,143 @@ index 37699dc..24906d3 100644
 +		...options.extensions === void 0 ? {} : { extensions: options.extensions },
 +		...options.setup === void 0 ? {} : { setup: options.setup },
  		resources: [mediaResource],
++		...options.scope === void 0 ? {} : { scope: (context) => options.scope(callerOf(context)) },
  		tools: [
- 			chat,
+-			chat,
+-			steer,
+-			cancel,
+-			approve,
+-			reject,
+-			resolve,
+-			answer,
+-			status,
++			...Object.entries({
++				chat,
++				steer,
++				cancel,
++				approve,
++				reject,
++				resolve,
++				answer,
++				status
++			}).flatMap(([key, tool]) => options.tools?.[key] === false ? [] : [tool]),
+ 			...agentTools,
+ 			...commandTools,
+ 			...toolTools,
+ 			...appendTools
+ 		]
+ 	});
++	/** The user and the HTTP request of a call, from its `ctx.context`. */
++	const callerOf = (context) => {
++		const token = isRecord(context) ? context[CALLER_KEY] : void 0;
++		const request = isRecord(context) ? context[REQUEST_KEY] : void 0;
++		return {
++			user: access ? isRecord(token) ? callers.get(token) : void 0 : fixed,
++			request: request instanceof Request ? request : void 0
++		};
++	};
+ 	/**
+ 	* Serves one MCP HTTP request. On a host with access, the calls of the
+ 	* request run as the user that `getUser` finds for it, and `null` gets a
+ 	* 401 with a bearer challenge.
+ 	*/
+ 	const handle = async (request, handleOptions) => {
+-		if (!access) return server.handle(request, handleOptions);
++		if (!access) return server.handle(request, {
++			...handleOptions,
++			context: {
++				...handleOptions?.context,
++				[REQUEST_KEY]: request
++			}
++		});
+ 		if (isServedOverStdio(served)) throw new Error("createHarnessMcpServer: a host with access reads the user of each HTTP request, so it cannot serve over stdio. For one local user, use a host without access and openAccess: { user }.");
+ 		const user = (await users.of(request))?.user;
+ 		if (user === void 0) return bearerAuthChallengeResponse(new OAuthError(OAuthErrorCode.InvalidToken, "The request has no user."));
+@@ -545,7 +612,8 @@ async function createHarnessMcpServer(options) {
+ 			authInfo: authInfoOf(user),
+ 			context: {
+ 				...handleOptions?.context,
+-				[CALLER_KEY]: token
++				[CALLER_KEY]: token,
++				[REQUEST_KEY]: request
+ 			}
+ 		});
+ 	};
+@@ -848,8 +916,11 @@ function turnText(value) {
+ * later one gets a number: `command_connect_notion_2`. Each tool of such a
+ * clash names its original name in the description.
+ */
+-function toolNames(prefix, items) {
+-	const safeName = (name) => `${prefix}_${name.replace(/[^A-Za-z0-9_]/g, "_")}`;
++function toolNames(prefix, items, prefixed = true) {
++	const safeName = (name) => {
++		const safe = name.replace(/[^A-Za-z0-9_]/g, "_");
++		return prefixed ? `${prefix}_${safe}` : safe;
++	};
+ 	const sorted = [...items].sort(byName);
+ 	const safeNames = sorted.map((item) => safeName(item.name));
+ 	const used = /* @__PURE__ */ new Set();
+@@ -870,16 +941,35 @@ function byName(left, right) {
+ 	if (left.name === right.name) return 0;
+ 	return left.name < right.name ? -1 : 1;
+ }
+-function withThreadId(schema) {
+-	if (schema?.properties?.threadId !== void 0) throw new Error("An MCP harness tool input cannot have a threadId field: the tool uses threadId to pick the thread. Rename the field.");
++/** The attachments of `chat`: a `path` only where the server reads files. Each kind is strict. */
++function attachmentsSchemaOf(filePaths) {
++	const kinds = allAttachmentsSchema.items.anyOf.filter((kind) => filePaths.length > 0 || kind.properties.path === void 0).map((kind) => ({
++		...kind,
++		additionalProperties: false
++	}));
++	return {
++		...allAttachmentsSchema,
++		items: kinds.length === 1 ? kinds[0] : { anyOf: kinds }
++	};
++}
++/** `schema` as a strict object: a property it does not name fails the call. */
++function strictInput(schema) {
+ 	return {
+ 		...schema,
+ 		type: "object",
++		properties: { ...schema?.properties },
++		additionalProperties: false
++	};
++}
++function withThreadId(schema) {
++	if (schema?.properties?.threadId !== void 0) throw new Error("An MCP harness tool input cannot have a threadId field: the tool uses threadId to pick the thread. Rename the field.");
++	return strictInput({
++		...schema,
+ 		properties: {
+ 			...schema?.properties,
+ 			threadId: threadIdSchema
+ 		}
+-	};
++	});
+ }
+ function inputOf(args) {
+ 	if (!isRecord(args)) return void 0;
+@@ -892,11 +982,18 @@ function textArg(args, key) {
+ 	return value;
+ }
+ function decisionsOf(args) {
+-	return (isRecord(args) && Array.isArray(args.decisions) ? args.decisions : []).filter(isDecision);
++	return (isRecord(args) && Array.isArray(args.decisions) ? args.decisions : []).map(decisionOf).filter(isDecision);
+ }
+ function isDecision(value) {
+ 	return isRecord(value) && typeof value.interruptId === "string" && (value.approved === void 0 || typeof value.approved === "boolean");
+ }
++/** A decision of the client: its `waitId` is the `interruptId` of the harness. */
++function decisionOf(value) {
++	return isRecord(value) && typeof value.waitId === "string" ? {
++		...value,
++		interruptId: value.waitId
++	} : value;
++}
+ function isAttachment(value) {
+ 	if (!isRecord(value) || !isOptionalString(value.name)) return false;
+ 	if (typeof value.path === "string") return true;
 diff --git a/dist/esm/server/create-server.d.ts b/dist/esm/server/create-server.d.ts
-index a1152a4..ea94ad0 100644
+index a1152a4..1b576b0 100644
 --- a/dist/esm/server/create-server.d.ts
 +++ b/dist/esm/server/create-server.d.ts
 @@ -1,5 +1,5 @@
@@ -149,7 +519,19 @@ index a1152a4..ea94ad0 100644
  import { SampleRequest } from './context.js';
  import { MCPResourceContext, MCPResourceList } from './definitions.js';
  import { TaskStore } from './stores.js';
-@@ -34,6 +34,17 @@ export type MCPServerOptions = {
+@@ -27,6 +27,11 @@ type McpPrompt = {
+     };
+     render: BivariantCallback<unknown, unknown>;
+ };
++/** What one client of the server sees. */
++export type MCPServerScope = {
++    tools?: (name: string) => boolean;
++    instructions?: string;
++};
+ export type MCPServerOptions = {
+     name: string;
+     version: string;
+@@ -34,6 +39,24 @@ export type MCPServerOptions = {
      resources?: ReadonlyArray<McpResource>;
      prompts?: ReadonlyArray<McpPrompt>;
      taskStore?: TaskStore;
@@ -158,6 +540,13 @@ index a1152a4..ea94ad0 100644
 +     * The server sends it as its `instructions`.
 +     */
 +    instructions?: string;
++    /**
++     * What one client sees, read for each server this builds from the
++     * `context` of `server.handle`. `tools` keeps a tool, a tool of `setup`
++     * included: a tool it refuses is neither listed nor callable.
++     * `instructions` replaces the `instructions` of the server.
++     */
++    scope?: (context: Record<string, unknown> | undefined) => MCPServerScope | undefined;
 +    /**
 +     * MCP extensions this server serves, in the shape of the MCP SDK. Each one
 +     * declares its capability and handles its methods. Experimental, as the
@@ -168,19 +557,44 @@ index a1152a4..ea94ad0 100644
       * Bearer-token auth, in the shape the MCP SDK uses.
       * `verifier` is an `OAuthTokenVerifier`. See `jwtVerifier` and
 diff --git a/dist/esm/server/create-server.js b/dist/esm/server/create-server.js
-index bfb7b63..6acf515 100644
+index bfb7b63..46149ad 100644
 --- a/dist/esm/server/create-server.js
 +++ b/dist/esm/server/create-server.js
-@@ -222,7 +222,11 @@ function buildMcpServer(input) {
+@@ -219,10 +219,17 @@ function outputSchemaOf(schema) {
+ 	}
+ }
+ function buildMcpServer(input) {
++	const scope = input.options.scope?.(input.appContext());
++	const instructions = scope?.instructions ?? input.options.instructions;
  	const server = new McpServer({
  		name: input.options.name,
  		version: input.options.version
 -	}, serverOptions(input.era, input.hasTaskTool));
 +	}, {
 +		...serverOptions(input.era, input.hasTaskTool),
-+		...input.options.instructions === void 0 ? {} : { instructions: input.options.instructions },
++		...instructions === void 0 ? {} : { instructions },
 +		...input.options.extensions === void 0 ? {} : { extensions: input.options.extensions }
 +	});
++	if (scope?.tools !== void 0) scopeTools(server, scope.tools);
  	if (input.options.onerror !== void 0) server.server.onerror = input.options.onerror;
  	for (const compiled of input.schemas.tools) registerServerTool(server, compiled, input);
  	for (const resource of input.resources) registerServerResource(server, resource, input.appContext);
+@@ -231,6 +238,18 @@ function buildMcpServer(input) {
+ 	if (input.options.setup?.(server, input.appContext()) instanceof Promise) throw new TypeError("createMCPServer: setup must be synchronous");
+ 	return server;
+ }
++/**
++* Leaves out of `server` each tool that `isListed` refuses, a tool of `setup`
++* included: the client neither lists it nor calls it.
++*/
++function scopeTools(server, isListed) {
++	const register = server.registerTool.bind(server);
++	server.registerTool = (name, ...rest) => {
++		const registered = register(name, ...rest);
++		if (!isListed(name)) registered.remove();
++		return registered;
++	};
++}
+ function serverOptions(era, hasTaskTool) {
+ 	return { capabilities: {
+ 		tools: { listChanged: false },

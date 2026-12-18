@@ -70,6 +70,10 @@ mcpServers: {
 
 The model gets none of these tools up front: it finds each one by search when it needs it, so a project can mount many servers and pay for the tools it uses only. A read-only tool runs again after a host restart that cut its call. Any other tool never does: the model learns that it may or may not have run. A server that fails to connect leaves the others working, and its status reaches the log.
 
+## The MCP server of the host
+
+The `mcp` option serves the bot, the workers and the views of the console to any MCP client, with one token per person of the project. A client lists only the tools its person can call: a colleague gets no write on a worker. The URL of the server narrows the list further, to the tools that only read or to some groups of tools, so a client with a small context or a narrow job loads less. The instructions of the server name only the tools it lists.
+
 ## Packages
 
 Each integration is its own package, and a project picks the ones it uses.

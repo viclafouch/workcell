@@ -232,13 +232,13 @@ async function connectToThePanel({
 }
 
 describe('the board and the panel of a worker as MCP Apps', () => {
-  it('lists show_board and show_worker as read-only tools whose results open the console', async () => {
+  it('lists get_board and get_worker as read-only tools whose results open the console', async () => {
     await using client = await connectToThePanel()
 
     const { tools } = await client.listTools()
     const shown = tools
       .filter(({ name }) => {
-        return name.startsWith('show_')
+        return name.startsWith('get_')
       })
       .map(({ name, annotations, _meta }) => {
         return {
@@ -249,15 +249,15 @@ describe('the board and the panel of a worker as MCP Apps', () => {
       })
 
     expect(shown).toStrictEqual([
-      { name: 'show_board', readOnly: true, resourceUri: PANEL_URI },
-      { name: 'show_worker', readOnly: true, resourceUri: PANEL_URI }
+      { name: 'get_board', readOnly: true, resourceUri: PANEL_URI },
+      { name: 'get_worker', readOnly: true, resourceUri: PANEL_URI }
     ])
   })
 
   it('shows the board: the workers at work against the capacity, the queue and the tasks done, as board data and as text', async () => {
     await using client = await connectToThePanel()
 
-    const result = await client.callTool({ name: 'show_board', arguments: {} })
+    const result = await client.callTool({ name: 'get_board', arguments: {} })
 
     expect(result.isError).toBeUndefined()
     expect(result.structuredContent).toMatchObject({
@@ -293,7 +293,7 @@ describe('the board and the panel of a worker as MCP Apps', () => {
     await using client = await connectToThePanel()
 
     const result = await client.callTool({
-      name: 'show_worker',
+      name: 'get_worker',
       arguments: { worker: 'Alpha' }
     })
 
@@ -328,7 +328,7 @@ describe('the board and the panel of a worker as MCP Apps', () => {
     })
     await using client = await connectToThePanel({ workers: doneWorkers })
 
-    const result = await client.callTool({ name: 'show_board', arguments: {} })
+    const result = await client.callTool({ name: 'get_board', arguments: {} })
 
     expect(result.structuredContent).toMatchObject({
       done: doneWorkers.toReversed().map(({ name }) => {
@@ -367,7 +367,7 @@ describe('the board and the panel of a worker as MCP Apps', () => {
     await using client = await connectToThePanel()
 
     const result = await client.callTool({
-      name: 'show_worker',
+      name: 'get_worker',
       arguments: { worker: 'done-thread' }
     })
 
@@ -407,7 +407,7 @@ describe('the board and the panel of a worker as MCP Apps', () => {
     await using client = await connectToThePanel()
 
     const result = await client.callTool({
-      name: 'show_worker',
+      name: 'get_worker',
       arguments: { worker: 'Omega' }
     })
 

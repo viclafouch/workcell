@@ -1,7 +1,9 @@
 import type { ModelMessage } from '@tanstack/ai'
+import type { HarnessUser } from '@tanstack/ai-harness'
 import { HOST_USER } from '#/host/access.ts'
 import type { WorkerHost } from './interventions.ts'
 import type { WorkerView } from './worker-view.ts'
+import type { Workers } from './workers.ts'
 
 function textOf({ content }: ModelMessage) {
   if (typeof content === 'string') {
@@ -15,7 +17,7 @@ function textOf({ content }: ModelMessage) {
     .join('')
 }
 
-export function sleepsOnAReply({
+function sleepsOnAReply({
   phase,
   outcome,
   waits,
@@ -27,6 +29,78 @@ export function sleepsOnAReply({
     waits.length === 0 &&
     pullRequest === undefined
   )
+}
+
+const REPLY_WAIT_PREFIX = 'reply-'
+
+const REPLY_MESSAGE_MAX = 1000
+
+type ReplyWaitView = Pick<
+  WorkerView,
+  | 'threadId'
+  | 'name'
+  | 'phase'
+  | 'outcome'
+  | 'waits'
+  | 'pullRequest'
+  | 'startedAt'
+  | 'lastActiveAt'
+>
+
+type ReplyReader = (threadId: string) => Promise<string | undefined>
+
+type AnswerReplyOrWaitParams = {
+  workers: Pick<Workers, 'answerWait' | 'messageWorker'>
+  threadId: string
+  waitId: string
+  person: HarnessUser
+  answer: string
+  inputId: string
+}
+
+export function clippedText(text: string, max: number) {
+  return text.length > max ? `${text.slice(0, max)}…` : text
+}
+
+export async function openWaitsOf(view: ReplyWaitView, lastReply: ReplyReader) {
+  if (!sleepsOnAReply(view)) {
+    return view.waits
+  }
+
+  const reply = await lastReply(view.threadId)
+
+  return [
+    {
+      waitId: `${REPLY_WAIT_PREFIX}${view.lastActiveAt ?? view.startedAt}`,
+      kind: 'question' as const,
+      message: clippedText(
+        reply ?? `${view.name} waits for your reply.`,
+        REPLY_MESSAGE_MAX
+      )
+    }
+  ]
+}
+
+export async function answerReplyOrWait({
+  workers,
+  threadId,
+  waitId,
+  person,
+  answer,
+  inputId
+}: AnswerReplyOrWaitParams) {
+  if (!waitId.startsWith(REPLY_WAIT_PREFIX)) {
+    return workers.answerWait({ threadId, waitId, person, answer })
+  }
+
+  await workers.messageWorker({
+    threadId,
+    sender: person,
+    inputId,
+    message: answer
+  })
+
+  return true
 }
 
 export async function readLastReply(

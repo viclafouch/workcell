@@ -11,7 +11,11 @@ import {
 } from '#/prompts/orchestrator.ts'
 import { taskOutcomeSchema } from '#/session/metadata.ts'
 import { WORKER_PHASES } from '#/workers/worker-phases.ts'
-import { sleepsOnAReply } from '#/workers/worker-reply.ts'
+import {
+  answerReplyOrWait,
+  clippedText,
+  openWaitsOf
+} from '#/workers/worker-reply.ts'
 import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
 import { workerViewSchema } from '#/workers/worker-view.ts'
 import type { Workers } from '#/workers/workers.ts'
@@ -20,12 +24,24 @@ import type { WaysIn } from './ways-in.ts'
 
 export const LIST_WORKERS = 'list_workers'
 
+export const START_WORKER = 'start_worker'
+
+export const MESSAGE_WORKER = 'message_worker'
+
+export const ANSWER_WORKER = 'answer_worker'
+
+export const STOP_WORKER = 'stop_worker'
+
+const FINISHED_SHOWN = 10
+
+const REPORT_MAX = 600
+
 export const WORKER_TOOL_NAMES = [
   LIST_WORKERS,
-  'start_worker',
-  'message_worker',
-  'stop_worker',
-  'answer_worker'
+  START_WORKER,
+  MESSAGE_WORKER,
+  STOP_WORKER,
+  ANSWER_WORKER
 ] as const
 
 type WorkerToolsParams = {
@@ -61,10 +77,7 @@ const liveSummarySchema = workerSummarySchema.omit({
   report: true
 })
 
-const liveWorkerSchema = liveSummarySchema.extend({
-  status: z.string(),
-  lastReply: z.string().optional()
-})
+const liveWorkerSchema = liveSummarySchema.extend({ status: z.string() })
 
 const finishedWorkerSchema = workerSummarySchema
   .pick({
@@ -185,6 +198,7 @@ function listWorkersTool({
       title: 'List the workers',
       annotations: {
         readOnlyHint: true,
+        destructiveHint: false,
         idempotentHint: true,
         openWorldHint: true
       }
@@ -199,10 +213,8 @@ function listWorkersTool({
         .map(async (view) => {
           return {
             ...liveSummarySchema.parse(view),
-            status: WORKER_PHASES[view.phase].label,
-            lastReply: sleepsOnAReply(view)
-              ? await workers.lastReply(view.threadId)
-              : undefined
+            waits: await openWaitsOf(view, workers.lastReply),
+            status: WORKER_PHASES[view.phase].label
           }
         })
     )
@@ -213,9 +225,14 @@ function listWorkersTool({
       .toSorted((left, right) => {
         return right.outcome.changedAt - left.outcome.changedAt
       })
+      .slice(0, FINISHED_SHOWN)
       .map(({ outcome, ...view }) => {
         return {
           ...finishedWorkerSchema.omit({ outcome: true }).parse(view),
+          report:
+            view.report === undefined
+              ? undefined
+              : clippedText(view.report, REPORT_MAX),
           outcome: {
             value: outcome.value,
             cause: outcome.cause,
@@ -258,7 +275,7 @@ function startWorkerTool({
   repositories
 }: WorkerToolsParams) {
   return toolDefinition({
-    name: 'start_worker',
+    name: START_WORKER,
     description: ORCHESTRATOR_TOOLS_TEXT.startWorker,
     replay: 'safe',
     inputSchema: z.strictObject({
@@ -279,7 +296,7 @@ function startWorkerTool({
       title: 'Start a worker',
       annotations: writeAnnotations({
         destructive: false,
-        idempotent: false,
+        idempotent: true,
         openWorld: true
       })
     }
@@ -332,7 +349,7 @@ function messageWorkerTool({ workers, isStarter }: WorkerToolsParams) {
   const liveWorkerNamed = liveWorkerFinder(workers)
 
   return toolDefinition({
-    name: 'message_worker',
+    name: MESSAGE_WORKER,
     description: ORCHESTRATOR_TOOLS_TEXT.messageWorker,
     replay: 'safe',
     inputSchema: z.strictObject({
@@ -372,7 +389,7 @@ function stopWorkerTool({ workers, isStarter }: WorkerToolsParams) {
   const liveWorkerNamed = liveWorkerFinder(workers)
 
   return toolDefinition({
-    name: 'stop_worker',
+    name: STOP_WORKER,
     description: ORCHESTRATOR_TOOLS_TEXT.stopWorker,
     inputSchema: z.strictObject({
       name: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.name)
@@ -385,7 +402,7 @@ function stopWorkerTool({ workers, isStarter }: WorkerToolsParams) {
     metadata: {
       title: 'Stop a worker',
       annotations: writeAnnotations({
-        destructive: true,
+        destructive: false,
         idempotent: true,
         openWorld: false
       })
@@ -417,7 +434,7 @@ function answerWorkerTool({
   const liveWorkerNamed = liveWorkerFinder(workers)
 
   return toolDefinition({
-    name: 'answer_worker',
+    name: ANSWER_WORKER,
     description: ORCHESTRATOR_TOOLS_TEXT.answerWorker,
     inputSchema: z.strictObject({
       name: z.string().describe(ORCHESTRATOR_TOOLS_TEXT.name),
@@ -432,22 +449,23 @@ function answerWorkerTool({
     metadata: {
       title: 'Answer a worker',
       annotations: writeAnnotations({
-        destructive: false,
+        destructive: true,
         idempotent: true,
         openWorld: true
       })
     }
   }).server<HarnessRunContext>(
-    async ({ name, waitId, answer }, { context }) => {
+    async ({ name, waitId, answer }, { context, toolCallId }) => {
       const { user } = context.run
       requireStarter(isStarter, user, 'answer a worker')
       const worker = await liveWorkerNamed(name)
       const views = await viewWorkers()
-      const waitIds = (
-        views.find(({ threadId }) => {
-          return threadId === worker.threadId
-        })?.waits ?? []
-      ).map((wait) => {
+      const view = views.find(({ threadId }) => {
+        return threadId === worker.threadId
+      })
+      const waits =
+        view === undefined ? [] : await openWaitsOf(view, workers.lastReply)
+      const waitIds = waits.map((wait) => {
         return wait.waitId
       })
 
@@ -461,11 +479,13 @@ function answerWorkerTool({
       }
 
       const answered = await withToolErrors(() => {
-        return workers.answerWait({
+        return answerReplyOrWait({
+          workers,
           threadId: worker.threadId,
           waitId,
           person: user,
-          answer
+          answer,
+          inputId: context.run.idempotencyKey('answer_worker', toolCallId)
         })
       })
 

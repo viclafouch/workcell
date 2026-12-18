@@ -23,10 +23,7 @@ import {
 } from '#/hooks/use-mcp-app-host.ts'
 import { failureOf, shownOf, type Shown } from '#/lib/console-app-results.ts'
 import { iconUrlOf } from '#/lib/worker-identities.ts'
-import {
-  showBoardQueryOpts,
-  showWorkerQueryOpts
-} from '#/queries/console-app.ts'
+import { getBoardQueryOpts, getWorkerQueryOpts } from '#/queries/console-app.ts'
 import type { Board } from '#/server/board-read.ts'
 import type { WorkerPanel } from '#/server/worker-panel.ts'
 
@@ -149,7 +146,7 @@ type LiveBoardProps = {
 
 const LiveBoard = ({ app, initial }: LiveBoardProps) => {
   const boardQuery = useQuery({
-    ...showBoardQueryOpts(app),
+    ...getBoardQueryOpts(app),
     initialData: initial ?? undefined
   })
 
@@ -174,7 +171,7 @@ type WorkerPanelReadProps = {
 
 const WorkerPanelRead = ({ app, threadId, initial }: WorkerPanelReadProps) => {
   const panelQuery = useQuery({
-    ...showWorkerQueryOpts(app, threadId),
+    ...getWorkerQueryOpts(app, threadId),
     initialData: initial ?? undefined
   })
 

@@ -48,10 +48,12 @@ type ServedMcp = {
   ) => Promise<{ fetch: (request: Request) => Promise<Response> } | undefined>
 }
 
+type ConnectOptions = OpenMcpServerOptions & { search?: string }
+
 export async function connectMcpClient(
   { openMcpServer }: ServedMcp,
   token: McpToken,
-  options?: OpenMcpServerOptions
+  { search = '', ...options }: ConnectOptions = {}
 ) {
   const mcpServer = await openMcpServer(options)
 
@@ -61,7 +63,7 @@ export async function connectMcpClient(
 
   const client = new Client({ name: 'test-coding-agent', version: '1.0.0' })
   await client.connect(
-    new StreamableHTTPClientTransport(MCP_URL, {
+    new StreamableHTTPClientTransport(new URL(search, MCP_URL), {
       requestInit: { headers: { authorization: `Bearer ${token.value}` } },
       fetch: async (url, init) => {
         return mcpServer.fetch(new Request(url, init))
@@ -84,7 +86,11 @@ type WireRequestParams = {
   params: Record<string, unknown>
 }
 
-export function wireClient({ openMcpServer }: ServedMcp, token: McpToken) {
+export function wireClient(
+  { openMcpServer }: ServedMcp,
+  token: McpToken,
+  search = ''
+) {
   let requestId = 0
   const opened = openMcpServer()
 
@@ -97,7 +103,7 @@ export function wireClient({ openMcpServer }: ServedMcp, token: McpToken) {
 
     requestId += 1
     const response = await mcpServer.fetch(
-      new Request(MCP_URL, {
+      new Request(new URL(search, MCP_URL), {
         method: 'POST',
         headers: {
           authorization: `Bearer ${token.value}`,
