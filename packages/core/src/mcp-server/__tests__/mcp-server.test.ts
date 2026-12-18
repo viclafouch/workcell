@@ -41,7 +41,7 @@ describe('the MCP server of the host', () => {
     await using client = await connectMcpClient(agent, STARTER_TOKEN)
 
     const result = await client.callTool({
-      name: 'tool_list_workers',
+      name: 'list_workers',
       arguments: {}
     })
 
@@ -64,10 +64,11 @@ describe('the MCP server of the host', () => {
     expect(agent.model.state.callCount).toBe(modelCalls)
   })
 
-  it('gives the last reply of a worker that sleeps on a question, so the caller can answer it with a message', async () => {
+  it('shows the reply a worker sleeps on as a wait, and wakes the worker with the answer to it', async () => {
     const url = await createMigratedDatabase()
     await using agent = await openWorkers(url, [
-      { text: 'I read it. May I close the task?' }
+      { text: 'I read it. May I close the task?' },
+      { text: 'Closed.' }
     ])
     const worker = await agent.workers.startWorker({
       repository: REPOSITORY,
@@ -77,29 +78,52 @@ describe('the MCP server of the host', () => {
     await worker.firstTurn
     await using client = await connectMcpClient(agent, STARTER_TOKEN)
 
-    const result = await client.callTool({
-      name: 'tool_list_workers',
+    const listed = await client.callTool({
+      name: 'list_workers',
       arguments: {}
     })
+    const [{ waits }] = z
+      .object({
+        workers: z.tuple([
+          z.object({
+            waits: z.tuple([
+              z.object({
+                waitId: z.string(),
+                kind: z.string(),
+                message: z.string()
+              })
+            ])
+          })
+        ])
+      })
+      .parse(listed.structuredContent).workers
+    const answer = await client.callTool({
+      name: 'answer_worker',
+      arguments: { name: 'Alpha', waitId: waits[0].waitId, answer: 'Yes.' }
+    })
+    await expect
+      .poll(() => {
+        return agent.model.state.callCount
+      })
+      .toBe(2)
 
-    expect(result.structuredContent).toMatchObject({
-      workers: [
-        {
-          name: 'Alpha',
-          phase: 'idle',
-          lastReply: 'I read it. May I close the task?'
-        }
-      ]
+    expect(waits).toMatchObject([
+      { kind: 'question', message: 'I read it. May I close the task?' }
+    ])
+    expect(answer.structuredContent).toMatchObject({
+      worker: { name: 'Alpha' },
+      answered: true
     })
   })
 
-  it('refuses to start a worker for a caller who is not an allowed starter, as a tool error that names the rule', async () => {
+  it('lists no write on a worker to a caller who is not an allowed starter, and starts nothing when one calls it anyway', async () => {
     const url = await createMigratedDatabase()
     await using agent = await openWorkers(url, [])
     await using client = await connectMcpClient(agent, COLLEAGUE_TOKEN)
 
-    const result = await client.callTool({
-      name: 'tool_start_worker',
+    const { tools } = await client.listTools()
+    const call = client.callTool({
+      name: 'start_worker',
       arguments: {
         repository: REPOSITORY,
         task: 'Fix the login.',
@@ -107,8 +131,12 @@ describe('the MCP server of the host', () => {
       }
     })
 
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toMatch(/^not_allowed: .*Only an allowed starter/u)
+    expect(
+      tools.map(({ name }) => {
+        return name
+      })
+    ).not.toContain('start_worker')
+    await expect(call).rejects.toThrow('Tool start_worker not found')
     await expect(agent.workers.listWorkers()).resolves.toStrictEqual([])
     expect(agent.model.state.callCount).toBe(0)
   })
@@ -118,7 +146,7 @@ describe('the MCP server of the host', () => {
     await using agent = await openWorkers(url, [{ text: 'On it.' }])
     await using client = await connectMcpClient(agent, STARTER_TOKEN)
     const start = {
-      name: 'tool_start_worker',
+      name: 'start_worker',
       arguments: {
         repository: REPOSITORY,
         task: 'Fix the login.',
@@ -162,15 +190,15 @@ describe('the MCP server of the host', () => {
     await using client = await connectMcpClient(agent, STARTER_TOKEN)
 
     const unknown = await client.callTool({
-      name: 'tool_message_worker',
+      name: 'message_worker',
       arguments: { name: 'Zulu', message: 'Add the tests.' }
     })
     const stop = await client.callTool({
-      name: 'tool_stop_worker',
+      name: 'stop_worker',
       arguments: { name: 'Alpha' }
     })
     const message = await client.callTool({
-      name: 'tool_message_worker',
+      name: 'message_worker',
       arguments: { name: 'alpha', message: 'Add the tests.' }
     })
     await expect
@@ -209,7 +237,7 @@ describe('the MCP server of the host', () => {
     await using client = await connectMcpClient(agent, STARTER_TOKEN)
 
     const listed = await client.callTool({
-      name: 'tool_list_workers',
+      name: 'list_workers',
       arguments: {}
     })
     const [{ waits }] = z
@@ -228,7 +256,7 @@ describe('the MCP server of the host', () => {
       })
       .parse(listed.structuredContent).workers
     const answer = await client.callTool({
-      name: 'tool_answer_worker',
+      name: 'answer_worker',
       arguments: {
         name: 'Alpha',
         waitId: waits[0]?.waitId,
@@ -307,7 +335,7 @@ describe('what a client learns of the MCP server', () => {
     await using client = await connectMcpClient(agent, STARTER_TOKEN)
 
     const result = await client.callTool({
-      name: 'tool_start_worker',
+      name: 'start_worker',
       arguments: {
         repository: REPOSITORY,
         task: 'Fix the login.',
@@ -335,7 +363,7 @@ describe('what a client learns of the MCP server', () => {
     await using client = await connectMcpClient(agent, STARTER_TOKEN)
 
     const result = await client.callTool({
-      name: 'tool_answer_worker',
+      name: 'answer_worker',
       arguments: { name: 'Alpha', waitId: 'wait-gone', answer: 'Go on.' }
     })
 
@@ -345,11 +373,18 @@ describe('what a client learns of the MCP server', () => {
     )
   })
 
-  it('serves a tool that the host registers on top of its own, to the same callers', async () => {
+  it('serves a view of the console to the same callers, and leaves out a tool of the console it does not know', async () => {
     const url = await createMigratedDatabase()
     await using agent = await openWorkers(url, [])
     await using client = await connectMcpClient(agent, COLLEAGUE_TOKEN, {
-      setup: (server) => {
+      consoleApp: (server) => {
+        server.registerTool(
+          'get_board',
+          { description: 'Show the board.' },
+          () => {
+            return { content: [{ type: 'text', text: 'Two workers.' }] }
+          }
+        )
         server.registerTool(
           'show_time',
           { description: 'Show the time of the host.' },
@@ -361,13 +396,15 @@ describe('what a client learns of the MCP server', () => {
     })
 
     const { tools } = await client.listTools()
-    const result = await client.callTool({ name: 'show_time', arguments: {} })
+    const names = tools.map(({ name }) => {
+      return name
+    })
+    const result = await client.callTool({ name: 'get_board', arguments: {} })
 
-    expect(
-      tools.map(({ name }) => {
-        return name
-      })
-    ).toStrictEqual(expect.arrayContaining(['tool_list_workers', 'show_time']))
-    expect(textOf(result)).toBe('Noon.')
+    expect(names).toStrictEqual(
+      expect.arrayContaining(['list_workers', 'get_board'])
+    )
+    expect(names).not.toContain('show_time')
+    expect(textOf(result)).toBe('Two workers.')
   })
 })

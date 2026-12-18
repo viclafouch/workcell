@@ -17,17 +17,19 @@ import {
   type ServerExtension
 } from '@modelcontextprotocol/server'
 import type { HarnessUser } from '@tanstack/ai-harness'
+import type { HarnessMcpCaller } from '@tanstack/ai-mcp/harness'
+import {
+  ANSWER_WORKER,
+  START_WORKER,
+  STOP_WORKER
+} from '#/orchestrator/worker-tools.ts'
 import type { ListedWorker } from '#/workers/live-workers.ts'
-import { sleepsOnAReply } from '#/workers/worker-reply.ts'
+import { answerReplyOrWait, openWaitsOf } from '#/workers/worker-reply.ts'
 import type { ViewWorkers } from '#/workers/worker-view-reader.ts'
 import type { WorkerView } from '#/workers/worker-view.ts'
 import { cancelIdOf, type Workers } from '#/workers/workers.ts'
 
-const START_WORKER_TOOL = 'tool_start_worker'
-
 const POLL_INTERVAL_MS = 5000
-
-const REPLY_PREFIX = 'reply-'
 
 const TASK_NOT_FOUND = 'Failed to retrieve task: Task not found'
 
@@ -55,6 +57,7 @@ type WorkerTasksParams = {
   >
   viewWorkers: ViewWorkers
   personOf: (request: Request) => Promise<HarnessUser | null>
+  lists: (caller: HarnessMcpCaller, tool: string) => boolean
 }
 
 function speaksTasks(params: unknown, context: ServerContext) {
@@ -153,7 +156,8 @@ function detailedTaskOf(
 export function workerTasks({
   workers,
   viewWorkers,
-  personOf
+  personOf,
+  lists
 }: WorkerTasksParams): ServerExtension {
   const callerOf = async (context: ServerContext) => {
     const request = context.http?.req
@@ -183,25 +187,29 @@ export function workerTasks({
 
     return { person, worker }
   }
+  const workerToChange = async (
+    taskId: string,
+    context: ServerContext,
+    tool: string
+  ) => {
+    const changed = await workerOfCaller(taskId, context)
+
+    if (!lists({ user: changed.person, request: context.http?.req }, tool)) {
+      throw new ProtocolError(
+        ProtocolErrorCode.InvalidRequest,
+        'This connection reads only: it changes no worker.'
+      )
+    }
+
+    return changed
+  }
   const waitsOf = async (worker: ListedWorker) => {
     const views = await viewWorkers()
     const view = views.find(({ threadId }) => {
       return threadId === worker.threadId
     })
 
-    if (view === undefined || !sleepsOnAReply(view)) {
-      return view?.waits ?? []
-    }
-
-    const reply = await workers.lastReply(worker.threadId)
-
-    return [
-      {
-        waitId: `${REPLY_PREFIX}${worker.updatedAt}`,
-        kind: 'question' as const,
-        message: reply ?? `${worker.name} waits for your reply.`
-      }
-    ]
+    return view === undefined ? [] : openWaitsOf(view, workers.lastReply)
   }
   const taskOf = async (worker: ListedWorker) => {
     return detailedTaskOf(worker, await waitsOf(worker))
@@ -215,7 +223,7 @@ export function workerTasks({
         const started = startedWorkerSchema.safeParse(result)
 
         if (
-          request.params?.name !== START_WORKER_TOOL ||
+          request.params?.name !== START_WORKER ||
           !speaksTasks(request.params, context) ||
           !started.success ||
           started.data.isError === true ||
@@ -254,9 +262,10 @@ export function workerTasks({
         },
         async (params, context) => {
           requireTasks(params, context)
-          const { person, worker } = await workerOfCaller(
+          const { person, worker } = await workerToChange(
             params.taskId,
-            context
+            context,
+            ANSWER_WORKER
           )
 
           await Promise.all(
@@ -268,24 +277,13 @@ export function workerTasks({
                   return false
                 }
 
-                const { answer } = accepted.data.content
-
-                if (waitId.startsWith(REPLY_PREFIX)) {
-                  await workers.messageWorker({
-                    threadId: worker.threadId,
-                    sender: person,
-                    inputId: `task:${waitId}`,
-                    message: answer
-                  })
-
-                  return true
-                }
-
-                return workers.answerWait({
+                return answerReplyOrWait({
+                  workers,
                   threadId: worker.threadId,
                   waitId,
                   person,
-                  answer
+                  answer: accepted.data.content.answer,
+                  inputId: `task:${waitId}`
                 })
               }
             )
@@ -299,9 +297,10 @@ export function workerTasks({
         { params: CancelTaskRequestV2Schema.shape.params },
         async (params, context) => {
           requireTasks(params, context)
-          const { person, worker } = await workerOfCaller(
+          const { person, worker } = await workerToChange(
             params.taskId,
-            context
+            context,
+            STOP_WORKER
           )
           await workers.cancelWorker({ threadId: worker.threadId, person })
 

@@ -77,7 +77,10 @@ export function workcellAccess({
         }
 
         if (OWN_RUN_ACTIONS.includes(action)) {
-          return reachesThread(input) && run?.userId === user.id
+          return (
+            reachesThread(input) &&
+            (run === undefined ? action === 'cancel' : run.userId === user.id)
+          )
         }
 
         return PERSON_ACTIONS.includes(action) && reachesThread(input)

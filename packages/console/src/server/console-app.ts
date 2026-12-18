@@ -7,11 +7,8 @@ import {
 } from '@modelcontextprotocol/ext-apps/server'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { StartRefusalError } from '@workcell/core'
-import {
-  CONSOLE_APP_URI,
-  SHOW_BOARD_TOOL,
-  SHOW_WORKER_TOOL
-} from '#/constants/console-app.ts'
+import { CONSOLE_TOOL_NAMES } from '@workcell/core/client'
+import { CONSOLE_APP_URI } from '#/constants/console-app.ts'
 import { boardText, readBoard } from './board-read.ts'
 import type { ConsoleContext } from './console-context.ts'
 import { inlineBrandStyleOf, type ConsoleBrandOptions } from './serve-brand.ts'
@@ -29,17 +26,15 @@ const READ_ONLY = {
   readOnlyHint: true,
   destructiveHint: false,
   idempotentHint: true,
-  openWorldHint: false
+  openWorldHint: true
 }
 
-const showWorkerInputSchema = z
+const getWorkerInputSchema = z
   .object({
     worker: z
       .string()
       .min(1)
-      .describe(
-        'The worker to show: its name, as tool_list_workers gives it, or its thread id.'
-      )
+      .describe('The worker to show: its name or its thread id.')
   })
   .strict()
 
@@ -107,11 +102,11 @@ export const consoleApp = ({ context, page }: ConsoleAppParams) => {
   return (server: McpServer) => {
     registerAppTool(
       server,
-      SHOW_BOARD_TOOL,
+      CONSOLE_TOOL_NAMES.board,
       {
         title: 'Show the board',
         description:
-          'Show the board of the console: the workers at work against the capacity of the project, the next tickets of the queue with the cause of each one that cannot start, and the tasks done lately with their outcome and cost. It reads only. A client that renders MCP Apps draws the board, live, and opens the panel of a worker from it; any other client gets the same facts as text.',
+          'Show a person the board of the console, live where the client renders MCP Apps, as text elsewhere: the workers at work, the queue and the tasks done lately. It is a view for a person, not the data of the workers.',
         inputSchema: z.object({}).strict(),
         annotations: READ_ONLY,
         _meta: { ui: { resourceUri: CONSOLE_APP_URI } }
@@ -127,12 +122,12 @@ export const consoleApp = ({ context, page }: ConsoleAppParams) => {
     )
     registerAppTool(
       server,
-      SHOW_WORKER_TOOL,
+      CONSOLE_TOOL_NAMES.worker,
       {
         title: 'Show a worker',
         description:
-          'Show the panel of one worker: its state, its spend against its budget, its ticket, its pull request and its checks. It reads only. A client that renders MCP Apps draws the panel of the console, live while the worker runs; any other client gets the same facts as text.',
-        inputSchema: showWorkerInputSchema,
+          'Show a person the panel of one worker, live where the client renders MCP Apps, as text elsewhere: its state, its spend against its budget, its ticket, its pull request and its checks.',
+        inputSchema: getWorkerInputSchema,
         annotations: READ_ONLY,
         _meta: { ui: { resourceUri: CONSOLE_APP_URI } }
       },

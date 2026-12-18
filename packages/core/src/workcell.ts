@@ -485,12 +485,11 @@ export async function openWorkcell({
   )
 
   const isStarter = isStarterIn(senders.starterIds)
-  const filesLog = logger.child({ module: 'files' })
   const messageReaderOf = (model: AnyTextAdapter) => {
     return createMessageReader({
       modalities: model.inputModalities,
       options: messageFiles,
-      logger: filesLog
+      logger: logger.child({ module: 'files' })
     })
   }
   const secretValues = Object.values(secrets)
@@ -672,6 +671,7 @@ export async function openWorkcell({
       mcp,
       orchestrator,
       host,
+      isStarter,
       workers,
       viewWorkers
     }),

@@ -23,9 +23,9 @@ import {
 
 const START_WORKER = {
   method: 'tools/call',
-  name: 'tool_start_worker',
+  name: 'start_worker',
   params: {
-    name: 'tool_start_worker',
+    name: 'start_worker',
     arguments: {
       repository: REPOSITORY,
       task: 'Start a repository.',
@@ -58,6 +58,23 @@ async function startAndWait(url: string) {
 describe('a worker as an MCP task', () => {
   beforeAll(() => {
     return openWorkerTestbed()
+  })
+
+  it('changes no worker from a connection that reads only, through tasks/update or tasks/cancel', async () => {
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(url, [bash('git init --quiet')], {
+      limits: SPENT_AFTER_ONE_CALL
+    })
+    const starter = wireClient(agent, STARTER_TOKEN)
+    const reader = wireClient(agent, STARTER_TOKEN, '?read_only=true')
+    const { taskId } = await startTask(starter)
+
+    const update = await answerTask(reader, taskId)
+    const cancel = await reader(taskRequest('tasks/cancel', taskId))
+
+    expect(update.error?.message).toContain('reads only')
+    expect(cancel.error?.message).toContain('reads only')
+    await expect(taskStatusOf(starter, taskId)).resolves.toBe('input_required')
   })
 
   it('follows the worker to its outcome, asks at its budget stop, and goes on after tasks/update', async () => {
@@ -103,8 +120,8 @@ describe('a worker as an MCP task', () => {
     const waiting = await taskStatusOf(starter, taskId)
     const listed = await starter({
       method: 'tools/call',
-      name: 'tool_list_workers',
-      params: { name: 'tool_list_workers', arguments: {} }
+      name: 'list_workers',
+      params: { name: 'list_workers', arguments: {} }
     })
     await answerTask(starter, taskId)
 
@@ -151,8 +168,8 @@ describe('a worker as an MCP task', () => {
 
     const listed = await starter({
       method: 'tools/call',
-      name: 'tool_list_workers',
-      params: { name: 'tool_list_workers', arguments: {} }
+      name: 'list_workers',
+      params: { name: 'list_workers', arguments: {} }
     })
 
     expect(JSON.stringify(asking)).toContain('May I close the task?')

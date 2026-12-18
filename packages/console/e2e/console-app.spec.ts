@@ -60,7 +60,7 @@ test.describe('the console as an MCP App', () => {
   }) => {
     const panel = await openPanel(page, {
       result: BOARD_RESULT,
-      answers: { show_board: BOARD_RESULT, show_worker: RUNNING_RESULT },
+      answers: { get_board: BOARD_RESULT, get_worker: RUNNING_RESULT },
       theme: 'light'
     })
 
@@ -71,12 +71,12 @@ test.describe('the console as an MCP App', () => {
     ).toBeVisible()
   })
 
-  test('opens the panel of a worker from the board in place, and goes back, reading through show_worker alone', async ({
+  test('opens the panel of a worker from the board in place, and goes back, reading through get_worker alone', async ({
     page
   }) => {
     const panel = await openPanel(page, {
       result: BOARD_RESULT,
-      answers: { show_board: BOARD_RESULT, show_worker: RUNNING_RESULT },
+      answers: { get_board: BOARD_RESULT, get_worker: RUNNING_RESULT },
       theme: 'light'
     })
 
@@ -88,7 +88,7 @@ test.describe('the console as an MCP App', () => {
       panel.getByRole('heading', { name: 'In progress' })
     ).toBeVisible()
     expect(await toolCallsOf(page)).toStrictEqual([
-      { name: 'show_worker', arguments: { worker: 'worker-alpha' } }
+      { name: 'get_worker', arguments: { worker: 'worker-alpha' } }
     ])
   })
 
@@ -97,7 +97,7 @@ test.describe('the console as an MCP App', () => {
   }) => {
     const panel = await openPanel(page, {
       result: RUNNING_RESULT,
-      answers: { show_worker: RUNNING_RESULT },
+      answers: { get_worker: RUNNING_RESULT },
       theme: 'dark'
     })
 
@@ -113,13 +113,13 @@ test.describe('the console as an MCP App', () => {
     ).toBe('dark')
   })
 
-  test('reads a running worker again through show_worker alone', async ({
+  test('reads a running worker again through get_worker alone', async ({
     page
   }) => {
     await page.clock.install()
     const panel = await openPanel(page, {
       result: RUNNING_RESULT,
-      answers: { show_worker: SPENT_MORE_RESULT },
+      answers: { get_worker: SPENT_MORE_RESULT },
       theme: 'dark'
     })
     await expect(panel.getByText('$1.50')).toBeVisible()
@@ -128,14 +128,14 @@ test.describe('the console as an MCP App', () => {
 
     await expect(panel.getByText('$2.25')).toBeVisible()
     expect(await toolCallsOf(page)).toStrictEqual([
-      { name: 'show_worker', arguments: { worker: 'worker-alpha' } }
+      { name: 'get_worker', arguments: { worker: 'worker-alpha' } }
     ])
   })
 
   test('opens a link of the panel through the client', async ({ page }) => {
     const panel = await openPanel(page, {
       result: RUNNING_RESULT,
-      answers: { show_worker: RUNNING_RESULT },
+      answers: { get_worker: RUNNING_RESULT },
       theme: 'light'
     })
 

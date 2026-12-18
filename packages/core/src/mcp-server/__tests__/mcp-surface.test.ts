@@ -4,6 +4,7 @@ import type { Client, Tool } from '@modelcontextprotocol/client'
 import { TOOL_ERROR_CODES } from '#/host/failure-codes.ts'
 import { mcpServerCard } from '#/mcp-server/server-card.ts'
 import { createMigratedDatabase } from '#/testing/test-database.ts'
+import { REPOSITORY } from '#/workers/__tests__/worker-fixtures.ts'
 import {
   openWorkers,
   openWorkerTestbed
@@ -14,14 +15,39 @@ import {
   STARTER_TOKEN,
   textOf
 } from './mcp-client.ts'
+import {
+  BOT_REPLY,
+  CASES,
+  consoleStub,
+  type BoardStub,
+  type CaseParams
+} from './mcp-surface-cases.ts'
 
 type Rule =
   | 'title'
   | 'description'
+  | 'shortDescription'
   | 'annotations'
   | 'strictInput'
+  | 'flatInput'
+  | 'noThreadId'
   | 'describedArguments'
   | 'outputSchema'
+
+type Mode = {
+  caller: string
+  token: typeof STARTER_TOKEN
+  search: string
+  listed: readonly string[]
+}
+
+const MAX_TOOLS = 25
+
+const MAX_LIST_TOKENS = 6000
+
+const CHARS_PER_TOKEN = 4
+
+const MAX_DESCRIPTION = 250
 
 const PROBE_STRING = 'unknown'
 
@@ -40,6 +66,13 @@ const SERVER_URL = new URL('http://127.0.0.1:4100/mcp')
 
 const CODED_REFUSAL = new RegExp(`^(${TOOL_ERROR_CODES.join('|')}): `, 'u')
 
+const SCRIPT = [
+  { text: BOT_REPLY },
+  { text: 'I read it. Shall I open a pull request?' },
+  { text: 'Opening it.' },
+  { text: 'Adding the tests.' }
+]
+
 const RULES = new Map<Rule, (tool: Tool) => boolean>([
   [
     'title',
@@ -51,6 +84,12 @@ const RULES = new Map<Rule, (tool: Tool) => boolean>([
     'description',
     ({ description }) => {
       return Boolean(description)
+    }
+  ],
+  [
+    'shortDescription',
+    ({ description = '' }) => {
+      return description.length <= MAX_DESCRIPTION
     }
   ],
   [
@@ -72,6 +111,20 @@ const RULES = new Map<Rule, (tool: Tool) => boolean>([
     }
   ],
   [
+    'flatInput',
+    ({ inputSchema }) => {
+      return !['anyOf', 'oneOf', 'allOf'].some((key) => {
+        return key in inputSchema
+      })
+    }
+  ],
+  [
+    'noThreadId',
+    ({ inputSchema }) => {
+      return inputSchema.properties?.threadId === undefined
+    }
+  ],
+  [
     'describedArguments',
     ({ inputSchema }) => {
       return Object.values(inputSchema.properties ?? {}).every((property) => {
@@ -87,26 +140,111 @@ const RULES = new Map<Rule, (tool: Tool) => boolean>([
   ]
 ])
 
-const TANSTACK_BUILT_IN_GAPS: Rule[] = ['title', 'strictInput', 'outputSchema']
-
 const TANSTACK_BUILT_INS = new Map<string, readonly Rule[]>([
-  ['chat', TANSTACK_BUILT_IN_GAPS],
-  ['steer', TANSTACK_BUILT_IN_GAPS],
-  ['cancel', TANSTACK_BUILT_IN_GAPS],
-  ['approve', TANSTACK_BUILT_IN_GAPS],
-  ['reject', TANSTACK_BUILT_IN_GAPS],
-  ['resolve', [...TANSTACK_BUILT_IN_GAPS, 'describedArguments']],
-  ['answer', TANSTACK_BUILT_IN_GAPS],
-  ['status', TANSTACK_BUILT_IN_GAPS]
+  ['ask_bot', ['outputSchema']],
+  ['answer_bot', ['outputSchema']],
+  ['get_bot_status', ['outputSchema']],
+  ['stop_bot', ['outputSchema']]
 ])
 
-function isExcepted(tool: Tool, rule: Rule) {
-  return TANSTACK_BUILT_INS.get(tool.name)?.includes(rule) === true
+const EVERY_TOOL = [
+  'ask_bot',
+  'answer_bot',
+  'get_bot_status',
+  'stop_bot',
+  'list_workers',
+  'start_worker',
+  'message_worker',
+  'answer_worker',
+  'stop_worker',
+  'get_board',
+  'get_worker'
+]
+
+const STARTER_MODE: Mode = {
+  caller: 'an allowed starter',
+  token: STARTER_TOKEN,
+  search: '',
+  listed: EVERY_TOOL
+}
+
+const MODES: readonly Mode[] = [
+  STARTER_MODE,
+  {
+    caller: 'a colleague',
+    token: COLLEAGUE_TOKEN,
+    search: '',
+    listed: [
+      'ask_bot',
+      'answer_bot',
+      'get_bot_status',
+      'stop_bot',
+      'list_workers',
+      'get_board',
+      'get_worker'
+    ]
+  },
+  {
+    caller: 'an allowed starter who reads only',
+    token: STARTER_TOKEN,
+    search: '?read_only=true',
+    listed: ['get_bot_status', 'list_workers', 'get_board', 'get_worker']
+  },
+  {
+    caller: 'an allowed starter on the bot toolset',
+    token: STARTER_TOKEN,
+    search: '?toolsets=bot',
+    listed: ['ask_bot', 'answer_bot', 'get_bot_status', 'stop_bot']
+  },
+  {
+    caller: 'an allowed starter on the workers toolset',
+    token: STARTER_TOKEN,
+    search: '?toolsets=workers',
+    listed: [
+      'list_workers',
+      'start_worker',
+      'message_worker',
+      'answer_worker',
+      'stop_worker'
+    ]
+  },
+  {
+    caller: 'a colleague who reads the console only',
+    token: COLLEAGUE_TOKEN,
+    search: '?toolsets=console&read_only=true',
+    listed: ['get_board', 'get_worker']
+  },
+  {
+    caller: 'a caller who names no toolset the server knows',
+    token: STARTER_TOKEN,
+    search: '?toolsets=deploys',
+    listed: []
+  }
+]
+
+function namesOf(tools: readonly Tool[]) {
+  return tools.map(({ name }) => {
+    return name
+  })
 }
 
 function brokenRulesOf(tool: Tool) {
   return [...RULES].flatMap(([rule, holds]) => {
     return holds(tool) ? [] : [rule]
+  })
+}
+
+function unexceptedRulesOf(tools: Tool[]) {
+  return tools.flatMap((tool) => {
+    const excepted = TANSTACK_BUILT_INS.get(tool.name) ?? []
+
+    return brokenRulesOf(tool)
+      .filter((rule) => {
+        return !excepted.includes(rule)
+      })
+      .map((rule) => {
+        return `${tool.name} breaks ${rule}`
+      })
   })
 }
 
@@ -127,6 +265,16 @@ function unneededExceptionsAmong(tools: Tool[]) {
   })
 }
 
+function readOnlyMismatches(every: Tool[], readOnly: Tool[]) {
+  const readOnlyNames = namesOf(readOnly)
+
+  return every.flatMap(({ name, annotations }) => {
+    return (annotations?.readOnlyHint === true) === readOnlyNames.includes(name)
+      ? []
+      : [name]
+  })
+}
+
 function probeArgumentsOf({ inputSchema }: Tool) {
   return Object.fromEntries(
     (inputSchema.required ?? []).map((name) => {
@@ -135,6 +283,53 @@ function probeArgumentsOf({ inputSchema }: Tool) {
       return [name, PROBE_VALUES.get(type) ?? PROBE_STRING]
     })
   )
+}
+
+function toolNamesIn(instructions: string) {
+  return [...CASES.keys()].filter((name) => {
+    return new RegExp(`\\b${name}\\b`, 'u').test(instructions)
+  })
+}
+
+function inCaseOrder(listed: readonly string[]) {
+  const order = [...CASES.keys()]
+
+  return listed.toSorted((left, right) => {
+    return order.indexOf(left) - order.indexOf(right)
+  })
+}
+
+function runInOrder(listed: readonly string[], params: CaseParams) {
+  return inCaseOrder(listed).reduce<Promise<[string, boolean][]>>(
+    async (done, name) => {
+      const outcomes = await done
+      const run = CASES.get(name)
+      const works = run === undefined ? false : await run(params)
+
+      return [...outcomes, [name, works]]
+    },
+    Promise.resolve([])
+  )
+}
+
+function worksForEach(listed: readonly string[]) {
+  return inCaseOrder(listed).map((name) => {
+    return [name, true]
+  })
+}
+
+function hiddenNamedIn(tools: Tool[]) {
+  const listed = namesOf(tools)
+
+  return tools.flatMap(({ name, description = '' }) => {
+    return toolNamesIn(description)
+      .filter((named) => {
+        return !listed.includes(named)
+      })
+      .map((named) => {
+        return `${name} names ${named}`
+      })
+  })
 }
 
 async function refusalOf(client: Client, tool: Tool) {
@@ -146,17 +341,37 @@ async function refusalOf(client: Client, tool: Tool) {
   return result.isError === true ? [textOf(result)] : []
 }
 
+async function acceptedUnknownArgumentOf(client: Client, tool: Tool) {
+  const result = await client.callTool({
+    name: tool.name,
+    arguments: { ...probeArgumentsOf(tool), threadId: 'mcp/someone' }
+  })
+  const text = textOf(result)
+
+  return result.isError === true && !CODED_REFUSAL.test(text)
+    ? []
+    : [`${tool.name}: ${text}`]
+}
+
 function isUncoded(refusal: string) {
   return !CODED_REFUSAL.test(refusal)
 }
 
-async function readSurface() {
+async function openSurface(responses: typeof SCRIPT = []) {
+  const board: BoardStub = { reads: 0 }
   const url = await createMigratedDatabase()
-  await using agent = await openWorkers(url, [])
-  await using client = await connectMcpClient(agent, STARTER_TOKEN)
-  const { tools } = await client.listTools()
+  const agent = await openWorkers(url, responses)
 
-  return { instructions: client.getInstructions(), tools }
+  return {
+    agent,
+    board,
+    connect: (mode: Pick<Mode, 'token' | 'search'>) => {
+      return connectMcpClient(agent, mode.token, {
+        search: mode.search,
+        consoleApp: consoleStub(board)
+      })
+    }
+  }
 }
 
 describe('the MCP surface of the host', () => {
@@ -164,58 +379,133 @@ describe('the MCP surface of the host', () => {
     return openWorkerTestbed()
   })
 
-  it('holds every tool it lists to the rules of a good server, past the exceptions it names', async () => {
-    const { tools } = await readSurface()
+  it('names a case for every tool it can list, so a new tool fails here until a test calls it', async () => {
+    const surface = await openSurface()
+    await using agent = surface.agent
+    await using client = await surface.connect(STARTER_MODE)
 
-    const broken = tools.flatMap((tool) => {
-      return brokenRulesOf(tool)
-        .filter((rule) => {
-          return !isExcepted(tool, rule)
-        })
-        .map((rule) => {
-          return `${tool.name} breaks ${rule}`
-        })
-    })
+    const { tools } = await client.listTools()
 
-    expect(broken).toStrictEqual([])
+    expect([...CASES.keys()].toSorted()).toStrictEqual(
+      namesOf(tools).toSorted()
+    )
   })
 
-  it('names no exception that a listed tool does not need', async () => {
-    const { tools } = await readSurface()
+  it.each(MODES)(
+    'lists to $caller only the tools they can call, names no other tool in its instructions or descriptions, and runs each one end to end',
+    async (mode) => {
+      const surface = await openSurface(SCRIPT)
+      await using agent = surface.agent
+      await using client = await surface.connect(mode)
 
-    const unneeded = unneededExceptionsAmong(tools)
+      const { tools } = await client.listTools()
+      const listed = namesOf(tools)
+      const instructions = z.string().parse(client.getInstructions())
+      const outcomes = await runInOrder(listed, {
+        agent,
+        client,
+        board: surface.board
+      })
 
-    expect(unneeded).toStrictEqual([])
-  })
+      expect(listed.toSorted()).toStrictEqual(mode.listed.toSorted())
+      expect(toolNamesIn(instructions).toSorted()).toStrictEqual(
+        listed.toSorted()
+      )
+      expect(hiddenNamedIn(tools)).toStrictEqual([])
+      expect(outcomes).toStrictEqual(worksForEach(listed))
+    }
+  )
 
-  it('opens each refusal of its tools with a code of the closed list, for a colleague and for a starter with no live worker', async () => {
-    const url = await createMigratedDatabase()
-    await using agent = await openWorkers(url, [])
-    await using starter = await connectMcpClient(agent, STARTER_TOKEN)
-    await using colleague = await connectMcpClient(agent, COLLEAGUE_TOKEN)
-    const { tools } = await starter.listTools()
-    const probed = tools.filter((tool) => {
-      return !TANSTACK_BUILT_INS.has(tool.name)
+  it('refuses a tool it does not list for the caller, and runs nothing', async () => {
+    const surface = await openSurface()
+    await using agent = surface.agent
+    await using client = await surface.connect({
+      token: STARTER_TOKEN,
+      search: '?read_only=true'
     })
 
-    const refusalsByCall = await Promise.all(
-      probed.flatMap((tool) => {
-        return [starter, colleague].map((client) => {
-          return refusalOf(client, tool)
-        })
+    const start = client.callTool({
+      name: 'start_worker',
+      arguments: { repository: REPOSITORY, task: 'Fix it.', subject: 'fix' }
+    })
+    const ask = client.callTool({
+      name: 'ask_bot',
+      arguments: { message: 'Hi.' }
+    })
+
+    await expect(start).rejects.toThrow('Tool start_worker not found')
+    await expect(ask).rejects.toThrow('Tool ask_bot not found')
+    await expect(agent.workers.listWorkers()).resolves.toStrictEqual([])
+    expect(agent.model.state.callCount).toBe(0)
+  })
+
+  it('refuses an argument it does not know on every tool, before any backend call', async () => {
+    const surface = await openSurface()
+    await using agent = surface.agent
+    await using client = await surface.connect(STARTER_MODE)
+    const { tools } = await client.listTools()
+
+    const accepted = await Promise.all(
+      tools.map((tool) => {
+        return acceptedUnknownArgumentOf(client, tool)
       })
     )
-    const refusals = refusalsByCall.flat()
+
+    expect(accepted.flat()).toStrictEqual([])
+    expect(agent.model.state.callCount).toBe(0)
+    expect(surface.board.reads).toBe(0)
+    await expect(agent.workers.listWorkers()).resolves.toStrictEqual([])
+  })
+
+  it('holds every tool it lists to the rules of a good server and to its budget, past the exceptions it names', async () => {
+    const surface = await openSurface()
+    await using agent = surface.agent
+    await using client = await surface.connect(STARTER_MODE)
+
+    await using readOnlyClient = await surface.connect({
+      token: STARTER_TOKEN,
+      search: '?read_only=true'
+    })
+
+    const { tools } = await client.listTools()
+    const readOnly = await readOnlyClient.listTools()
+    const listTokens = JSON.stringify({ tools }).length / CHARS_PER_TOKEN
+
+    expect(unexceptedRulesOf(tools)).toStrictEqual([])
+    expect(unneededExceptionsAmong(tools)).toStrictEqual([])
+    expect(readOnlyMismatches(tools, readOnly.tools)).toStrictEqual([])
+    expect(tools.length).toBeLessThanOrEqual(MAX_TOOLS)
+    expect(listTokens).toBeLessThanOrEqual(MAX_LIST_TOKENS)
+  })
+
+  it('opens each refusal of a worker tool with a code of the closed list, for a starter with no live worker', async () => {
+    const surface = await openSurface()
+    await using agent = surface.agent
+    await using client = await surface.connect({
+      token: STARTER_TOKEN,
+      search: '?toolsets=workers'
+    })
+    const { tools } = await client.listTools()
+
+    const refusalsByTool = await Promise.all(
+      tools.map((tool) => {
+        return refusalOf(client, tool)
+      })
+    )
+    const refusals = refusalsByTool.flat()
 
     expect(refusals.length).toBeGreaterThan(0)
     expect(refusals.filter(isUncoded)).toStrictEqual([])
   })
 
   it('matches the record of its surface, so a change of a tool, of the instructions or of the server card shows in the pull request that makes it', async () => {
-    const { instructions, tools } = await readSurface()
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(url, [])
+    await using client = await connectMcpClient(agent, STARTER_TOKEN)
+    const { tools } = await client.listTools()
 
     const surface = {
-      instructions,
+      instructions: client.getInstructions(),
       serverCard: mcpServerCard(SERVER_URL),
       tools
     }
