@@ -7,7 +7,7 @@ import {
 import { createServer as createTlsServer, TLSSocket } from 'node:tls'
 import { createCertificateAuthority, issueCertificate } from './certificates.ts'
 import { serve } from './credential-exchange.ts'
-import type { SandboxEgress } from './egress-policy.ts'
+import { reachableHosts, type SandboxEgress } from './egress-policy.ts'
 import type { CredentialProxyParams, ProxyState } from './proxy-state.ts'
 import { serveRelay } from './relayed-connection.ts'
 import { createUpstream } from './upstream.ts'
@@ -20,6 +20,7 @@ export type SandboxRegistration = {
   id: string
   certificateAuthority: string
   relay: {
+    hosts: readonly string[]
     serverName: string
     authority: string
     certificate: string
@@ -126,6 +127,7 @@ export async function startCredentialProxy({
         id,
         certificateAuthority: authority.certificate,
         relay: {
+          hosts: reachableHosts(egress),
           serverName: PROXY_SERVER_NAME,
           authority: relayAuthority.certificate,
           certificate: relayCertificate.certificate,

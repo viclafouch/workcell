@@ -44,6 +44,17 @@ function matchesHostname(pattern: string, hostname: string) {
   return new URLPattern({ hostname: pattern }).test({ hostname })
 }
 
+export function reachableHosts({ allowedHosts, credentials }: SandboxEgress) {
+  return [
+    ...new Set([
+      ...credentials.map(({ hostname }) => {
+        return hostname
+      }),
+      ...allowedHosts
+    ])
+  ]
+}
+
 export function decideEgressConnection(
   egress: SandboxEgress,
   serverName: string
