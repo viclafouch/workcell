@@ -1,15 +1,5 @@
 {
   "mcpServers": {
-    "playwright-test": {
-      "command": "pnpm",
-      "args": [
-        "--filter",
-        "@workcell/console",
-        "exec",
-        "playwright",
-        "run-test-mcp-server"
-      ]
-    },
     "fallow": {
       "type": "stdio",
       "command": "npx",
