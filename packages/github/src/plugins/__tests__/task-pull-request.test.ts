@@ -1,15 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { createHarnessHost } from '@tanstack/ai-harness'
-import { memoryPersistence } from '@tanstack/ai-persistence'
-import { fakeText } from '@tanstack/ai/testing'
 import type { WorkerMetadata } from '@workcell/core'
-import {
-  createHostFreeSandbox,
-  defineTestWorker,
-  SILENT_HOST_LOGGER,
-  TEST_STARTER
-} from '@workcell/core/testing'
+import { createHostFreeSandbox } from '@workcell/core/testing'
 import { taskPullRequest } from '#/plugins/task-pull-request.ts'
+import { workerSystemPromptOf } from './worker-system-prompt.ts'
 
 const PULL_REQUEST_URL = 'https://github.com/acme/app/pull/42'
 
@@ -25,38 +18,12 @@ const WORKER_METADATA: WorkerMetadata = {
 let hostFree: Awaited<ReturnType<typeof createHostFreeSandbox>>
 
 async function systemPromptOf(metadata: WorkerMetadata) {
-  const systemPrompts: string[] = []
-  const model = fakeText()
-  model.setResponses([
-    (call) => {
-      systemPrompts.push(JSON.stringify(call.request.systemPrompts))
-
-      return { text: 'Waiting on review.' }
-    }
-  ])
-  const host = createHarnessHost({
-    persistence: memoryPersistence(),
-    logger: SILENT_HOST_LOGGER
-  })
-  const worker = defineTestWorker({
-    host,
-    model,
+  return workerSystemPromptOf({
     hostFree,
-    plugins: [taskPullRequest]
+    metadata,
+    plugin: taskPullRequest,
+    threadId: 'worker-task-pull-request'
   })
-  const session = await host.open(worker, {
-    threadId: 'worker-task-pull-request',
-    user: TEST_STARTER
-  })
-
-  await session.updateIndexEntry(() => {
-    return { metadata }
-  })
-
-  await session.send('Go on.')
-  await host.close()
-
-  return systemPrompts.join('\n')
 }
 
 describe('the pull request of a task', () => {

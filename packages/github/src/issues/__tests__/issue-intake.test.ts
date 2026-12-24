@@ -1,15 +1,28 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { QueuedTicket, WorkerTask } from '@workcell/core'
+import { openIntakeWorkers } from '@workcell/core/testing'
 import {
   failingWorkers,
   fakeGithub,
   network,
   nodeIdOf,
   openIntake,
-  resetFakeGithub,
-  workersWithCapacity
+  resetFakeGithub
 } from './fake-github-issues.ts'
 
 const SITE_ISSUE = 12
+
+function subjectsOf(started: readonly WorkerTask[]) {
+  return started.map(({ subject }) => {
+    return subject
+  })
+}
+
+function keysOf(queue: readonly QueuedTicket[]) {
+  return queue.map(({ key }) => {
+    return key
+  })
+}
 
 describe('the GitHub issue intake', () => {
   beforeAll(() => {
@@ -24,7 +37,7 @@ describe('the GitHub issue intake', () => {
 
   it('starts the worker of an issue a starter labelled, on the repository of the issue, with the issue as its task', async () => {
     fakeGithub.issues = [{ repository: 'acme/site', number: SITE_ISSUE }]
-    const { workers, started } = workersWithCapacity()
+    const { workers, started } = openIntakeWorkers()
     const { intake } = openIntake(workers)
 
     await intake.pollOnce()
@@ -42,7 +55,7 @@ describe('the GitHub issue intake', () => {
 
   it('starts the worker of a labelled issue on the entry skill of the project, with the input the project builds from the issue', async () => {
     fakeGithub.issues = [{ repository: 'acme/site', number: SITE_ISSUE }]
-    const { workers, started } = workersWithCapacity()
+    const { workers, started } = openIntakeWorkers()
     const { intake } = openIntake(workers, {
       entrySkill: {
         skill: 'ops:start',
@@ -83,7 +96,7 @@ describe('the GitHub issue intake', () => {
         isPullRequest: true
       }
     ]
-    const { intake } = openIntake(workersWithCapacity().workers)
+    const { intake } = openIntake(openIntakeWorkers().workers)
 
     const queue = await intake.readQueue()
 
@@ -121,7 +134,7 @@ describe('the GitHub issue intake', () => {
       },
       { repository: 'acme/app', number: 31, body: null }
     ]
-    const { intake } = openIntake(workersWithCapacity().workers)
+    const { intake } = openIntake(openIntakeWorkers().workers)
 
     await expect(intake.tracker.ticket('acme/app#30')).resolves.toStrictEqual({
       key: 'acme/app#30',
@@ -141,7 +154,7 @@ describe('the GitHub issue intake', () => {
     fakeGithub.issues = [
       { repository: 'acme/app', number: 40, isPullRequest: true }
     ]
-    const { intake } = openIntake(workersWithCapacity().workers)
+    const { intake } = openIntake(openIntakeWorkers().workers)
 
     await expect(intake.tracker.ticket('acme/app#404')).resolves.toBeNull()
     await expect(intake.tracker.ticket('acme/app#40')).resolves.toBeNull()
@@ -158,28 +171,20 @@ describe('the GitHub issue intake', () => {
       { repository: 'acme/app', number: 1, createdAt: '2026-11-01T09:00:00Z' },
       { repository: 'acme/app', number: 2, createdAt: '2026-11-02T09:00:00Z' }
     ]
-    const { workers, started } = workersWithCapacity(1)
+    const { workers, started } = openIntakeWorkers({ capacity: 1 })
     const { intake } = openIntake(workers)
 
     await expect(intake.pollOnce()).resolves.toBe('full')
 
     const queue = await intake.readQueue()
 
-    expect(
-      started.map(({ subject }) => {
-        return subject
-      })
-    ).toStrictEqual(['acme/app#1'])
-    expect(
-      queue.map(({ key }) => {
-        return key
-      })
-    ).toStrictEqual(['acme/app#2'])
+    expect(subjectsOf(started)).toStrictEqual(['acme/app#1'])
+    expect(keysOf(queue)).toStrictEqual(['acme/app#2'])
   })
 
   it('polls once as soon as it starts, and stops cleanly', async () => {
     fakeGithub.issues = [{ repository: 'acme/app', number: 5 }]
-    const { workers, started } = workersWithCapacity()
+    const { workers, started } = openIntakeWorkers()
     const { intake } = openIntake(workers)
 
     {
@@ -219,23 +224,15 @@ describe('the GitHub issue intake', () => {
       { repository: 'acme/app', number: 1 },
       { repository: 'acme/app', number: 2, labelledBy: ['mallory'] }
     ]
-    const { workers, started } = workersWithCapacity()
+    const { workers, started } = openIntakeWorkers()
 
     await openIntake(workers).intake.pollOnce()
     const { intake: afterRestart } = openIntake(workers)
     await afterRestart.pollOnce({ withStarted: true })
     const queue = await afterRestart.readQueue()
 
-    expect(
-      started.map(({ subject }) => {
-        return subject
-      })
-    ).toStrictEqual(['acme/app#1'])
-    expect(
-      queue.map(({ key }) => {
-        return key
-      })
-    ).toStrictEqual(['acme/app#2'])
+    expect(subjectsOf(started)).toStrictEqual(['acme/app#1'])
+    expect(keysOf(queue)).toStrictEqual(['acme/app#2'])
   })
 
   it('starts nothing for a label a person outside the starters added, and shows the cause in the queue', async () => {
@@ -243,7 +240,7 @@ describe('the GitHub issue intake', () => {
       { repository: 'acme/app', number: 3, labelledBy: ['mallory'] },
       { repository: 'acme/app', number: 4, labelledBy: ['mallory', 'Ada'] }
     ]
-    const { workers, started } = workersWithCapacity()
+    const { workers, started } = openIntakeWorkers()
     const { intake } = openIntake(workers)
 
     await intake.pollOnce()

@@ -1,9 +1,10 @@
 import { vi } from 'vitest'
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
+import { toolResultText } from '#/testing/tool-result-text.ts'
 import { REPOSITORY } from '#/workers/__tests__/worker-fixtures.ts'
 import type { openWorkers } from '#/workers/__tests__/worker-testbed.ts'
-import { textOf, type connectMcpClient } from './mcp-client.ts'
+import type { connectMcpClient } from './mcp-client.ts'
 
 type Agent = Awaited<ReturnType<typeof openWorkers>>
 
@@ -110,7 +111,9 @@ export const CASES = new Map<string, (params: CaseParams) => Promise<boolean>>([
         arguments: {}
       })
 
-      return result.isError !== true && textOf(result).includes('"status"')
+      return (
+        result.isError !== true && toolResultText(result).includes('"status"')
+      )
     }
   ],
   [
@@ -124,7 +127,7 @@ export const CASES = new Map<string, (params: CaseParams) => Promise<boolean>>([
 
       return (
         result.isError !== true &&
-        textOf(result).includes(ORCHESTRATOR_REPLY) &&
+        toolResultText(result).includes(ORCHESTRATOR_REPLY) &&
         agent.model.state.callCount === calls + 1
       )
     }
@@ -139,7 +142,7 @@ export const CASES = new Map<string, (params: CaseParams) => Promise<boolean>>([
 
       return (
         result.isError === true &&
-        textOf(result).includes('not open: wait-gone')
+        toolResultText(result).includes('not open: wait-gone')
       )
     }
   ],

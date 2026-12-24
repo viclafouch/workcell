@@ -4,6 +4,7 @@ import type { Client, Tool } from '@modelcontextprotocol/client'
 import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { TOOL_ERROR_CODES } from '#/host/failure-codes.ts'
 import { mcpServerCard } from '#/mcp-server/server-card.ts'
+import { toolResultText } from '#/testing/tool-result-text.ts'
 import { REPOSITORY } from '#/workers/__tests__/worker-fixtures.ts'
 import {
   openWorkers,
@@ -12,8 +13,7 @@ import {
 import {
   COLLEAGUE_TOKEN,
   connectMcpClient,
-  STARTER_TOKEN,
-  textOf
+  STARTER_TOKEN
 } from './mcp-client.ts'
 import {
   CASES,
@@ -348,7 +348,7 @@ async function refusalOf(client: Client, tool: Tool) {
     arguments: probeArgumentsOf(tool)
   })
 
-  return result.isError === true ? [textOf(result)] : []
+  return result.isError === true ? [toolResultText(result)] : []
 }
 
 async function acceptedUnknownArgumentOf(client: Client, tool: Tool) {
@@ -356,7 +356,7 @@ async function acceptedUnknownArgumentOf(client: Client, tool: Tool) {
     name: tool.name,
     arguments: { ...probeArgumentsOf(tool), threadId: 'mcp/someone' }
   })
-  const text = textOf(result)
+  const text = toolResultText(result)
 
   return result.isError === true && !CODED_REFUSAL.test(text)
     ? []

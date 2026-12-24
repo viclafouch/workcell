@@ -30,7 +30,8 @@ import {
   runWorkerThenCrash,
   runWorkerThenStop,
   tellToStop,
-  waitForArchive
+  waitForArchive,
+  runFirstTurn
 } from '#/workers/__tests__/worker-testbed.ts'
 import { WorkerBranch } from '#/workers/sandbox/worker-branch.ts'
 import { FinishRefusals } from '#/workers/turn/finish-task.ts'
@@ -308,12 +309,10 @@ describe('who starts a worker', () => {
       { text: 'On it.' },
       { text: 'Pushed to main.' }
     ])
-    const worker = await agent.workers.startWorker({
+    const worker = await runFirstTurn(agent, {
       repository: REPOSITORY,
-      starter: TEST_STARTER,
       task: 'Fix the login.'
     })
-    await worker.firstTurn
 
     await expect(
       agent.host.submit({

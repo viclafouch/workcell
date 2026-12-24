@@ -237,21 +237,25 @@ async function runWorkerCall(toolCall: ToolCall, mode: PermissionMode) {
   })
 }
 
+async function openGithubAndSandbox() {
+  network.listen({ onUnhandledFrame: 'error' })
+  hostFree = await createHostFreeSandbox()
+
+  return async () => {
+    network.close()
+    await hostFree.destroy()
+  }
+}
+
+function forgetGithubCalls() {
+  githubCalls.length = 0
+  mcpHeaders = new Headers()
+}
+
 describe('the pull request a worker opens through the GitHub server', () => {
-  beforeAll(async () => {
-    network.listen({ onUnhandledFrame: 'error' })
-    hostFree = await createHostFreeSandbox()
+  beforeAll(openGithubAndSandbox)
 
-    return async () => {
-      network.close()
-      await hostFree.destroy()
-    }
-  })
-
-  beforeEach(() => {
-    githubCalls.length = 0
-    mcpHeaders = new Headers()
-  })
+  beforeEach(forgetGithubCalls)
 
   it('opens the pull request of its own branch through the GitHub server', async () => {
     const pullRequest = {
@@ -347,20 +351,9 @@ describe('the pull request a worker opens through the GitHub server', () => {
 })
 
 describe('the GitHub server of a worker', () => {
-  beforeAll(async () => {
-    network.listen({ onUnhandledFrame: 'error' })
-    hostFree = await createHostFreeSandbox()
+  beforeAll(openGithubAndSandbox)
 
-    return async () => {
-      network.close()
-      await hostFree.destroy()
-    }
-  })
-
-  beforeEach(() => {
-    githubCalls.length = 0
-    mcpHeaders = new Headers()
-  })
+  beforeEach(forgetGithubCalls)
 
   it('sets the labels and the assignees of its own pull request', async () => {
     const update = {
@@ -603,20 +596,9 @@ function runOrchestratorCall(toolCall: ToolCall) {
 }
 
 describe('the GitHub server of the orchestrator', () => {
-  beforeAll(async () => {
-    network.listen({ onUnhandledFrame: 'error' })
-    hostFree = await createHostFreeSandbox()
+  beforeAll(openGithubAndSandbox)
 
-    return async () => {
-      network.close()
-      await hostFree.destroy()
-    }
-  })
-
-  beforeEach(() => {
-    githubCalls.length = 0
-    mcpHeaders = new Headers()
-  })
+  beforeEach(forgetGithubCalls)
 
   it('reads a pull request of a repository of the list with no question, from the read-only server', async () => {
     const read = {

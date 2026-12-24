@@ -3,13 +3,12 @@ import { NetworkReadyState } from 'msw/experimental'
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
 import { z } from 'zod'
+import type { EntrySkill, IntakeWorkers, WorkerTask } from '@workcell/core'
 import {
-  NoFreePlaceError,
-  type EntrySkill,
-  type IntakeWorkers,
-  type WorkerTask
-} from '@workcell/core'
-import { TEST_STARTER } from '@workcell/core/testing'
+  openIntakeWorkers,
+  recordIntakeLines,
+  TEST_STARTER
+} from '@workcell/core/testing'
 import { createLinearApi } from '#/linear-api.ts'
 import { createTicketPoller } from '#/ticket-poller.ts'
 
@@ -564,52 +563,22 @@ export function roomFor(startWorker: StartWorker): PollerWorkers {
 }
 
 export function workersWithCapacity(capacity: number) {
-  const live = new Map<string, string>()
-  const everStarted = new Set<string>()
   const started: string[] = []
-  const listeners = new Set<() => void>()
   const firstStart = Promise.withResolvers<null>()
   let nextStart = Promise.withResolvers<null>()
-
-  const workers: PollerWorkers = {
-    startWorker: async ({ subject = '', inputId = '' }) => {
-      if (everStarted.has(inputId)) {
-        return { name: subject, isNew: false }
-      }
-
-      if (live.size >= capacity) {
-        throw new NoFreePlaceError(capacity, [...live.values()])
-      }
-
-      live.set(inputId, subject)
-      everStarted.add(inputId)
+  const { workers, live, finish } = openIntakeWorkers({
+    capacity,
+    onStart: ({ subject = '' }) => {
       started.push(subject)
       firstStart.resolve(null)
       nextStart.resolve(null)
-
-      return { name: subject, isNew: true }
-    },
-    freePlaces: async () => {
-      return capacity - live.size
-    },
-    takenInputIds: async () => {
-      return new Set(everStarted)
-    },
-    onPlaceFree: (listener) => {
-      listeners.add(listener)
-
-      return () => {
-        listeners.delete(listener)
-      }
     }
-  }
+  })
 
   return {
     workers,
     started,
-    live: () => {
-      return [...live.values()]
-    },
+    live,
     firstStart: firstStart.promise,
     nextStart: () => {
       nextStart = Promise.withResolvers<null>()
@@ -617,11 +586,7 @@ export function workersWithCapacity(capacity: number) {
       return nextStart.promise
     },
     finish: (subject: string) => {
-      live.delete(uuidOf(subject))
-
-      for (const listener of listeners) {
-        listener()
-      }
+      finish(uuidOf(subject))
     }
   }
 }
@@ -630,21 +595,14 @@ export function openPoller(
   workers: PollerWorkers,
   { entrySkill }: { entrySkill?: EntrySkill } = {}
 ) {
-  const lines: string[] = []
-  const record = (
-    { error, ...details }: Record<string, unknown>,
-    message: string
-  ) => {
-    const reason = Error.isError(error) ? ` ${error.message}` : ''
-    lines.push(`${message} ${JSON.stringify(details)}${reason}`)
-  }
+  const { lines, logger } = recordIntakeLines()
   const poller = createTicketPoller({
     linear: createLinearApi(LINEAR_API_KEY),
     workers,
     starter: TEST_STARTER,
     ...INTAKE,
     entrySkill,
-    logger: { info: record, error: record }
+    logger
   })
 
   return { poller, lines }

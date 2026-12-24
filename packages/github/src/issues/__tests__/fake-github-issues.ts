@@ -1,11 +1,7 @@
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
-import {
-  NoFreePlaceError,
-  type EntrySkill,
-  type IntakeWorkers,
-  type WorkerTask
-} from '@workcell/core'
+import type { EntrySkill, IntakeWorkers } from '@workcell/core'
+import { openIntakeWorkers, recordIntakeLines } from '@workcell/core/testing'
 import { testOctokit } from '#/api/__tests__/test-octokit.ts'
 import { createIssueIntake } from '#/issues/issue-intake.ts'
 
@@ -139,50 +135,9 @@ export const network = setupServer(
   )
 )
 
-type StartWorker = IntakeWorkers['startWorker']
-
-export function workersWithCapacity(capacity = Infinity) {
-  const live = new Map<string, string>()
-  const taken = new Set<string>()
-  const started: WorkerTask[] = []
-
-  const startWorker: StartWorker = async (task) => {
-    const { subject = '', inputId = '' } = task
-
-    if (taken.has(inputId)) {
-      return { name: subject, isNew: false }
-    }
-
-    if (live.size >= capacity) {
-      throw new NoFreePlaceError(capacity, [...live.values()])
-    }
-
-    live.set(inputId, subject)
-    taken.add(inputId)
-    started.push(task)
-
-    return { name: subject, isNew: true }
-  }
-
-  const workers: IntakeWorkers = {
-    startWorker,
-    freePlaces: async () => {
-      return capacity - live.size
-    },
-    onPlaceFree: () => {
-      return () => {}
-    },
-    takenInputIds: async () => {
-      return new Set(taken)
-    }
-  }
-
-  return { workers, started }
-}
-
 export function failingWorkers(message: string): IntakeWorkers {
   return {
-    ...workersWithCapacity().workers,
+    ...openIntakeWorkers().workers,
     startWorker: async () => {
       throw new Error(message)
     }
@@ -193,14 +148,7 @@ export function openIntake(
   workers: IntakeWorkers,
   { entrySkill }: { entrySkill?: EntrySkill } = {}
 ) {
-  const lines: string[] = []
-  const record = (
-    { error, ...details }: Record<string, unknown>,
-    message: string
-  ) => {
-    const reason = Error.isError(error) ? ` ${error.message}` : ''
-    lines.push(`${message} ${JSON.stringify(details)}${reason}`)
-  }
+  const { lines, logger } = recordIntakeLines()
   const intake = createIssueIntake({
     octokit: testOctokit('github_intake_test_token'),
     repositories: REPOSITORIES,
@@ -209,7 +157,7 @@ export function openIntake(
     workers,
     pollIntervalMs: 60_000,
     entrySkill,
-    logger: { info: record, error: record }
+    logger
   })
 
   return { intake, lines }

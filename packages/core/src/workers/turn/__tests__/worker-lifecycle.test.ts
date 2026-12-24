@@ -41,7 +41,9 @@ import {
   tellToStop,
   testbedHostFree,
   waitForArchive,
-  workOnABranch
+  workOnABranch,
+  runFirstTurn,
+  openBypassSession
 } from '#/workers/__tests__/worker-testbed.ts'
 import type { WorkerChange } from '#/workers/view/live-workers.ts'
 
@@ -533,17 +535,11 @@ describe('a sleeping worker', () => {
       ],
       { originUrl: origin.url, idleSandboxMs: 50 }
     )
-    const worker = await agent.workers.startWorker({
+    const worker = await runFirstTurn(agent, {
       repository: REPOSITORY,
-      starter: TEST_STARTER,
       task: 'Work on a branch.'
     })
-    await worker.firstTurn
-    await using session = await agent.host.open(agent.harness, {
-      user: TEST_STARTER,
-      threadId: worker.threadId
-    })
-    await session.setPluginSetting({ key: 'mode', value: 'bypass' })
+    await using session = await openBypassSession(agent, worker.threadId)
     await session.send('Change the files.')
 
     await expect
@@ -572,17 +568,11 @@ describe('a sleeping worker', () => {
         holdSecondTurnStart: turnStarted.promise
       }
     )
-    const worker = await agent.workers.startWorker({
+    const worker = await runFirstTurn(agent, {
       repository: REPOSITORY,
-      starter: TEST_STARTER,
       task: 'Work on a branch.'
     })
-    await worker.firstTurn
-    await using session = await agent.host.open(agent.harness, {
-      user: TEST_STARTER,
-      threadId: worker.threadId
-    })
-    await session.setPluginSetting({ key: 'mode', value: 'bypass' })
+    await using session = await openBypassSession(agent, worker.threadId)
 
     const nextTurn = session.send('Change the files.')
     await setTimeout(2 * SHORT_IDLE_MS)
@@ -607,11 +597,7 @@ describe('a sleeping worker', () => {
       restarted.sandboxKey(threadId)
     )
 
-    await using session = await restarted.host.open(restarted.harness, {
-      user: TEST_STARTER,
-      threadId
-    })
-    await session.setPluginSetting({ key: 'mode', value: 'bypass' })
+    await using session = await openBypassSession(restarted, threadId)
     await session.send('Check the work.')
     const results = toolResults(await session.transcript())
 
@@ -632,11 +618,7 @@ describe('a sleeping worker', () => {
       restarted.sandboxKey(threadId)
     )
 
-    await using session = await restarted.host.open(restarted.harness, {
-      user: TEST_STARTER,
-      threadId
-    })
-    await session.setPluginSetting({ key: 'mode', value: 'bypass' })
+    await using session = await openBypassSession(restarted, threadId)
     await session.send('Commit.')
 
     expect(toolResults(await session.transcript())).toContain(HOST_COMMITTER)

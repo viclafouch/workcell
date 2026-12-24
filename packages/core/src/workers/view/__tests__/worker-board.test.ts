@@ -10,7 +10,8 @@ import {
 import {
   openWorkers,
   openWorkerTestbed,
-  type OpenedWorkers
+  type OpenedWorkers,
+  runFirstTurn
 } from '#/workers/__tests__/worker-testbed.ts'
 import type { WorkerView } from '#/workers/view/worker-view.ts'
 
@@ -21,6 +22,18 @@ const DAYS_PAST_THE_WINDOW = 8
 const READ_OF_AN_ENTRY = 'read a session index entry'
 
 const READS_OF_THE_UPDATE = 2
+
+async function runTicketUntilTheBoardIsIdle(agent: OpenedWorkers) {
+  const worker = await runFirstTurn(agent, TICKET_START)
+
+  await expect
+    .poll(() => {
+      return agent.board.get(worker.threadId)?.phase
+    })
+    .toBe('idle')
+
+  return worker
+}
 
 function countQueries() {
   let queries = 0
@@ -101,14 +114,7 @@ describe('the board of the workers', () => {
     await using agent = await openWorkers(url, [{ text: 'On it.' }], {
       wrapDatabase: queries.wrap
     })
-    const worker = await agent.workers.startWorker(TICKET_START)
-    await worker.firstTurn
-
-    await expect
-      .poll(() => {
-        return agent.board.get(worker.threadId)?.phase
-      })
-      .toBe('idle')
+    const worker = await runTicketUntilTheBoardIsIdle(agent)
 
     const queriesBeforeTheRead = queries.count()
     const shown: WorkerView[] = []
@@ -142,8 +148,7 @@ describe('the board of the workers', () => {
       }
     ])
     turn.watch(agent)
-    const worker = await agent.workers.startWorker(TICKET_START)
-    await worker.firstTurn
+    const worker = await runFirstTurn(agent, TICKET_START)
 
     expect(turn.seen).toMatchObject([
       { threadId: worker.threadId, phase: 'model' }
@@ -155,8 +160,7 @@ describe('the board of the workers', () => {
   it('shows a pull request on its worker as soon as the host records it', async () => {
     const url = await createMigratedDatabase()
     await using agent = await openWorkers(url, [{ text: 'On it.' }])
-    const worker = await agent.workers.startWorker(TICKET_START)
-    await worker.firstTurn
+    const worker = await runFirstTurn(agent, TICKET_START)
 
     await agent.workers.updateWorker({
       threadId: worker.threadId,
@@ -197,8 +201,7 @@ describe('the board of the workers', () => {
   it('drops a task once it ended before the window of finished tasks', async () => {
     const url = await createMigratedDatabase()
     await using agent = await openWorkers(url, [{ text: 'On it.' }])
-    const worker = await agent.workers.startWorker(TICKET_START)
-    await worker.firstTurn
+    const worker = await runFirstTurn(agent, TICKET_START)
     await agent.workers.finishWorker({
       threadId: worker.threadId,
       report: 'Merged.',
@@ -269,14 +272,7 @@ describe('the board of the workers', () => {
     await using agent = await openWorkers(url, [{ text: 'On it.' }], {
       wrapDatabase: failure.wrap
     })
-    const worker = await agent.workers.startWorker(TICKET_START)
-    await worker.firstTurn
-
-    await expect
-      .poll(() => {
-        return agent.board.get(worker.threadId)?.phase
-      })
-      .toBe('idle')
+    const worker = await runTicketUntilTheBoardIsIdle(agent)
 
     const updating = agent.workers.updateWorker({
       threadId: worker.threadId,

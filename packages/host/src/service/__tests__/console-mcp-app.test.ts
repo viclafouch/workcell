@@ -10,7 +10,6 @@ import {
 } from '@modelcontextprotocol/client'
 import { createMCPServer } from '@tanstack/ai-mcp/server'
 import type {
-  PullRequestDetails,
   PullRequests,
   QueueRow,
   TicketDetails,
@@ -18,6 +17,8 @@ import type {
   WorkerView
 } from '@workcell/core'
 import { createLiveRows } from '@workcell/core/live'
+import { toolResultText } from '@workcell/core/testing'
+import { TEST_PULL_REQUEST, TEST_TICKET } from '@workcell/core/testing/fixtures'
 import { consoleRoute, type ConsoleOptions } from '#/service/console.ts'
 import {
   silentLogger,
@@ -78,56 +79,6 @@ const QUEUE: QueueRow[] = [
   }
 ]
 
-const TICKET: TicketDetails = {
-  key: 'TASK-7',
-  title: 'Fix the login redirect',
-  url: 'https://tracker.example/TASK-7',
-  state: { name: 'In Progress', category: 'open' },
-  labels: [{ name: 'bug' }],
-  assignees: [{ name: 'Ada' }],
-  description: 'The sign-in page drops the requested path.'
-}
-
-const PULL_REQUEST: PullRequestDetails = {
-  key: '#7',
-  title: 'Keep the requested path through sign-in',
-  url: 'https://example.com/acme/app/pull/7',
-  description: 'Sends the visitor back to the page they asked for.',
-  state: 'open',
-  assignees: [],
-  labels: [],
-  reviewers: [],
-  base: 'main',
-  head: 'task-7-fix',
-  headCommit: 'a1b2c3d',
-  commitCount: 2,
-  commentCount: 0,
-  updatedAt: '2026-12-17T09:00:00Z',
-  additions: 12,
-  deletions: 3,
-  checks: [
-    { name: 'lint', state: 'failure' },
-    { name: 'unit tests', state: 'success' }
-  ],
-  checkCounts: {
-    pending: 0,
-    success: 1,
-    failure: 1,
-    cancelled: 0,
-    skipped: 0,
-    neutral: 0
-  },
-  files: [
-    {
-      path: 'src/auth/redirect.ts',
-      status: 'modified',
-      additions: 12,
-      deletions: 3
-    }
-  ],
-  fileCount: 1
-}
-
 const toolMetaSchema = z.object({
   ui: z.object({ resourceUri: z.string() })
 })
@@ -153,7 +104,7 @@ function testTracker(): Tracker {
     tickets: tickets.live,
     ticket: async (key) => {
       return (
-        [TICKET, DONE_TICKET].find((ticket) => {
+        [TEST_TICKET, DONE_TICKET].find((ticket) => {
           return ticket.key === key
         }) ?? null
       )
@@ -163,7 +114,7 @@ function testTracker(): Tracker {
 
 const TEST_PULL_REQUESTS: PullRequests = {
   read: async (url) => {
-    return url === PULL_REQUEST.url ? PULL_REQUEST : null
+    return url === TEST_PULL_REQUEST.url ? TEST_PULL_REQUEST : null
   },
   diff: async () => {
     return null
@@ -174,18 +125,6 @@ const TEST_PULL_REQUESTS: PullRequests = {
   branchUrl: ({ repository, branch }) => {
     return `https://example.com/${repository}/tree/${branch}`
   }
-}
-
-type ToolResultParams = { content: unknown }
-
-function textOf({ content }: ToolResultParams) {
-  return z
-    .array(z.object({ text: z.string() }).partial())
-    .parse(content)
-    .map(({ text }) => {
-      return text ?? ''
-    })
-    .join('\n')
 }
 
 type ConnectToThePanelParams = {
@@ -276,7 +215,7 @@ describe('the board and the panel of a worker as MCP Apps', () => {
       done: [{ worker: { name: 'Bravo' }, ticket: { key: 'TASK-5' } }],
       doneTotals: { count: 1, spentUsd: 0.8 }
     })
-    expect(textOf(result)).toBe(
+    expect(toolResultText(result)).toBe(
       [
         'At work: 1 of 2 places.',
         '- Alpha (Running) on TASK-7, Fix the login redirect. Now: Runs pnpm test. Pull request #7 (Open): Checks failed. It spent $1.50 of its $5.00 budget.',
@@ -301,9 +240,11 @@ describe('the board and the panel of a worker as MCP Apps', () => {
     expect(result.structuredContent).toMatchObject({
       worker: { name: 'Alpha', spentUsd: 1.5, budgetUsd: 5 },
       ticket: { tracker: 'Tracker', ticket: { key: 'TASK-7' } },
-      pullRequest: { pullRequest: { key: '#7', checks: PULL_REQUEST.checks } }
+      pullRequest: {
+        pullRequest: { key: '#7', checks: TEST_PULL_REQUEST.checks }
+      }
     })
-    expect(textOf(result)).toBe(
+    expect(toolResultText(result)).toBe(
       [
         'Alpha: Running. It runs a command or edits a file in its sandbox.',
         'It spent $1.50 of its $5.00 budget.',
@@ -412,7 +353,7 @@ describe('the board and the panel of a worker as MCP Apps', () => {
     })
 
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toBe(
+    expect(toolResultText(result)).toBe(
       'No worker is named Omega. The workers it can show: Alpha, Bravo.'
     )
   })

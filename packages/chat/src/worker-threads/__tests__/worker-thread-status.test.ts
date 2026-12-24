@@ -139,6 +139,38 @@ function replyRoute(
   }
 }
 
+async function callsOfATurnInSetupFor(setupMs: number) {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const setupReached = Promise.withResolvers<null>()
+  const setupReleased = Promise.withResolvers<null>()
+  const { calls, surface } = recordSurface()
+  const watched = watchSurface(surface)
+  await using worker = await openWorkerInItsThread(
+    watched.surface,
+    sandboxSetupUntil(setupReleased.promise, () => {
+      setupReached.resolve(null)
+    }),
+    [{ text: 'Reading.' }]
+  )
+  calls.length = 0
+
+  const turn = worker.session.send('Do the task TASK-7.')
+  await setupReached.promise
+  await vi.waitFor(() => {
+    expect(calls).toContain(INSTALL_LINE)
+  })
+  await worker.threads.follow({ type: 'status', worker: STARTED_WORKER })
+  vi.advanceTimersByTime(setupMs)
+  setupReleased.resolve(null)
+  await turn
+  await watched.processingShown
+
+  return [...calls]
+}
+
 describe('the status line of a worker thread', () => {
   it('shows the reading status when an allowed starter writes to a worker between turns, before the turn starts', async () => {
     const { calls, surface } = recordSurface()
@@ -227,33 +259,7 @@ describe('the status line of a worker thread', () => {
   })
 
   it('shows the setup status while the sandbox gets ready, holds the processing status until then, and renews the line each minute', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
-    const setupReached = Promise.withResolvers<null>()
-    const setupReleased = Promise.withResolvers<null>()
-    const { calls, surface } = recordSurface()
-    const watched = watchSurface(surface)
-    await using worker = await openWorkerInItsThread(
-      watched.surface,
-      sandboxSetupUntil(setupReleased.promise, () => {
-        setupReached.resolve(null)
-      }),
-      [{ text: 'Reading.' }]
-    )
-    calls.length = 0
-
-    const turn = worker.session.send('Do the task TASK-7.')
-    await setupReached.promise
-    await vi.waitFor(() => {
-      expect(calls).toContain(INSTALL_LINE)
-    })
-    await worker.threads.follow({ type: 'status', worker: STARTED_WORKER })
-    vi.advanceTimersByTime(STATUS_LINE_RENEWAL_MS)
-    setupReleased.resolve(null)
-    await turn
-    await watched.processingShown
+    const calls = await callsOfATurnInSetupFor(STATUS_LINE_RENEWAL_MS)
 
     expect(statusCalls(calls)).toStrictEqual([
       threadStatus('active'),
@@ -266,35 +272,9 @@ describe('the status line of a worker thread', () => {
   })
 
   it('names the running step and its time, and says so once the step runs past its usual length', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
-    const setupReached = Promise.withResolvers<null>()
-    const setupReleased = Promise.withResolvers<null>()
-    const { calls, surface } = recordSurface()
-    const watched = watchSurface(surface)
-    await using worker = await openWorkerInItsThread(
-      watched.surface,
-      sandboxSetupUntil(setupReleased.promise, () => {
-        setupReached.resolve(null)
-      }),
-      [{ text: 'Reading.' }]
-    )
-    calls.length = 0
-
-    const turn = worker.session.send('Do the task TASK-7.')
-    await setupReached.promise
-    await vi.waitFor(() => {
-      expect(calls).toContain(INSTALL_LINE)
-    })
-    await worker.threads.follow({ type: 'status', worker: STARTED_WORKER })
-    vi.advanceTimersByTime(
+    const calls = await callsOfATurnInSetupFor(
       STATUS_LINE_RENEWAL_MS * RENEWALS_PAST_THE_USUAL_LENGTH
     )
-    setupReleased.resolve(null)
-    await turn
-    await watched.processingShown
 
     expect(
       calls.filter((call) => {

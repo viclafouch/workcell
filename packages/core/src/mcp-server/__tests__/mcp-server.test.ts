@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { mcpServerCard } from '#/mcp-server/server-card.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
+import { toolResultText } from '#/testing/tool-result-text.ts'
 import {
   bash,
   REPOSITORY,
@@ -10,13 +11,13 @@ import {
 } from '#/workers/__tests__/worker-fixtures.ts'
 import {
   openWorkers,
-  openWorkerTestbed
+  openWorkerTestbed,
+  runFirstTurn
 } from '#/workers/__tests__/worker-testbed.ts'
 import {
   COLLEAGUE_TOKEN,
   connectMcpClient,
   STARTER_TOKEN,
-  textOf,
   wireClient
 } from './mcp-client.ts'
 
@@ -210,7 +211,7 @@ describe('the MCP server of the host', () => {
       .toBe(2)
 
     expect(unknown.isError).toBe(true)
-    expect(textOf(unknown)).toContain(
+    expect(toolResultText(unknown)).toContain(
       'unknown_worker: No live worker is named Zulu. The live workers: Alpha.'
     )
     expect(message.structuredContent).toMatchObject({
@@ -230,12 +231,10 @@ describe('the MCP server of the host', () => {
       [bash('git init --quiet'), { text: 'Done.' }],
       { limits: SPENT_AFTER_ONE_CALL }
     )
-    const worker = await agent.workers.startWorker({
+    await runFirstTurn(agent, {
       repository: REPOSITORY,
-      starter: TEST_STARTER,
       task: 'Start a repository.'
     })
-    await worker.firstTurn
     await using client = await connectMcpClient(agent, STARTER_TOKEN)
 
     const listed = await client.callTool({
@@ -348,7 +347,9 @@ describe('what a client learns of the MCP server', () => {
     })
 
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain('must NOT have additional properties')
+    expect(toolResultText(result)).toContain(
+      'must NOT have additional properties'
+    )
     await expect(agent.workers.listWorkers()).resolves.toStrictEqual([])
   })
 
@@ -357,12 +358,10 @@ describe('what a client learns of the MCP server', () => {
     await using agent = await openWorkers(url, [bash('git init --quiet')], {
       limits: SPENT_AFTER_ONE_CALL
     })
-    const worker = await agent.workers.startWorker({
+    await runFirstTurn(agent, {
       repository: REPOSITORY,
-      starter: TEST_STARTER,
       task: 'Start a repository.'
     })
-    await worker.firstTurn
     await using client = await connectMcpClient(agent, STARTER_TOKEN)
 
     const result = await client.callTool({
@@ -371,7 +370,7 @@ describe('what a client learns of the MCP server', () => {
     })
 
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain(
+    expect(toolResultText(result)).toContain(
       'unknown_wait: Alpha has no open wait wait-gone. Its open waits: interrupt-'
     )
   })
@@ -408,6 +407,6 @@ describe('what a client learns of the MCP server', () => {
       expect.arrayContaining(['list_workers', 'get_board'])
     )
     expect(names).not.toContain('show_time')
-    expect(textOf(result)).toBe('Two workers.')
+    expect(toolResultText(result)).toBe('Two workers.')
   })
 })

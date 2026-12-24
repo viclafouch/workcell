@@ -1,15 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { createHarnessHost } from '@tanstack/ai-harness'
-import { memoryPersistence } from '@tanstack/ai-persistence'
-import { fakeText } from '@tanstack/ai/testing'
 import type { WorkerMetadata } from '@workcell/core'
-import {
-  createHostFreeSandbox,
-  defineTestWorker,
-  SILENT_HOST_LOGGER,
-  TEST_STARTER
-} from '@workcell/core/testing'
+import { createHostFreeSandbox } from '@workcell/core/testing'
 import { issueTaskFact } from '#/plugins/issue-fact.ts'
+import { workerSystemPromptOf } from './worker-system-prompt.ts'
 
 const WORKER_METADATA: WorkerMetadata = {
   name: 'Alpha',
@@ -21,38 +14,12 @@ const WORKER_METADATA: WorkerMetadata = {
 let hostFree: Awaited<ReturnType<typeof createHostFreeSandbox>>
 
 async function systemPromptOf(metadata: WorkerMetadata) {
-  const systemPrompts: string[] = []
-  const model = fakeText()
-  model.setResponses([
-    (call) => {
-      systemPrompts.push(JSON.stringify(call.request.systemPrompts))
-
-      return { text: 'Waiting on review.' }
-    }
-  ])
-  const host = createHarnessHost({
-    persistence: memoryPersistence(),
-    logger: SILENT_HOST_LOGGER
-  })
-  const worker = defineTestWorker({
-    host,
-    model,
+  return workerSystemPromptOf({
     hostFree,
-    plugins: [issueTaskFact]
+    metadata,
+    plugin: issueTaskFact,
+    threadId: 'worker-issue-fact'
   })
-  const session = await host.open(worker, {
-    threadId: 'worker-issue-fact',
-    user: TEST_STARTER
-  })
-
-  await session.updateIndexEntry(() => {
-    return { metadata }
-  })
-
-  await session.send('Go on.')
-  await host.close()
-
-  return systemPrompts.join('\n')
 }
 
 describe('the issue of a task', () => {

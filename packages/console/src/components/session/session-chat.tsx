@@ -20,6 +20,7 @@ import {
   MessageScrollerViewport
 } from '#/components/ui/message-scroller.tsx'
 import type { ChatSpeaker, ChatSpeakers } from '#/hooks/use-chat-speakers.ts'
+import { useCopyToClipboard } from '#/hooks/use-copy-to-clipboard.ts'
 import { useNow } from '#/hooks/use-now.ts'
 import { matchIsHostMessage } from '#/lib/chat-input.ts'
 import {
@@ -42,26 +43,7 @@ type CopyMessageButtonProps = {
 }
 
 const CopyMessageButton = ({ text }: CopyMessageButtonProps) => {
-  const [hasCopied, setHasCopied] = React.useState(false)
-
-  React.useEffect(() => {
-    if (!hasCopied) {
-      return
-    }
-
-    const timeout = setTimeout(() => {
-      setHasCopied(false)
-    }, COPIED_FEEDBACK_MS)
-
-    return () => {
-      clearTimeout(timeout)
-    }
-  }, [hasCopied])
-
-  const copy = async () => {
-    await navigator.clipboard.writeText(text)
-    setHasCopied(true)
-  }
+  const { hasCopied, copy } = useCopyToClipboard(COPIED_FEEDBACK_MS)
 
   return (
     <Button
@@ -70,7 +52,7 @@ const CopyMessageButton = ({ text }: CopyMessageButtonProps) => {
       aria-label={hasCopied ? 'Copied' : 'Copy the message'}
       className="opacity-0 transition-opacity group-focus-within/turn:opacity-100 group-hover/turn:opacity-100 pointer-coarse:opacity-100"
       onClick={() => {
-        void copy()
+        void copy(text)
       }}
     >
       {hasCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}

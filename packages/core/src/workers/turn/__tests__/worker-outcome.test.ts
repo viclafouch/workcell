@@ -1,6 +1,10 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
+import {
+  mergedFinish,
+  openWorkersThatStopAt
+} from '#/workers/__tests__/merged-finish.ts'
 import {
   ASK_IF_THE_REVIEW_IS_ENOUGH,
   bash,
@@ -262,19 +266,13 @@ describe('the outcome of a task that the host ends', () => {
   it('keeps the outcome of a merge when the host stops before its write, once the next poll ends the worker', async () => {
     const url = await createMigratedDatabase()
     const { threadId } = await workOnABranch(url, origin.url)
-    const finish = {
-      threadId,
-      report: 'Merged.',
-      outcome: { value: 'success' as const }
-    }
+    const finish = mergedFinish(threadId)
 
     {
-      await using agent = await openWorkers(url, [], {
+      await using agent = await openWorkersThatStopAt('update', {
+        url,
         originUrl: origin.url
       })
-      vi.spyOn(agent.host.sessions, 'update').mockRejectedValueOnce(
-        new Error('The host stopped.')
-      )
 
       await expect(agent.workers.finishWorker(finish)).rejects.toThrow(
         'The host stopped.'
@@ -300,18 +298,12 @@ describe('the outcome of a task that the host ends', () => {
   it('keeps the time of an outcome when a host restart runs the end of its worker again', async () => {
     const url = await createMigratedDatabase()
     const { threadId } = await workOnABranch(url, origin.url)
-    const finish = {
-      threadId,
-      report: 'Merged.',
-      outcome: { value: 'success' as const }
-    }
+    const finish = mergedFinish(threadId)
     const outcomeBeforeTheRestart = await (async () => {
-      await using agent = await openWorkers(url, [], {
+      await using agent = await openWorkersThatStopAt('archive', {
+        url,
         originUrl: origin.url
       })
-      vi.spyOn(agent.host.sessions, 'archive').mockRejectedValueOnce(
-        new Error('The host stopped.')
-      )
 
       await expect(agent.workers.finishWorker(finish)).rejects.toThrow(
         'The host stopped.'

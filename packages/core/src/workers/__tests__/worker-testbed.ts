@@ -179,10 +179,7 @@ export function tellToStop(agent: OpenedWorkers, threadId: string) {
 }
 
 export async function waitForArchive(agent: OpenedWorkers, threadId: string) {
-  const view = await agent.host.observe(agent.harness, {
-    user: HOST_USER,
-    threadId
-  })
+  const view = await observeWorker(agent, threadId)
 
   await expect
     .poll(() => {
@@ -514,16 +511,42 @@ export async function logTracesOf(url: string, inputId: string) {
   return Number(traces?.count)
 }
 
-export async function runWorkerUntilAPersonEndsIt(
-  url: string,
+export async function runFirstTurn(
+  agent: OpenedWorkers,
   task: Omit<WorkerTask, 'starter'>
 ) {
-  await using agent = await openWorkers(url, [{ text: 'On it.' }, finishTask()])
   const worker = await agent.workers.startWorker({
     starter: TEST_STARTER,
     ...task
   })
   await worker.firstTurn
+
+  return worker
+}
+
+export async function openBypassSession(
+  agent: OpenedWorkers,
+  threadId: string
+) {
+  const session = await agent.host.open(agent.harness, {
+    user: TEST_STARTER,
+    threadId
+  })
+  await session.setPluginSetting({ key: 'mode', value: 'bypass' })
+
+  return session
+}
+
+export async function observeWorker(agent: OpenedWorkers, threadId: string) {
+  return agent.host.observe(agent.harness, { user: HOST_USER, threadId })
+}
+
+export async function runWorkerUntilAPersonEndsIt(
+  url: string,
+  task: Omit<WorkerTask, 'starter'>
+) {
+  await using agent = await openWorkers(url, [{ text: 'On it.' }, finishTask()])
+  const worker = await runFirstTurn(agent, task)
   await tellToStop(agent, worker.threadId)
   await waitForArchive(agent, worker.threadId)
 
@@ -536,13 +559,8 @@ export async function runWorkerThenStop(
   task: Omit<WorkerTask, 'starter'>
 ) {
   await using agent = await openWorkers(url, responses)
-  const worker = await agent.workers.startWorker({
-    starter: TEST_STARTER,
-    ...task
-  })
-  await worker.firstTurn
 
-  return worker
+  return await runFirstTurn(agent, task)
 }
 
 export async function runWorkerThenCrash(
@@ -553,13 +571,7 @@ export async function runWorkerThenCrash(
   const agent = await openWorkers(url, responses)
 
   try {
-    const worker = await agent.workers.startWorker({
-      starter: TEST_STARTER,
-      ...task
-    })
-    await worker.firstTurn
-
-    return worker
+    return await runFirstTurn(agent, task)
   } finally {
     await agent.crash()
   }
@@ -575,17 +587,11 @@ export async function workOnABranch(
     [{ text: 'On it.' }, bash(WORK_ON_A_BRANCH), { text: 'Changed.' }],
     { originUrl, idleSandboxMs }
   )
-  const worker = await agent.workers.startWorker({
+  const worker = await runFirstTurn(agent, {
     repository: REPOSITORY,
-    starter: TEST_STARTER,
     task: 'Work on a branch.'
   })
-  await worker.firstTurn
-  await using session = await agent.host.open(agent.harness, {
-    user: TEST_STARTER,
-    threadId: worker.threadId
-  })
-  await session.setPluginSetting({ key: 'mode', value: 'bypass' })
+  await using session = await openBypassSession(agent, worker.threadId)
   await session.send('Change the files.')
 
   return worker

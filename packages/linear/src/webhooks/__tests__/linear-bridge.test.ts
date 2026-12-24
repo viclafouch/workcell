@@ -155,6 +155,22 @@ function openBridge(triggers: EventTriggers) {
   })
 }
 
+async function sendTwice(
+  { route }: ReturnType<typeof openBridge>,
+  deliveryOf: (deliveryId: string) => Request
+) {
+  const deliveryId = randomUUIDv7()
+  const answers = await Promise.all(
+    [deliveryId, deliveryId].map(async (id) => {
+      return route.fetch(deliveryOf(id))
+    })
+  )
+
+  return answers.map(({ status }) => {
+    return status
+  })
+}
+
 describe('the Linear bridge', () => {
   beforeAll(listenToFakeLinear)
 
@@ -171,26 +187,17 @@ describe('the Linear bridge', () => {
     const started: StartedWorker[] = []
     const { poller } = openPoller(recordStarts(started))
     await using bridge = openBridge(poller.triggers)
-    const deliveryId = randomUUIDv7()
 
-    const answers = await Promise.all(
-      [deliveryId, deliveryId].map(async (id) => {
-        return bridge.route.fetch(
-          issueUpdate({
-            identifier: 'TASK-1',
-            labels: APP_TICKET,
-            labelsBefore: ['repo:app'],
-            deliveryId: id
-          })
-        )
+    const statuses = await sendTwice(bridge, (deliveryId) => {
+      return issueUpdate({
+        identifier: 'TASK-1',
+        labels: APP_TICKET,
+        labelsBefore: ['repo:app'],
+        deliveryId
       })
-    )
+    })
 
-    expect(
-      answers.map(({ status }) => {
-        return status
-      })
-    ).toStrictEqual([NO_CONTENT, NO_CONTENT])
+    expect(statuses).toStrictEqual([NO_CONTENT, NO_CONTENT])
 
     await vi.waitFor(() => {
       expect(
@@ -211,27 +218,18 @@ describe('the Linear bridge', () => {
     const started: StartedWorker[] = []
     const { delegation } = openDelegation(recordStarts(started))
     await using bridge = openBridge(delegation.triggers)
-    const deliveryId = randomUUIDv7()
 
-    const answers = await Promise.all(
-      [deliveryId, deliveryId].map(async (id) => {
-        return bridge.route.fetch(
-          sessionEvent({
-            action: 'created',
-            session: 'session-3',
-            identifier: 'TASK-3',
-            creatorId: TEST_STARTER.id,
-            deliveryId: id
-          })
-        )
+    const statuses = await sendTwice(bridge, (deliveryId) => {
+      return sessionEvent({
+        action: 'created',
+        session: 'session-3',
+        identifier: 'TASK-3',
+        creatorId: TEST_STARTER.id,
+        deliveryId
       })
-    )
+    })
 
-    expect(
-      answers.map(({ status }) => {
-        return status
-      })
-    ).toStrictEqual([NO_CONTENT, NO_CONTENT])
+    expect(statuses).toStrictEqual([NO_CONTENT, NO_CONTENT])
 
     await vi.waitFor(() => {
       expect(
