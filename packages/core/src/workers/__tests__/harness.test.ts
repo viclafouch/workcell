@@ -316,6 +316,7 @@ describe('the worker harness', () => {
       await expect(session.settled({ inputId })).resolves.toMatchObject({
         outcome: 'completed'
       })
+
       const transcript = await session.transcript()
 
       expect(model.state.callCount).toBe(2)
@@ -375,6 +376,7 @@ describe('the worker harness', () => {
       await expect(next.settled({ inputId })).resolves.toMatchObject({
         outcome: 'completed'
       })
+
       const cutAnswers = Array.from(
         { length: answer.length - 1 },
         (_, index) => {

@@ -162,6 +162,7 @@ describe('the GitHub issue intake', () => {
     const { intake } = openIntake(workers)
 
     await expect(intake.pollOnce()).resolves.toBe('full')
+
     const queue = await intake.readQueue()
 
     expect(

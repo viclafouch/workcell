@@ -21,7 +21,7 @@
   },
   "overrides": [
     {
-      // The shadcn components stay as the CLI writes them, so an agent finds each part before it writes its own.
+      // Each shadcn component keeps all its parts, so an agent finds one before it writes its own.
       "files": ["packages/console/src/components/ui/**"],
       "rules": {
         "unused-files": "off",

@@ -1,4 +1,4 @@
-import { defineConfig } from 'oxlint'
+import { defineConfig, type OxlintOverride } from 'oxlint'
 import {
   hooks,
   jsxA11y,
@@ -9,7 +9,51 @@ import {
 } from '@viclafouch/oxc-config'
 import { workcellLint } from '@workcell/oxlint-config'
 
-const FILES_RUN_BY_NODE = ['*.ts', 'e2e/**', 'scripts/**', 'mcp-app/**']
+const RAW_ELEMENTS_THAT_THE_SHADCN_COMPONENTS_WRAP = {
+  files: ['src/components/ui/**'],
+  rules: {
+    'react/forbid-elements': 'off'
+  }
+} satisfies OxlintOverride
+
+const ROLES_WITH_NO_ELEMENT_THAT_RENDERS_THE_SAME = {
+  files: [
+    'src/components/ui/breadcrumb.tsx',
+    'src/components/ui/item.tsx',
+    'src/components/ui/spinner.tsx'
+  ],
+  rules: {
+    'jsx-a11y/prefer-tag-over-role': 'off'
+  }
+} satisfies OxlintOverride
+
+const CONTEXT_VALUE_THAT_THE_REACT_COMPILER_MEMOIZES = {
+  files: ['src/components/ui/toggle-group.tsx'],
+  rules: {
+    'react/jsx-no-constructed-context-values': 'off'
+  }
+} satisfies OxlintOverride
+
+const RANDOM_WIDTH_DRAWN_ONCE_WITH_NO_SETTER = {
+  files: ['src/components/ui/sidebar-menu.tsx'],
+  rules: {
+    'react/hook-use-state': 'off'
+  }
+} satisfies OxlintOverride
+
+const CODE_BLOCK_THAT_SCROLLS_FROM_THE_KEYBOARD = {
+  files: ['src/components/ui/code-block.tsx'],
+  rules: {
+    'jsx-a11y/no-noninteractive-tabindex': ['error', { tags: ['hr', 'pre'] }]
+  }
+} satisfies OxlintOverride
+
+const COOKIE_WRITE_WHILE_THE_BROWSER_FLOOR_LACKS_THE_COOKIE_STORE = {
+  files: ['src/lib/cookie.ts'],
+  rules: {
+    'unicorn/no-document-cookie': 'off'
+  }
+} satisfies OxlintOverride
 
 export default defineConfig({
   extends: [
@@ -22,16 +66,7 @@ export default defineConfig({
     playwright
   ],
   jsPlugins: ['./scripts/oxlint/plugin.ts'],
-  ignorePatterns: [
-    'node_modules/**',
-    'dist/**',
-    '.tanstack/**',
-    'src/routeTree.gen.ts',
-    'src/lib/cn-tables.ts',
-    'src/components/ui/**',
-    'src/hooks/use-mobile.ts',
-    '.claude/**'
-  ],
+  ignorePatterns: ['src/routeTree.gen.ts', 'src/lib/cn-tables.ts'],
   rules: {
     'workcell-console/no-core-runtime-import': 'error',
     'workcell-console/no-link-as-button': 'error',
@@ -54,14 +89,26 @@ export default defineConfig({
     ]
   },
   overrides: [
+    RAW_ELEMENTS_THAT_THE_SHADCN_COMPONENTS_WRAP,
+    ROLES_WITH_NO_ELEMENT_THAT_RENDERS_THE_SAME,
+    CONTEXT_VALUE_THAT_THE_REACT_COMPILER_MEMOIZES,
+    RANDOM_WIDTH_DRAWN_ONCE_WITH_NO_SETTER,
+    CODE_BLOCK_THAT_SCROLLS_FROM_THE_KEYBOARD,
+    COOKIE_WRITE_WHILE_THE_BROWSER_FLOOR_LACKS_THE_COOKIE_STORE,
     {
       files: ['src/server/fixture*.ts'],
       rules: { 'max-lines': ['error', { max: 700 }] }
     },
     {
-      files: FILES_RUN_BY_NODE,
+      files: ['mcp-app/**'],
       rules: {
         'import/no-relative-parent-imports': 'off'
+      }
+    },
+    {
+      files: ['playwright.config.ts'],
+      rules: {
+        'node/no-process-env': 'off'
       }
     },
     {
@@ -72,29 +119,6 @@ export default defineConfig({
       ],
       rules: {
         'workcell-console/no-core-runtime-import': 'off'
-      }
-    },
-    {
-      files: ['playwright.config.ts'],
-      rules: {
-        'node/no-process-env': 'off',
-        'turbo/no-undeclared-env-vars': ['error', { allowList: ['^CI$'] }]
-      }
-    },
-    {
-      files: ['scripts/oxlint/__tests__/**'],
-      plugins: ['vitest'],
-      rules: {
-        'vitest/require-hook': [
-          'error',
-          { allowedFunctionCalls: ['ruleTester.run'] }
-        ]
-      }
-    },
-    {
-      files: ['scripts/oxlint/plugin.ts'],
-      rules: {
-        'import/no-default-export': 'off'
       }
     }
   ]

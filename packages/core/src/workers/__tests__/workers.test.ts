@@ -371,6 +371,7 @@ describe('the approval of a worker', () => {
       approver: TEST_STARTER,
       answer: 'once'
     } as const
+
     await expect(restarted.workers.answerApproval(approval)).resolves.toBe(true)
     await expect
       .poll(() => {
@@ -462,6 +463,7 @@ describe('the question of a worker', () => {
         })
       })
     )
+
     await expect
       .poll(async () => {
         const listed = await agent.workers.listWorkers()
@@ -475,6 +477,7 @@ describe('the question of a worker', () => {
           })
       })
       .toStrictEqual(['running', 'running'])
+
     released.resolve(null)
     await Promise.all(
       holders.map(({ firstTurn }) => {

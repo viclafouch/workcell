@@ -1,10 +1,9 @@
 import { cn } from 'cn'
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip'
 
-function TooltipProvider({
-  delay = 0,
-  ...props
-}: TooltipPrimitive.Provider.Props) {
+type TooltipProviderProps = TooltipPrimitive.Provider.Props
+
+const TooltipProvider = ({ delay = 0, ...props }: TooltipProviderProps) => {
   return (
     <TooltipPrimitive.Provider
       data-slot="tooltip-provider"
@@ -14,15 +13,25 @@ function TooltipProvider({
   )
 }
 
-function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
+type TooltipProps = TooltipPrimitive.Root.Props
+
+const Tooltip = ({ ...props }: TooltipProps) => {
   return <TooltipPrimitive.Root data-slot="tooltip" {...props} />
 }
 
-function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
+type TooltipTriggerProps = TooltipPrimitive.Trigger.Props
+
+const TooltipTrigger = ({ ...props }: TooltipTriggerProps) => {
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
 }
 
-function TooltipContent({
+type TooltipContentProps = TooltipPrimitive.Popup.Props &
+  Pick<
+    TooltipPrimitive.Positioner.Props,
+    'align' | 'alignOffset' | 'side' | 'sideOffset'
+  >
+
+const TooltipContent = ({
   className,
   side = 'top',
   sideOffset = 4,
@@ -30,11 +39,7 @@ function TooltipContent({
   alignOffset = 0,
   children,
   ...props
-}: TooltipPrimitive.Popup.Props &
-  Pick<
-    TooltipPrimitive.Positioner.Props,
-    'align' | 'alignOffset' | 'side' | 'sideOffset'
-  >) {
+}: TooltipContentProps) => {
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Positioner

@@ -33,6 +33,7 @@ describe('checkDatabaseSchema', () => {
     })
 
     assert(!result.ok)
+
     expect(result.label).toBe('Schema')
     expect(result.fix).toMatch(
       /1794503522675_sandbox-instances.* never ran: acme db:migrate$/u

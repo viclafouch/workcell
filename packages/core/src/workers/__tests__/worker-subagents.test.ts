@@ -356,6 +356,7 @@ describe('the subagents of a worker', () => {
       approver: TEST_STARTER,
       answer: 'once'
     })
+
     await expect
       .poll(() => {
         return resumedSubagent.state.callCount
@@ -366,6 +367,7 @@ describe('the subagents of a worker', () => {
         return view.snapshot()
       })
       .toMatchObject({ status: 'idle' })
+
     const resumed = await subagentLedgerOf(restarted, worker.threadId)
 
     expect(Object.values(waiting)).toMatchObject([

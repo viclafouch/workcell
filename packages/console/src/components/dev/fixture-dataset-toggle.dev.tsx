@@ -2,6 +2,7 @@ import React from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group.tsx'
+import { writeCookie } from '#/lib/cookie.ts'
 import {
   FIXTURE_DATASET_COOKIE,
   FIXTURE_DATASETS,
@@ -53,7 +54,7 @@ export const FixtureDatasetToggle = () => {
   React.useEffect(() => {
     const datasetCookie = `${FIXTURE_DATASET_COOKIE}=${dataset}`
     const isNewDataset = !document.cookie.split('; ').includes(datasetCookie)
-    document.cookie = `${datasetCookie}; path=/; samesite=lax`
+    writeCookie(`${datasetCookie}; path=/; samesite=lax`)
     void queryClient.resetQueries()
 
     if (isNewDataset) {

@@ -15,7 +15,7 @@ import {
 } from '@tanstack/ai-sandbox'
 import {
   fakeText,
-  FakeTextAdapter,
+  type FakeTextAdapter,
   type FakeResponseStep
 } from '@tanstack/ai/testing'
 import {
@@ -183,6 +183,7 @@ export async function waitForArchive(agent: OpenedWorkers, threadId: string) {
     user: HOST_USER,
     threadId
   })
+
   await expect
     .poll(() => {
       return agent.host.sessions.get({ user: HOST_USER, threadId })

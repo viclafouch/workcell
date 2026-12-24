@@ -1,17 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useMatchRoute } from '@tanstack/react-router'
+import { useSidebar } from '#/components/ui/sidebar-context.ts'
+import {
+  SidebarGroup,
+  SidebarGroupLabel
+} from '#/components/ui/sidebar-group.tsx'
+import {
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem
+} from '#/components/ui/sidebar-menu.tsx'
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuBadge,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar
+  SidebarHeader
 } from '#/components/ui/sidebar.tsx'
 import {
   OVERVIEW_ITEMS,
@@ -38,7 +42,7 @@ type AppSidebarProps = {
 
 export const AppSidebar = ({ brand }: AppSidebarProps) => {
   const matchRoute = useMatchRoute()
-  const { setOpenMobile } = useSidebar()
+  const { setIsMobileOpen } = useSidebar()
   const unfinished = useWorkersInProgress()
   const feedbackQuery = useQuery(listFeedbackQueryOpts())
   const queue = useQueueRead()
@@ -54,7 +58,7 @@ export const AppSidebar = ({ brand }: AppSidebarProps) => {
     return to !== '/queue' || queue !== null
   })
   const closeOnPhone = () => {
-    setOpenMobile(false)
+    setIsMobileOpen(false)
   }
 
   return (

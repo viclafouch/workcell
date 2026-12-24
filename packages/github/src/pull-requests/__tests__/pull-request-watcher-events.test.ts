@@ -87,6 +87,7 @@ describe('the pull request watch on GitHub events', () => {
     const timersBefore = timersKeepingTheProcessAlive()
 
     await using _watching = watcher.start()
+
     await expect
       .poll(() => {
         return updates

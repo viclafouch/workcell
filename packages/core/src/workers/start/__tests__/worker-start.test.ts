@@ -58,6 +58,7 @@ describe('the start of a Workcell', () => {
     })
 
     assert.instanceOf(refusal, SchemaBehindError)
+
     expect(refusal.message).toContain(MIGRATE_COMMAND)
     expect(refusal.details.pendingMigrations).toContain(
       '1794503522675_sandbox-instances'
@@ -74,6 +75,7 @@ describe('the start of a Workcell', () => {
     })
 
     assert.instanceOf(refusal, DuplicateSandboxPackageError)
+
     expect(refusal.message).toContain('another copy of @tanstack/ai-sandbox')
     expect(refusal.message).toContain('why --recursive @tanstack/ai-sandbox')
     expect(refusal.details.sandboxIds).toStrictEqual(['worker-test'])
@@ -90,6 +92,7 @@ describe('the start of a Workcell', () => {
     })
 
     assert.instanceOf(refusal, DuplicateSandboxPackageError)
+
     expect(refusal.details.sandboxIds).toStrictEqual(['worker-test-library'])
   })
 
@@ -108,6 +111,7 @@ describe('the start of a Workcell', () => {
     })
 
     assert.instanceOf(refusal, SkillPrefixConflictError)
+
     expect(refusal.message).toContain('team')
     expect(refusal.details.prefix).toBe('team')
   })

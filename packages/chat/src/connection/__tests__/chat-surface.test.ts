@@ -138,6 +138,7 @@ describe('createChatSurface', () => {
     await vi.advanceTimersByTimeAsync(POST_INTERVAL_MS)
 
     await outcomes
+
     await expect(lost).rejects.toThrow('channel_not_found')
     await expect(next).rejects.toThrow('channel_not_found')
     expect(sent()).toStrictEqual([

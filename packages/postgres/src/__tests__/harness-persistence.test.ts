@@ -161,6 +161,7 @@ describe('createHarnessPersistence', () => {
         return calls
       })
       .toBeGreaterThan(0)
+
     stopListening()
   })
 
@@ -196,6 +197,7 @@ describe('createHarnessPersistence', () => {
     await store.deleteLog({ logId })
 
     expect(calls).toBe(1)
+
     stopListening()
   })
 
@@ -247,11 +249,13 @@ describe('createHarnessPersistence', () => {
     )
     const heardCalls = probeCalls
     await appendToProbe()
+
     await expect
       .poll(() => {
         return probeCalls
       })
       .toBeGreaterThan(heardCalls)
+
     stopQuiet()
     stopProbe()
 

@@ -313,6 +313,7 @@ describe('the skills of an MCP server', () => {
           return { name, kind }
         })
       ).toContainEqual({ name: SKILLS_LIST, kind: SpanKind.CLIENT })
+
       const [traceparent] = traceparentsOf(sends.sent, SKILLS_LIST)
 
       expect(traceparent).toMatch(W3C_TRACEPARENT)

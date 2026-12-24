@@ -37,6 +37,7 @@ const START_WORKER = {
 async function startTask(call: ReturnType<typeof wireClient>) {
   const { result } = await call(START_WORKER)
   const created = CreateTaskResultV2Schema.parse(result)
+
   await expect
     .poll(() => {
       return taskStatusOf(call, created.taskId)
@@ -90,6 +91,7 @@ describe('a worker as an MCP task', () => {
     const created = await startTask(starter)
     const waiting = await readTask(starter, created.taskId)
     const update = await answerTask(starter, created.taskId)
+
     await expect
       .poll(() => {
         return taskStatusOf(starter, created.taskId)
@@ -160,6 +162,7 @@ describe('a worker as an MCP task', () => {
     const { taskId } = await startTask(starter)
     const asking = await readTask(starter, taskId)
     await answerTask(starter, taskId)
+
     await expect
       .poll(() => {
         return taskStatusOf(starter, taskId)

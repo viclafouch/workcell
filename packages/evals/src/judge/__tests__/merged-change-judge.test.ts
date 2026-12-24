@@ -96,6 +96,7 @@ describe('the merged change judge', () => {
         run
       }) => {
         const result = await run(SAY_HI)
+
         await expect(result).toSatisfyJudge(
           mergedChangeJudge({
             judgeHarness: decideJudgeHarness(close.adapter)

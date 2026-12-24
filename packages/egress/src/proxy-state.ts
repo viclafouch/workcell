@@ -1,5 +1,5 @@
 import type { Server as HttpServer } from 'node:http'
-import { TLSSocket, type SecureContext } from 'node:tls'
+import type { TLSSocket, SecureContext } from 'node:tls'
 import type { CertificateAuthority } from './certificates.ts'
 import type { SandboxEgress } from './egress-policy.ts'
 import type { Upstream, UpstreamOptions } from './upstream.ts'

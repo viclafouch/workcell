@@ -176,6 +176,7 @@ describe('the feedback of a worker', () => {
         return report
       })
     )
+
     const [report] = delivered
 
     expect(report).toMatchObject({
@@ -387,11 +388,13 @@ describe('the facts the host adds to a report', () => {
     )
 
     expect(texts).toHaveLength(SCRUBBED_TEXTS)
+
     for (const text of texts) {
       expect(text).not.toMatch(
         /ghp_a1B2|dev@example\.com|X-Amz-Signature=9f8e|dXNlcjpwYXNz/u
       )
     }
+
     expect(delivered[0]?.observed).toContain('/workspace/app')
     expect(delivered[0]?.expected).toContain(
       'https://files.example.com/build.zip'
@@ -481,6 +484,7 @@ describe('the facts the host adds to a report', () => {
     const entries = await persistence.stores.log.read({
       logId: logIdOf({ logId: WORKER_THREAD })
     })
+
     expect(failureCodesIn(entries)).toStrictEqual(['denied_by_rule'])
   })
 })

@@ -1,5 +1,10 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  "extends": "./tsconfig.base.json",
-  "include": ["*.ts", "packages/*/*.ts", "scripts/**/*.ts"]
+  "extends": "@viclafouch/tsconfig/node.json",
+  "include": [
+    "*.ts",
+    "packages/oxlint-config/*.ts",
+    "packages/vitest-config/*.ts",
+    "scripts"
+  ]
 }

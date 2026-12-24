@@ -389,6 +389,7 @@ describe('the setup history of a worker sandbox', () => {
       inputId: 'slack:wake:1',
       message: 'Say it again.'
     })
+
     await expect
       .poll(() => {
         return recorded.events.at(-1)?.earlierRuns?.length
@@ -396,6 +397,7 @@ describe('the setup history of a worker sandbox', () => {
       .toBe(1)
 
     const latest = recorded.events.at(-1)
+
     expect(stepsOf(latest?.earlierRuns?.[0])).toStrictEqual([
       { step: 'create' },
       { step: 'clone' },

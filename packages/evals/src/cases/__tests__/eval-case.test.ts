@@ -53,6 +53,7 @@ describe('an eval case', () => {
     expect(
       await readFile(join(folder, 'solution', 'solve.sh'), 'utf8')
     ).toContain('git apply')
+
     const verifier = await stat(join(folder, 'tests', 'test.sh'))
 
     expect(verifier.mode & EXECUTABLE_BITS).toBe(EXECUTABLE_BITS)

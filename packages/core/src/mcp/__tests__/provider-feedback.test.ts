@@ -121,6 +121,7 @@ describe('the feedback a hand sends to its provider', () => {
         operation: 'close_ticket'
       })
     ])
+
     const sent = JSON.stringify(providerReports)
 
     expect(sent).toContain('The refusal says which state lets a ticket close.')

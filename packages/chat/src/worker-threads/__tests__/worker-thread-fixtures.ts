@@ -13,7 +13,7 @@ import {
   type PendingWait
 } from '@tanstack/ai-harness'
 import { permissions, question, todos } from '@tanstack/ai-harness/plugins'
-import { memoryPersistence } from '@tanstack/ai-persistence'
+import type { memoryPersistence } from '@tanstack/ai-persistence'
 import {
   fakeText,
   type FakeResponse,

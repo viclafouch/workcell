@@ -1,4 +1,4 @@
-import * as React from 'react'
+import React from 'react'
 import { cn } from 'cn'
 import { ChevronRightIcon } from 'lucide-react'
 import {
@@ -7,7 +7,9 @@ import {
   CollapsibleTrigger
 } from '#/components/ui/collapsible.tsx'
 
-function Trace({ className, ...props }: React.ComponentProps<'div'>) {
+type TraceProps = React.ComponentProps<'div'>
+
+const Trace = ({ className, ...props }: TraceProps) => {
   return (
     <div
       data-slot="trace"
@@ -20,13 +22,11 @@ function Trace({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-function TraceLine({
-  className,
-  status,
-  ...props
-}: React.ComponentProps<'span'> & {
+type TraceLineProps = React.ComponentProps<'span'> & {
   status?: 'running' | 'error' | 'pending'
-}) {
+}
+
+const TraceLine = ({ className, status, ...props }: TraceLineProps) => {
   return (
     <span
       data-slot="trace-line"
@@ -40,7 +40,9 @@ function TraceLine({
   )
 }
 
-function TraceIcon({ className, ...props }: React.ComponentProps<'span'>) {
+type TraceIconProps = React.ComponentProps<'span'>
+
+const TraceIcon = ({ className, ...props }: TraceIconProps) => {
   return (
     <span
       data-slot="trace-icon"
@@ -54,7 +56,9 @@ function TraceIcon({ className, ...props }: React.ComponentProps<'span'>) {
   )
 }
 
-function TraceTitle({ className, ...props }: React.ComponentProps<'span'>) {
+type TraceTitleProps = React.ComponentProps<'span'>
+
+const TraceTitle = ({ className, ...props }: TraceTitleProps) => {
   return (
     <span
       data-slot="trace-title"
@@ -64,10 +68,9 @@ function TraceTitle({ className, ...props }: React.ComponentProps<'span'>) {
   )
 }
 
-function TraceDescription({
-  className,
-  ...props
-}: React.ComponentProps<'span'>) {
+type TraceDescriptionProps = React.ComponentProps<'span'>
+
+const TraceDescription = ({ className, ...props }: TraceDescriptionProps) => {
   return (
     <span
       data-slot="trace-description"
@@ -77,10 +80,10 @@ function TraceDescription({
   )
 }
 
-function TraceCollapsible({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof Collapsible>, 'open'> &
+type TraceCollapsibleProps = Omit<
+  React.ComponentProps<typeof Collapsible>,
+  'open'
+> &
   (
     | { open?: undefined }
     | {
@@ -89,7 +92,9 @@ function TraceCollapsible({
           React.ComponentProps<typeof Collapsible>['onOpenChange']
         >
       }
-  )) {
+  )
+
+const TraceCollapsible = ({ className, ...props }: TraceCollapsibleProps) => {
   return (
     <Collapsible
       data-slot="trace-collapsible"
@@ -99,11 +104,15 @@ function TraceCollapsible({
   )
 }
 
-function TraceCollapsibleTrigger({
+type TraceCollapsibleTriggerProps = React.ComponentProps<
+  typeof CollapsibleTrigger
+>
+
+const TraceCollapsibleTrigger = ({
   className,
   children,
   ...props
-}: React.ComponentProps<typeof CollapsibleTrigger>) {
+}: TraceCollapsibleTriggerProps) => {
   return (
     <CollapsibleTrigger
       data-slot="trace-collapsible-trigger"
@@ -121,11 +130,15 @@ function TraceCollapsibleTrigger({
   )
 }
 
-function TraceCollapsibleContent({
+type TraceCollapsibleContentProps = React.ComponentProps<
+  typeof CollapsibleContent
+>
+
+const TraceCollapsibleContent = ({
   className,
   children,
   ...props
-}: React.ComponentProps<typeof CollapsibleContent>) {
+}: TraceCollapsibleContentProps) => {
   return (
     <CollapsibleContent
       data-slot="trace-collapsible-content"

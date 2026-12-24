@@ -68,6 +68,7 @@ describe('the end of a worker from the host', () => {
     await session.setPluginSetting({ key: 'mode', value: 'bypass' })
     await session.send('Change the files.')
     const modelCalls = agent.model.state.callCount
+
     await expect(endStateOf(agent, threadId)).resolves.toStrictEqual({
       archived: undefined,
       report: undefined,
@@ -110,6 +111,7 @@ describe('the end of a worker from the host', () => {
       vi.spyOn(agent.host.sessions, 'archive').mockRejectedValueOnce(
         new Error('The host stopped.')
       )
+
       await expect(agent.workers.finishWorker(finish)).rejects.toThrow(
         'The host stopped.'
       )
@@ -124,6 +126,7 @@ describe('the end of a worker from the host', () => {
         changes.push(describeChange(change))
       }
     )
+
     await expect(restarted.workers.finishWorker(finish)).resolves.toBe(true)
     await expect(restarted.workers.finishWorker(finish)).resolves.toBe(true)
 
@@ -157,6 +160,7 @@ describe('the end of a worker from the host', () => {
       report: 'Merged.',
       outcome: { value: 'success' as const }
     }
+
     await expect
       .poll(() => {
         return agent.workers.listWorkers()
@@ -164,6 +168,7 @@ describe('the end of a worker from the host', () => {
       .toMatchObject([{ liveStatus: 'running' }])
 
     await expect(agent.workers.finishWorker(finish)).resolves.toBe(false)
+
     released.resolve(null)
     await worker.firstTurn
 
@@ -254,6 +259,7 @@ describe('a host stop', () => {
     await agent[Symbol.asyncDispose]()
 
     await expect(liveSandboxKeys()).resolves.toStrictEqual([key])
+
     await destroySandboxesUnder(testbedHostFree(), [key])
   })
 })
@@ -280,6 +286,7 @@ describe('the wake of a worker', () => {
       await using agent = await openWorkers(url, [{ text: 'Fixed.' }])
       await agent.workers.wakeWorker(wake)
       await agent.workers.wakeWorker(wake)
+
       await expect
         .poll(() => {
           return agent.workers.listWorkers()
@@ -453,6 +460,7 @@ describe('the thread of a worker', () => {
       await using agent = await openWorkers(url, [{ text: 'Kept.' }])
       await agent.workers.messageWorker(steer)
       await agent.workers.messageWorker(steer)
+
       await expect
         .poll(() => {
           return agent.workers.listWorkers()
@@ -497,6 +505,7 @@ describe('the thread of a worker', () => {
         message: 'Push it to main.'
       })
     ).rejects.toThrow('sender_not_allowed')
+
     await using session = await agent.host.open(agent.harness, {
       user: TEST_STARTER,
       threadId: worker.threadId
@@ -523,7 +532,9 @@ describe('the thread of a worker', () => {
         user: TEST_STARTER
       })
     ).resolves.toBe(true)
+
     await worker.firstTurn
+
     await expect(
       agent.workers.stopWorker({
         threadId: worker.threadId,
@@ -555,10 +566,12 @@ describe('the thread of a worker', () => {
     const stop = { threadId, user: TEST_STARTER }
 
     await expect(restarted.workers.stopWorker(stop)).resolves.toBe(true)
+
     const view = await restarted.host.observe(restarted.harness, {
       user: HOST_USER,
       threadId
     })
+
     await expect
       .poll(() => {
         return view.snapshot()
@@ -585,6 +598,7 @@ describe('the thread of a worker', () => {
       task: 'Ask first.'
     })
     await worker.firstTurn
+
     await expect
       .poll(() => {
         return changes.at(-1)
@@ -597,11 +611,13 @@ describe('the thread of a worker', () => {
       inputId: 'slack:answer',
       message: 'Draft'
     })
+
     await expect
       .poll(() => {
         return changes.at(-1)
       })
       .toBe('idle')
+
     await tellToStop(agent, worker.threadId)
 
     await expect

@@ -20,7 +20,7 @@
   "scripts": {
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs",
     "test": "vitest run",
     "test:changed": "vitest run --changed"
   },
@@ -32,14 +32,14 @@
     "@tanstack/ai-sandbox-docker": "catalog:",
     "@types/dockerode": "catalog:",
     "@types/node": "catalog:",
+    "@viclafouch/tsconfig": "catalog:",
     "@workcell/core": "workspace:*",
     "@workcell/egress": "workspace:*",
     "@workcell/oxlint-config": "workspace:*",
     "@workcell/vitest-config": "workspace:*",
     "eslint-plugin-turbo": "catalog:",
     "oxlint": "catalog:",
-    "oxlint-tsgolint": "catalog:",
-    "typescript": "catalog:",
+    "tsrs": "catalog:",
     "vitest": "catalog:",
     "zod": "catalog:"
   },

@@ -1,4 +1,4 @@
-import { TOOL_ERROR_CODES } from '#/host/failure-codes.ts'
+import type { TOOL_ERROR_CODES } from '#/host/failure-codes.ts'
 import { InvalidAnswerError } from '#/workers/people/person-inputs.ts'
 import {
   NoFreePlaceError,

@@ -1,11 +1,13 @@
-import * as React from 'react'
+import React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
 import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
 import { Separator } from '#/components/ui/separator.tsx'
 
-function ItemGroup({ className, ...props }: React.ComponentProps<'div'>) {
+type ItemGroupProps = React.ComponentProps<'div'>
+
+const ItemGroup = ({ className, ...props }: ItemGroupProps) => {
   return (
     <div
       role="list"
@@ -19,10 +21,9 @@ function ItemGroup({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-function ItemSeparator({
-  className,
-  ...props
-}: React.ComponentProps<typeof Separator>) {
+type ItemSeparatorProps = React.ComponentProps<typeof Separator>
+
+const ItemSeparator = ({ className, ...props }: ItemSeparatorProps) => {
   return (
     <Separator
       data-slot="item-separator"
@@ -55,13 +56,16 @@ const itemVariants = cva(
   }
 )
 
-function Item({
+type ItemProps = useRender.ComponentProps<'div'> &
+  VariantProps<typeof itemVariants>
+
+const Item = ({
   className,
   variant = 'default',
   size = 'default',
   render,
   ...props
-}: useRender.ComponentProps<'div'> & VariantProps<typeof itemVariants>) {
+}: ItemProps) => {
   return useRender({
     defaultTagName: 'div',
     props: mergeProps<'div'>(
@@ -96,11 +100,14 @@ const itemMediaVariants = cva(
   }
 )
 
-function ItemMedia({
+type ItemMediaProps = React.ComponentProps<'div'> &
+  VariantProps<typeof itemMediaVariants>
+
+const ItemMedia = ({
   className,
   variant = 'default',
   ...props
-}: React.ComponentProps<'div'> & VariantProps<typeof itemMediaVariants>) {
+}: ItemMediaProps) => {
   return (
     <div
       data-slot="item-media"
@@ -111,7 +118,9 @@ function ItemMedia({
   )
 }
 
-function ItemContent({ className, ...props }: React.ComponentProps<'div'>) {
+type ItemContentProps = React.ComponentProps<'div'>
+
+const ItemContent = ({ className, ...props }: ItemContentProps) => {
   return (
     <div
       data-slot="item-content"
@@ -124,7 +133,9 @@ function ItemContent({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-function ItemTitle({ className, ...props }: React.ComponentProps<'div'>) {
+type ItemTitleProps = React.ComponentProps<'div'>
+
+const ItemTitle = ({ className, ...props }: ItemTitleProps) => {
   return (
     <div
       data-slot="item-title"
@@ -137,7 +148,9 @@ function ItemTitle({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-function ItemDescription({ className, ...props }: React.ComponentProps<'p'>) {
+type ItemDescriptionProps = React.ComponentProps<'p'>
+
+const ItemDescription = ({ className, ...props }: ItemDescriptionProps) => {
   return (
     <p
       data-slot="item-description"
@@ -150,7 +163,9 @@ function ItemDescription({ className, ...props }: React.ComponentProps<'p'>) {
   )
 }
 
-function ItemActions({ className, ...props }: React.ComponentProps<'div'>) {
+type ItemActionsProps = React.ComponentProps<'div'>
+
+const ItemActions = ({ className, ...props }: ItemActionsProps) => {
   return (
     <div
       data-slot="item-actions"
@@ -160,7 +175,9 @@ function ItemActions({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-function ItemHeader({ className, ...props }: React.ComponentProps<'div'>) {
+type ItemHeaderProps = React.ComponentProps<'div'>
+
+const ItemHeader = ({ className, ...props }: ItemHeaderProps) => {
   return (
     <div
       data-slot="item-header"
@@ -173,7 +190,9 @@ function ItemHeader({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-function ItemFooter({ className, ...props }: React.ComponentProps<'div'>) {
+type ItemFooterProps = React.ComponentProps<'div'>
+
+const ItemFooter = ({ className, ...props }: ItemFooterProps) => {
   return (
     <div
       data-slot="item-footer"

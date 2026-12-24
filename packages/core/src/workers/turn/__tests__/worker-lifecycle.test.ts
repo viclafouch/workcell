@@ -71,6 +71,7 @@ async function expectOneQueuedTurn({
       })
     })
   )
+
   await expect
     .poll(async () => {
       const listed = await agent.workers.listWorkers()
@@ -82,6 +83,7 @@ async function expectOneQueuedTurn({
         .toSorted()
     })
     .toStrictEqual(liveStatuses)
+
   released.resolve(null)
   await Promise.all(
     workers.map(({ firstTurn }) => {
@@ -128,12 +130,15 @@ async function expectQueuedThenRunning() {
   }
 
   const running = await startTask('Task 0')
+
   await expect
     .poll(() => {
       return statusesOf(running.threadId)
     })
     .toBe('running')
+
   const queued = await startTask('Task 1')
+
   await expect
     .poll(() => {
       return tracking.liveWorkers().find(({ threadId }) => {
@@ -141,6 +146,7 @@ async function expectQueuedThenRunning() {
       })?.liveStatus
     })
     .toBe('queued')
+
   released.resolve(null)
   await Promise.all([running.firstTurn, queued.firstTurn])
 
@@ -194,6 +200,7 @@ describe('the worker lifecycle', () => {
     await tellToStop(agent, worker.threadId)
 
     await waitForArchive(agent, worker.threadId)
+
     await expect(agent.workers.listWorkers()).resolves.toStrictEqual([])
     await expect(liveSandboxKeys()).resolves.not.toContain(
       agent.sandboxKey(worker.threadId)
@@ -318,6 +325,7 @@ describe('the worker lifecycle', () => {
 
     expect(keptKeys).not.toContain('orphan-sandbox')
     expect(keptKeys).toContain(recent.sandboxKey(threadId))
+
     await recent.library.pullOnce()
 
     await using late = await openWorkers(url, [], { idleSandboxMs: 0 })
@@ -537,6 +545,7 @@ describe('a sleeping worker', () => {
     })
     await session.setPluginSetting({ key: 'mode', value: 'bypass' })
     await session.send('Change the files.')
+
     await expect
       .poll(liveSandboxKeys)
       .not.toContain(agent.sandboxKey(worker.threadId))
@@ -593,9 +602,11 @@ describe('a sleeping worker', () => {
       [bash(CHECK_THE_WORK), { text: 'All there.' }],
       { originUrl: origin.url, idleSandboxMs: 0 }
     )
+
     await expect(liveSandboxKeys()).resolves.not.toContain(
       restarted.sandboxKey(threadId)
     )
+
     await using session = await restarted.host.open(restarted.harness, {
       user: TEST_STARTER,
       threadId
@@ -616,9 +627,11 @@ describe('a sleeping worker', () => {
       [bash(COMMIT_AND_SHOW_WHO), { text: 'Done.' }],
       { originUrl: origin.url, idleSandboxMs: 0 }
     )
+
     await expect(liveSandboxKeys()).resolves.not.toContain(
       restarted.sandboxKey(threadId)
     )
+
     await using session = await restarted.host.open(restarted.harness, {
       user: TEST_STARTER,
       threadId
@@ -636,7 +649,9 @@ describe('a sleeping worker', () => {
     await using restarted = await openWorkers(url, [finishTask()], {
       originUrl: origin.url
     })
+
     await expect(restarted.changes.load(threadId)).resolves.toBeDefined()
+
     await tellToStop(restarted, threadId)
     await waitForArchive(restarted, threadId)
 

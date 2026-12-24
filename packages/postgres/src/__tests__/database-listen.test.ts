@@ -18,6 +18,7 @@ async function listenUntilActive(database: Database) {
       return notices
     })
     .toStrictEqual([{ kind: 'listening' }])
+
   notices.length = 0
 
   return { notices, stop }
@@ -38,6 +39,7 @@ describe('openDatabase listeners', () => {
         return notices
       })
       .toStrictEqual([{ kind: 'notification', payload: 'turn-1' }])
+
     stop()
   })
 
@@ -50,15 +52,18 @@ describe('openDatabase listeners', () => {
       'close the listener connection',
       "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query LIKE 'LISTEN%' AND datname = current_database()"
     )
+
     await expect
       .poll(() => {
         return notices
       })
       .toStrictEqual([{ kind: 'reconnected' }])
+
     await database.query(
       'notify a turn',
       "SELECT pg_notify('harness_log', 'turn-2')"
     )
+
     await expect
       .poll(() => {
         return notices
@@ -67,6 +72,7 @@ describe('openDatabase listeners', () => {
         { kind: 'reconnected' },
         { kind: 'notification', payload: 'turn-2' }
       ])
+
     stop()
 
     expect(lines).toContainEqual({

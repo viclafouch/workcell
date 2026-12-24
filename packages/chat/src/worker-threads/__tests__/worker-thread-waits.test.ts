@@ -140,6 +140,7 @@ describe('the approvals of a worker thread', () => {
       ]
     })
     await restarted.session.settled({ inputId: 'approval:1' })
+
     expect(restarted.session.snapshot().pendingWaits).toHaveLength(1)
     expect(posts.map(postText).at(-1)).toBe(
       'May I run this?\n```\nnpm view react version\n```'
@@ -214,6 +215,7 @@ describe('the approvals of a worker thread', () => {
     ])
     await worker.session.updateIndexEntry({ metadata: TASK_7_METADATA })
     await worker.session.send('Run the area tests.')
+
     expect(command.length).toBeGreaterThan(TANSTACK_PREVIEW_MAX_LENGTH)
     expect(posts.map(postText)[1]).toBe(
       `May I run this?\n\`\`\`\n${command}\n\`\`\``

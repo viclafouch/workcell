@@ -101,6 +101,7 @@ describe('the MCP server of the host', () => {
       name: 'answer_worker',
       arguments: { name: 'Alpha', waitId: waits[0].waitId, answer: 'Yes.' }
     })
+
     await expect
       .poll(() => {
         return agent.model.state.callCount
@@ -201,6 +202,7 @@ describe('the MCP server of the host', () => {
       name: 'message_worker',
       arguments: { name: 'alpha', message: 'Add the tests.' }
     })
+
     await expect
       .poll(() => {
         return agent.model.state.callCount
@@ -263,6 +265,7 @@ describe('the MCP server of the host', () => {
         answer: 'Go on.'
       }
     })
+
     await expect
       .poll(() => {
         return agent.model.state.callCount

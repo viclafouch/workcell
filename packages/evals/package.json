@@ -21,7 +21,7 @@
   "scripts": {
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs",
     "test": "vitest run",
     "test:changed": "vitest run --changed"
   },
@@ -33,15 +33,15 @@
     "@tanstack/ai-harness": "catalog:",
     "@tanstack/ai-sandbox": "catalog:",
     "@types/node": "catalog:",
+    "@viclafouch/tsconfig": "catalog:",
     "@workcell/core": "workspace:*",
     "@workcell/oxlint-config": "workspace:*",
     "@workcell/postgres": "workspace:*",
     "@workcell/vitest-config": "workspace:*",
     "eslint-plugin-turbo": "catalog:",
     "oxlint": "catalog:",
-    "oxlint-tsgolint": "catalog:",
     "tinyrainbow": "catalog:",
-    "typescript": "catalog:",
+    "tsrs": "catalog:",
     "vitest": "catalog:",
     "vitest-evals": "catalog:",
     "zod": "catalog:"

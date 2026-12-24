@@ -191,6 +191,7 @@ describe('the Linear bridge', () => {
         return status
       })
     ).toStrictEqual([NO_CONTENT, NO_CONTENT])
+
     await vi.waitFor(() => {
       expect(
         started.map(({ task }) => {
@@ -231,6 +232,7 @@ describe('the Linear bridge', () => {
         return status
       })
     ).toStrictEqual([NO_CONTENT, NO_CONTENT])
+
     await vi.waitFor(() => {
       expect(
         started.map(({ task }) => {
@@ -238,6 +240,7 @@ describe('the Linear bridge', () => {
         })
       ).toStrictEqual([['TASK-3', TEST_STARTER.id]])
     })
+
     expect(activities()).toStrictEqual([
       'session-3 thought: On it: a worker takes TASK-3 as soon as a place frees.'
     ])

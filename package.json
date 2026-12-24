@@ -14,7 +14,7 @@
     "lint:root": "oxlint *.ts scripts packages/oxlint-config packages/vitest-config",
     "lint:fix:root": "oxlint --fix *.ts scripts packages/oxlint-config packages/vitest-config",
     "typecheck": "turbo run typecheck typecheck:root",
-    "typecheck:root": "tsc --noEmit",
+    "typecheck:root": "tsrs",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "turbo run test",
@@ -29,15 +29,15 @@
     "@tanstack/pacer": "catalog:",
     "@types/node": "catalog:",
     "@viclafouch/oxc-config": "catalog:",
+    "@viclafouch/tsconfig": "catalog:",
     "@workcell/oxlint-config": "workspace:*",
     "eslint-plugin-turbo": "catalog:",
     "fallow": "catalog:",
     "lefthook": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "oxlint-tsgolint": "catalog:",
-    "turbo": "catalog:",
-    "typescript": "catalog:"
+    "tsrs": "catalog:",
+    "turbo": "catalog:"
   },
   "devEngines": {
     "packageManager": {

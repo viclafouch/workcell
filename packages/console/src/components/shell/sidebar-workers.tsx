@@ -2,11 +2,13 @@ import { Link, useMatchRoute } from '@tanstack/react-router'
 import type { WorkerView } from '@workcell/core'
 import {
   SidebarGroup,
-  SidebarGroupLabel,
+  SidebarGroupLabel
+} from '#/components/ui/sidebar-group.tsx'
+import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem
-} from '#/components/ui/sidebar.tsx'
+} from '#/components/ui/sidebar-menu.tsx'
 import { StatusDot } from '#/components/worker/status-dot.tsx'
 import { statusOfWorker } from '#/constants/worker-status.ts'
 

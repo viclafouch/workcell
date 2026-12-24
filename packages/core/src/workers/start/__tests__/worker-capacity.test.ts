@@ -41,6 +41,7 @@ describe('the capacity of a project', () => {
     const again = await agent.workers.startWorker(TICKET_START)
 
     assert.instanceOf(refusal, NoFreePlaceError)
+
     expect(refusal.message).toBe(
       'The project runs 1 worker at most, and Alpha holds every place: a new worker starts once one of their tasks ends.'
     )

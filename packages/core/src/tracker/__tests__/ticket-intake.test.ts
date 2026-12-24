@@ -146,6 +146,7 @@ describe('the queue of a tracker', () => {
     await intake.pollOnce()
 
     tracker.refuse(new Error('The tracker spent its budget.'))
+
     await expect(intake.pollOnce()).rejects.toThrow('spent its budget')
 
     expect(keysOf(intake.tracker.queue.rows.toArray)).toStrictEqual(['T-1'])
@@ -225,6 +226,7 @@ describe('the poll of a tracker', () => {
       pollIntervalMs: 10
     })
     await using _loop = intake.start()
+
     await expect
       .poll(() => {
         return keysOf(intake.tracker.queue.rows.toArray)
