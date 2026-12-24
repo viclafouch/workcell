@@ -44,7 +44,7 @@ The app is a shell that grows: a sidebar, a header and one page per route. A new
 
 ## Components
 
-The shadcn components on Base UI live in `src/components/ui/`, added with the shadcn CLI and the style of `components.json`, and stay as the CLI writes them. Their `cn` import resolves to the class merge that the cn Vite plugin builds from the `@theme` of the stylesheet, so a size or a radius of the theme merges like a Tailwind one. A raw form control, button or table is a lint error: reach for its shadcn component. TanStack libraries come first: Table for a table, DB for the live rows of the host, Store for live state, Query for every other read, Pacer for pacing. Markdown, code and diffs are the one exception: Words, Highlights and Diffs from Pierre colour a code block while it streams and share one engine and one theme across the chat and the diffs, which no TanStack library does.
+The shadcn components on Base UI live in `src/components/ui/`, added with the shadcn CLI and the style of `components.json`, then fixed until the lint of the package passes. Their `cn` import resolves to the class merge that the cn Vite plugin builds from the `@theme` of the stylesheet, so a size or a radius of the theme merges like a Tailwind one. A raw form control, button or table is a lint error: reach for its shadcn component. TanStack libraries come first: Table for a table, DB for the live rows of the host, Store for live state, Query for every other read, Pacer for pacing. Markdown, code and diffs are the one exception: Words, Highlights and Diffs from Pierre colour a code block while it streams and share one engine and one theme across the chat and the diffs, which no TanStack library does.
 
 ## Files
 

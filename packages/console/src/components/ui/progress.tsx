@@ -1,12 +1,9 @@
 import { cn } from 'cn'
 import { Progress as ProgressPrimitive } from '@base-ui/react/progress'
 
-function Progress({
-  className,
-  children,
-  value,
-  ...props
-}: ProgressPrimitive.Root.Props) {
+type ProgressProps = ProgressPrimitive.Root.Props
+
+const Progress = ({ className, children, value, ...props }: ProgressProps) => {
   return (
     <ProgressPrimitive.Root
       value={value}
@@ -22,7 +19,9 @@ function Progress({
   )
 }
 
-function ProgressTrack({ className, ...props }: ProgressPrimitive.Track.Props) {
+type ProgressTrackProps = ProgressPrimitive.Track.Props
+
+const ProgressTrack = ({ className, ...props }: ProgressTrackProps) => {
   return (
     <ProgressPrimitive.Track
       className={cn(
@@ -35,10 +34,9 @@ function ProgressTrack({ className, ...props }: ProgressPrimitive.Track.Props) {
   )
 }
 
-function ProgressIndicator({
-  className,
-  ...props
-}: ProgressPrimitive.Indicator.Props) {
+type ProgressIndicatorProps = ProgressPrimitive.Indicator.Props
+
+const ProgressIndicator = ({ className, ...props }: ProgressIndicatorProps) => {
   return (
     <ProgressPrimitive.Indicator
       data-slot="progress-indicator"
@@ -48,7 +46,9 @@ function ProgressIndicator({
   )
 }
 
-function ProgressLabel({ className, ...props }: ProgressPrimitive.Label.Props) {
+type ProgressLabelProps = ProgressPrimitive.Label.Props
+
+const ProgressLabel = ({ className, ...props }: ProgressLabelProps) => {
   return (
     <ProgressPrimitive.Label
       className={cn('text-sm font-medium', className)}
@@ -58,7 +58,9 @@ function ProgressLabel({ className, ...props }: ProgressPrimitive.Label.Props) {
   )
 }
 
-function ProgressValue({ className, ...props }: ProgressPrimitive.Value.Props) {
+type ProgressValueProps = ProgressPrimitive.Value.Props
+
+const ProgressValue = ({ className, ...props }: ProgressValueProps) => {
   return (
     <ProgressPrimitive.Value
       className={cn(

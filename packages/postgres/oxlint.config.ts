@@ -11,7 +11,7 @@ const FOUR_ARGUMENT_SET_IF_OF_TANSTACK_METADATA_STORE = {
 const VITEST_PROVIDED_CONTEXT_MERGES_ONLY_AS_AN_INTERFACE = {
   files: ['src/testing/test-database.ts'],
   rules: {
-    '@typescript-eslint/consistent-type-definitions': 'off'
+    'typescript/consistent-type-definitions': 'off'
   }
 } satisfies OxlintOverride
 

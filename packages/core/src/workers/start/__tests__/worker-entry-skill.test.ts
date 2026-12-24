@@ -101,7 +101,9 @@ describe('a worker on an entry skill of a skills server', () => {
       task: 'TASK-1',
       entrySkill: 'ops:start'
     })
+
     await expect.poll(slowServer.isAsked).toBe(true)
+
     slowServer.release()
     const worker = await starting
     await worker.firstTurn

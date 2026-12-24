@@ -293,10 +293,12 @@ describe('the library sandbox', () => {
     await expect(hostFree.list()).resolves.toContainEqual(
       expect.objectContaining({ key: library.key })
     )
+
     const results = await askLibraryQuestion({
       workspace: library.workspace,
       toolCalls: [READ_APP_README]
     })
+
     expect(results.join('\n')).toContain('The app repository.')
   })
 
@@ -338,7 +340,9 @@ describe('the library sandbox', () => {
     const results = await ask()
 
     expect(results.join('\n')).toContain('The app repository.')
+
     const recreated = await liveSandboxOf(library.key)
+
     expect(recreated.id).not.toBe(gone.id)
   })
 
@@ -389,6 +393,7 @@ describe('the library sandbox', () => {
       logger: recordBindings(bound)
     })
     const filled = library.pullOnce()
+
     await expect.poll(stalled.isReached).toBe(true)
 
     const bindAfterRelease: typeof library.workspace.bind = async (...args) => {

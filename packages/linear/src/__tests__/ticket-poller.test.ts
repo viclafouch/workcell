@@ -127,6 +127,7 @@ describe('the ticket poller', () => {
 
     const failedStart =
       'ticket not taken: it keeps its state, and the host tries it again at its next poll {"ticket":"TASK-6"} Alpha already works on TASK-6'
+
     expect(fakeLinear.moves).toStrictEqual([
       `TASK-6 → ${IN_PROGRESS.id}`,
       `TASK-6 → ${TODO.id}`,
@@ -285,11 +286,13 @@ describe('the Linear API of the intake', () => {
     await expect(poller.pollOnce()).rejects.toThrow(
       'Linear rate limits the Linear intake until'
     )
+
     vi.setSystemTime(
       Temporal.Now.instant()
         .add({ seconds: RETRY_AFTER_SECONDS })
         .subtract({ milliseconds: 1 })
     )
+
     await expect(poller.pollOnce()).rejects.toThrow(
       'Linear rate limits the Linear intake until'
     )
@@ -329,7 +332,9 @@ describe('the Linear API of the intake', () => {
     await expect(poller.pollOnce()).rejects.toThrow(
       `Linear rate limits the Linear intake until ${resetAt.toString({ smallestUnit: 'millisecond' })}.`
     )
+
     vi.setSystemTime(resetAt.subtract({ milliseconds: 1 }))
+
     await expect(poller.pollOnce()).rejects.toThrow(
       'Linear rate limits the Linear intake until'
     )

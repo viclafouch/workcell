@@ -1,5 +1,5 @@
 import React from 'react'
-import { useSidebar } from '#/components/ui/sidebar.tsx'
+import { useSidebar } from '#/components/ui/sidebar-context.ts'
 import {
   forgetSidebarWidth,
   keepSidebarWidth,

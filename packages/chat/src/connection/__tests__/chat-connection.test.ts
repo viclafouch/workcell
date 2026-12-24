@@ -339,6 +339,7 @@ describe('the chat connection of the orchestrator', () => {
     const { isAcknowledged, handled } = await connection.receiveEvent(
       mention('long task', { ts: '400.0001' })
     )
+
     await expect
       .poll(() => {
         return recorded.calls
@@ -474,6 +475,7 @@ describe('a worker thread in the chat connection', () => {
     const { isAcknowledged, handled } = await connection.receiveClick(
       buttonClick('worker_approval_once', 'wait-1')
     )
+
     await expect
       .poll(() => {
         return worker.clicks

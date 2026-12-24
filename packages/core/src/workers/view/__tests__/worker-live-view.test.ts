@@ -208,6 +208,7 @@ describe('the live view of a worker', () => {
       inputId: `again:${worker.threadId}`,
       message: 'Say it again.'
     })
+
     await expect
       .poll(async () => {
         const view = await viewOf(restarted, worker.threadId)
@@ -215,6 +216,7 @@ describe('the live view of a worker', () => {
         return view.spentUsd
       })
       .toBeGreaterThan(before.spentUsd)
+
     const after = await viewOf(restarted, worker.threadId)
 
     expect(before.startupMs).toBeGreaterThanOrEqual(0)
@@ -242,6 +244,7 @@ describe('the live view of a worker', () => {
           return view.phase
         })
         .toBe('setup')
+
       const view = await sharedViewOf(agent, worker.threadId)
 
       expect(view.sandbox).toBeUndefined()
@@ -269,6 +272,7 @@ describe('the live view of a worker', () => {
     }
 
     const running = await startTask('Task 0')
+
     await expect
       .poll(async () => {
         const view = await sharedViewOf(agent, running.threadId)
@@ -276,7 +280,9 @@ describe('the live view of a worker', () => {
         return view.phase
       })
       .toBe('model')
+
     const queued = await startTask('Task 1')
+
     await expect
       .poll(async () => {
         const view = await sharedViewOf(agent, queued.threadId)
@@ -284,6 +290,7 @@ describe('the live view of a worker', () => {
         return view.phase
       })
       .toBe('queued')
+
     released.resolve(null)
     await Promise.all([running.firstTurn, queued.firstTurn])
   })
@@ -331,6 +338,7 @@ describe('the live view of a worker', () => {
       threadId: worker.threadId,
       metadata: { pullRequest: PULL_REQUEST }
     })
+
     await expect
       .poll(async () => {
         const view = await sharedViewOf(agent, worker.threadId)
@@ -413,6 +421,7 @@ describe('the finished tasks of the live view', () => {
         return shown.length
       })
       .toBe(1)
+
     const views = await agent.viewWorkers()
     const live = await agent.inspectWorkers()
     const answer = await askOrchestrator(agent)
@@ -427,9 +436,11 @@ describe('the finished tasks of the live view', () => {
       }
     ])
     expect(live).toStrictEqual(views)
+
     const endedAt = Temporal.Instant.fromEpochMilliseconds(
       Number(outcome?.changedAt)
     ).toString()
+
     expect(toolResultsOf(answer.events).join('')).toContain(
       `"liveCount":0,"workers":[],"finished":[{"name":"${recent.name}"`
     )
@@ -462,16 +473,19 @@ describe('the finished tasks of the live view', () => {
       outcome: { value: 'success' }
     })
     const firstEnd = await outcomeOf(agent, first.threadId)
+
     await expect
       .poll(() => {
         return Temporal.Now.instant().epochMilliseconds
       })
       .toBeGreaterThan(Number(firstEnd?.changedAt))
+
     await agent.workers.finishWorker({
       threadId: second.threadId,
       report: 'Merged.',
       outcome: { value: 'success' }
     })
+
     await expect
       .poll(async () => {
         const shown = await agent.viewWorkers()

@@ -275,6 +275,7 @@ describe('the outcome of a task that the host ends', () => {
       vi.spyOn(agent.host.sessions, 'update').mockRejectedValueOnce(
         new Error('The host stopped.')
       )
+
       await expect(agent.workers.finishWorker(finish)).rejects.toThrow(
         'The host stopped.'
       )
@@ -284,6 +285,7 @@ describe('the outcome of a task that the host ends', () => {
     await using restarted = await openWorkers(url, [], {
       originUrl: origin.url
     })
+
     await expect(restarted.workers.finishWorker(finish)).resolves.toBe(true)
 
     await expect(outcomeOf(restarted, threadId)).resolves.toMatchObject({
@@ -310,6 +312,7 @@ describe('the outcome of a task that the host ends', () => {
       vi.spyOn(agent.host.sessions, 'archive').mockRejectedValueOnce(
         new Error('The host stopped.')
       )
+
       await expect(agent.workers.finishWorker(finish)).rejects.toThrow(
         'The host stopped.'
       )

@@ -42,7 +42,7 @@ const sendFileInputSchema = z
     ({ content, path }) => {
       return (content === undefined) !== (path === undefined)
     },
-    { message: SEND_FILE_TEXT.oneSource }
+    { error: SEND_FILE_TEXT.oneSource }
   )
 
 export type ReadAgentFile = (

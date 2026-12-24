@@ -91,6 +91,7 @@ describe('the Linear delegation', () => {
     expect(activities()).toStrictEqual([
       'session-7 thought: On it: a worker takes TASK-7 as soon as a place frees.'
     ])
+
     await vi.waitFor(() => {
       expect(subjectsOf(started)).toStrictEqual([
         ['TASK-7', TEST_STARTER.id, SESSION_INPUT]

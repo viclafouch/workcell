@@ -1,4 +1,4 @@
-import * as React from 'react'
+import React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
 import { mergeProps } from '@base-ui/react/merge-props'
@@ -23,16 +23,18 @@ const attachmentVariants = cva(
   }
 )
 
-function Attachment({
+type AttachmentProps = React.ComponentProps<'div'> &
+  VariantProps<typeof attachmentVariants> & {
+    state?: 'idle' | 'uploading' | 'processing' | 'error' | 'done'
+  }
+
+const Attachment = ({
   className,
   state = 'done',
   size = 'default',
   orientation = 'horizontal',
   ...props
-}: React.ComponentProps<'div'> &
-  VariantProps<typeof attachmentVariants> & {
-    state?: 'idle' | 'uploading' | 'processing' | 'error' | 'done'
-  }) {
+}: AttachmentProps) => {
   return (
     <div
       data-slot="attachment"
@@ -61,11 +63,14 @@ const attachmentMediaVariants = cva(
   }
 )
 
-function AttachmentMedia({
+type AttachmentMediaProps = React.ComponentProps<'div'> &
+  VariantProps<typeof attachmentMediaVariants>
+
+const AttachmentMedia = ({
   className,
   variant = 'icon',
   ...props
-}: React.ComponentProps<'div'> & VariantProps<typeof attachmentMediaVariants>) {
+}: AttachmentMediaProps) => {
   return (
     <div
       data-slot="attachment-media"
@@ -76,10 +81,9 @@ function AttachmentMedia({
   )
 }
 
-function AttachmentContent({
-  className,
-  ...props
-}: React.ComponentProps<'div'>) {
+type AttachmentContentProps = React.ComponentProps<'div'>
+
+const AttachmentContent = ({ className, ...props }: AttachmentContentProps) => {
   return (
     <div
       data-slot="attachment-content"
@@ -92,10 +96,9 @@ function AttachmentContent({
   )
 }
 
-function AttachmentTitle({
-  className,
-  ...props
-}: React.ComponentProps<'span'>) {
+type AttachmentTitleProps = React.ComponentProps<'span'>
+
+const AttachmentTitle = ({ className, ...props }: AttachmentTitleProps) => {
   return (
     <span
       data-slot="attachment-title"
@@ -108,10 +111,12 @@ function AttachmentTitle({
   )
 }
 
-function AttachmentDescription({
+type AttachmentDescriptionProps = React.ComponentProps<'span'>
+
+const AttachmentDescription = ({
   className,
   ...props
-}: React.ComponentProps<'span'>) {
+}: AttachmentDescriptionProps) => {
   return (
     <span
       data-slot="attachment-description"
@@ -125,10 +130,9 @@ function AttachmentDescription({
   )
 }
 
-function AttachmentActions({
-  className,
-  ...props
-}: React.ComponentProps<'div'>) {
+type AttachmentActionsProps = React.ComponentProps<'div'>
+
+const AttachmentActions = ({ className, ...props }: AttachmentActionsProps) => {
   return (
     <div
       data-slot="attachment-actions"
@@ -141,12 +145,14 @@ function AttachmentActions({
   )
 }
 
-function AttachmentAction({
+type AttachmentActionProps = React.ComponentProps<typeof Button>
+
+const AttachmentAction = ({
   className,
   variant,
   size = 'icon-xs',
   ...props
-}: React.ComponentProps<typeof Button>) {
+}: AttachmentActionProps) => {
   return (
     <Button
       data-slot="attachment-action"
@@ -158,12 +164,14 @@ function AttachmentAction({
   )
 }
 
-function AttachmentTrigger({
+type AttachmentTriggerProps = useRender.ComponentProps<'button'>
+
+const AttachmentTrigger = ({
   className,
   render,
   type,
   ...props
-}: useRender.ComponentProps<'button'>) {
+}: AttachmentTriggerProps) => {
   return useRender({
     defaultTagName: 'button',
     props: mergeProps<'button'>(
@@ -180,7 +188,9 @@ function AttachmentTrigger({
   })
 }
 
-function AttachmentGroup({ className, ...props }: React.ComponentProps<'div'>) {
+type AttachmentGroupProps = React.ComponentProps<'div'>
+
+const AttachmentGroup = ({ className, ...props }: AttachmentGroupProps) => {
   return (
     <div
       data-slot="attachment-group"

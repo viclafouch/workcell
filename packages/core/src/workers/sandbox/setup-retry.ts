@@ -1,6 +1,6 @@
 import { addAbortListener } from 'node:events'
 import { AsyncRetryer } from '@tanstack/pacer'
-import { setupSteps, type StepLog } from './setup-steps.ts'
+import type { setupSteps, StepLog } from './setup-steps.ts'
 
 const ABANDON_AFTER_ABORT_MS = 10_000
 

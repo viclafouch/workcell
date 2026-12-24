@@ -353,11 +353,13 @@ describe('the feedback issues of GitHub', () => {
       user: TEST_STARTER
     })
     await firstSession.send('Report the refused push.', { inputId }).receipt
+
     await expect
       .poll(() => {
         return openedIssues.length
       })
       .toBe(1)
+
     await first.host.close({ recoverable: true })
     issueHold.isOn = false
 

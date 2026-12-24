@@ -1,14 +1,12 @@
-import * as React from 'react'
+import React from 'react'
 import { cn } from 'cn'
 import { Avatar as AvatarPrimitive } from '@base-ui/react/avatar'
 
-function Avatar({
-  className,
-  size = 'default',
-  ...props
-}: AvatarPrimitive.Root.Props & {
+type AvatarProps = AvatarPrimitive.Root.Props & {
   size?: 'default' | 'sm' | 'lg'
-}) {
+}
+
+const Avatar = ({ className, size = 'default', ...props }: AvatarProps) => {
   return (
     <AvatarPrimitive.Root
       data-slot="avatar"
@@ -22,7 +20,9 @@ function Avatar({
   )
 }
 
-function AvatarImage({ className, ...props }: AvatarPrimitive.Image.Props) {
+type AvatarImageProps = AvatarPrimitive.Image.Props
+
+const AvatarImage = ({ className, ...props }: AvatarImageProps) => {
   return (
     <AvatarPrimitive.Image
       data-slot="avatar-image"
@@ -35,10 +35,9 @@ function AvatarImage({ className, ...props }: AvatarPrimitive.Image.Props) {
   )
 }
 
-function AvatarFallback({
-  className,
-  ...props
-}: AvatarPrimitive.Fallback.Props) {
+type AvatarFallbackProps = AvatarPrimitive.Fallback.Props
+
+const AvatarFallback = ({ className, ...props }: AvatarFallbackProps) => {
   return (
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
@@ -51,7 +50,9 @@ function AvatarFallback({
   )
 }
 
-function AvatarBadge({ className, ...props }: React.ComponentProps<'span'>) {
+type AvatarBadgeProps = React.ComponentProps<'span'>
+
+const AvatarBadge = ({ className, ...props }: AvatarBadgeProps) => {
   return (
     <span
       data-slot="avatar-badge"
@@ -67,7 +68,9 @@ function AvatarBadge({ className, ...props }: React.ComponentProps<'span'>) {
   )
 }
 
-function AvatarGroup({ className, ...props }: React.ComponentProps<'div'>) {
+type AvatarGroupProps = React.ComponentProps<'div'>
+
+const AvatarGroup = ({ className, ...props }: AvatarGroupProps) => {
   return (
     <div
       data-slot="avatar-group"
@@ -80,10 +83,9 @@ function AvatarGroup({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-function AvatarGroupCount({
-  className,
-  ...props
-}: React.ComponentProps<'div'>) {
+type AvatarGroupCountProps = React.ComponentProps<'div'>
+
+const AvatarGroupCount = ({ className, ...props }: AvatarGroupCountProps) => {
   return (
     <div
       data-slot="avatar-group-count"

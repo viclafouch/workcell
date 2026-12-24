@@ -34,7 +34,7 @@ export default defineConfig({
   },
   plugins: [
     tailwindcss(),
-    react({ compiler: { logDiagnostics: true } }),
+    react({ compiler: { reportDiagnostics: true } }),
     viteSingleFile({ removeViteModuleLoader: true })
   ]
 })

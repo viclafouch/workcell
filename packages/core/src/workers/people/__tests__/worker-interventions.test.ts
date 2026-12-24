@@ -233,11 +233,13 @@ describe('the interventions of a person in a task', () => {
     const stop = { threadId: worker.threadId, user: TEST_STARTER }
 
     await agent.workers.stopWorker(stop)
+
     await expect
       .poll(() => {
         return view.snapshot()
       })
       .toMatchObject({ status: 'idle', pendingWaits: [] })
+
     await agent.workers.stopWorker(stop)
 
     await expect(whoAndWhatOf(agent, worker.threadId)).resolves.toStrictEqual([

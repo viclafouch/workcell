@@ -212,6 +212,7 @@ describe('the budget of a worker', () => {
       user: TEST_STARTER,
       threadId
     })
+
     await expect(session.send('Go on.')).rejects.toThrow(
       'The model fake-model has no price'
     )
@@ -278,9 +279,11 @@ describe('a worker stopped at its budget', () => {
       [bash(CHECK_THE_WORK), { text: 'All there.' }],
       { originUrl: origin.url, idleSandboxMs: 0 }
     )
+
     await expect(liveSandboxKeys()).resolves.not.toContain(
       restarted.sandboxKey(threadId)
     )
+
     await using session = await restarted.host.open(restarted.harness, {
       user: TEST_STARTER,
       threadId
@@ -322,11 +325,13 @@ describe('a worker stopped at its budget', () => {
       user: HOST_USER,
       threadId: worker.threadId
     })
+
     await expect
       .poll(() => {
         return view.snapshot()
       })
       .toMatchObject({ pendingWaits: [{ kind: 'human' }] })
+
     const wakeLines = loggedLines.slice(linesBeforeWake)
     const bashCalls = wakeLines.filter((line) => {
       return line.includes('"bash call"')
@@ -359,10 +364,12 @@ describe('a worker stopped at its budget', () => {
         user: TEST_STARTER
       })
     ).resolves.toBe(true)
+
     const view = await agent.host.observe(agent.harness, {
       user: HOST_USER,
       threadId: worker.threadId
     })
+
     await expect
       .poll(() => {
         return view.snapshot()
@@ -404,11 +411,13 @@ describe('a worker stopped at its budget', () => {
       user: HOST_USER,
       threadId: worker.threadId
     })
+
     await expect
       .poll(() => {
         return view.snapshot()
       })
       .toMatchObject({ status: 'idle', pendingWaits: [] })
+
     const answered = answeredPrompts.join('\n')
 
     expect(agent.model.state.callCount).toBe(2)
@@ -498,7 +507,9 @@ describe('the traces of a worker', () => {
       'harness.operation'
     ])
     expect(traceIds.size).toBe(1)
+
     const operation = spanNamed(spans, 'harness.operation')
+
     expect(operation.attributes).toMatchObject({
       'harness.thread_id': worker.threadId,
       'harness.operation.kind': 'chat',
@@ -565,6 +576,7 @@ describe('the traces of a worker', () => {
       spanNamed(spans, 'chat fake-model #0'),
       spanNamed(spans, 'chat fake-model #1')
     ]
+
     expect(spanTokens(run)).toBeGreaterThan(0)
 
     for (const modelCall of modelCalls) {

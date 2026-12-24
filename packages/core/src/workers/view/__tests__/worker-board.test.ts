@@ -103,11 +103,13 @@ describe('the board of the workers', () => {
     })
     const worker = await agent.workers.startWorker(TICKET_START)
     await worker.firstTurn
+
     await expect
       .poll(() => {
         return agent.board.get(worker.threadId)?.phase
       })
       .toBe('idle')
+
     const queriesBeforeTheRead = queries.count()
     const shown: WorkerView[] = []
     const subscription = agent.board.subscribeChanges(
@@ -202,6 +204,7 @@ describe('the board of the workers', () => {
       report: 'Merged.',
       outcome: { value: 'success' }
     })
+
     await expect
       .poll(() => {
         return agent.board.get(worker.threadId)?.phase
@@ -237,6 +240,7 @@ describe('the board of the workers', () => {
       { workerNames: TWO_NAMES, maxRunningTurns: 1 }
     )
     const running = await agent.workers.startWorker(TICKET_START)
+
     await expect
       .poll(() => {
         return agent.board.get(running.threadId)?.phase
@@ -254,6 +258,7 @@ describe('the board of the workers', () => {
         return agent.board.get(waiting.threadId)?.phase
       })
       .toBe('queued')
+
     released.resolve(null)
     await Promise.all([running.firstTurn, waiting.firstTurn])
   })
@@ -266,6 +271,7 @@ describe('the board of the workers', () => {
     })
     const worker = await agent.workers.startWorker(TICKET_START)
     await worker.firstTurn
+
     await expect
       .poll(() => {
         return agent.board.get(worker.threadId)?.phase

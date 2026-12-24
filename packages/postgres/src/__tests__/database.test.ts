@@ -53,6 +53,7 @@ describe('openDatabase', () => {
       'close the other connections',
       'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()'
     )
+
     await expect
       .poll(() => {
         return lines
@@ -64,6 +65,7 @@ describe('openDatabase', () => {
           message: 'The server closed an idle database connection.'
         }
       ])
+
     const rows = await database.query('read after the close', 'SELECT 1 AS one')
     await Promise.all([database.close(), admin.close()])
 
@@ -85,6 +87,7 @@ describe('openDatabase', () => {
           )
         })
         .toHaveLength(1)
+
       await admin.query(
         'close the waiting connection',
         "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND query LIKE 'SELECT pg_sleep%'"

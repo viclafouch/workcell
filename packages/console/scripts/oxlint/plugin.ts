@@ -1,4 +1,4 @@
-import { defineRule, eslintCompatPlugin, type ESTree } from '@oxlint/plugins'
+import { definePlugin, defineRule, type ESTree } from '@oxlint/plugins'
 
 const LINK_ELEMENT_NAMES = new Set(['Link', 'a'])
 
@@ -137,7 +137,7 @@ export const noCoreRuntimeImport = defineRule({
   }
 })
 
-export default eslintCompatPlugin({
+export default definePlugin({
   meta: { name: 'workcell-console' },
   rules: {
     'no-core-runtime-import': noCoreRuntimeImport,

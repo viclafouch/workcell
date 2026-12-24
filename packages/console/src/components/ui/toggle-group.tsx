@@ -1,11 +1,12 @@
 'use client'
 
-import * as React from 'react'
-import { type VariantProps } from 'class-variance-authority'
+import React from 'react'
+import type { VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
 import { Toggle as TogglePrimitive } from '@base-ui/react/toggle'
 import { ToggleGroup as ToggleGroupPrimitive } from '@base-ui/react/toggle-group'
-import { toggleVariants } from '#/components/ui/toggle.tsx'
+import { toggleVariants } from '#/components/ui/toggle-variants.ts'
+import type { StyleWithVariables } from '#/lib/css-variables.ts'
 
 const ToggleGroupContext = React.createContext<
   VariantProps<typeof toggleVariants> & {
@@ -19,7 +20,13 @@ const ToggleGroupContext = React.createContext<
   orientation: 'horizontal'
 })
 
-function ToggleGroup({
+type ToggleGroupProps = ToggleGroupPrimitive.Props &
+  VariantProps<typeof toggleVariants> & {
+    spacing?: number
+    orientation?: 'horizontal' | 'vertical'
+  }
+
+const ToggleGroup = ({
   className,
   variant,
   size,
@@ -27,11 +34,9 @@ function ToggleGroup({
   orientation = 'horizontal',
   children,
   ...props
-}: ToggleGroupPrimitive.Props &
-  VariantProps<typeof toggleVariants> & {
-    spacing?: number
-    orientation?: 'horizontal' | 'vertical'
-  }) {
+}: ToggleGroupProps) => {
+  const gapStyle: StyleWithVariables = { '--gap': spacing }
+
   return (
     <ToggleGroupPrimitive
       data-slot="toggle-group"
@@ -39,42 +44,45 @@ function ToggleGroup({
       data-size={size}
       data-spacing={spacing}
       data-orientation={orientation}
-      style={{ '--gap': spacing } as React.CSSProperties}
+      style={gapStyle}
       className={cn(
         'group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] rounded-md data-[spacing=0]:data-[variant=outline]:shadow-xs data-vertical:flex-col data-vertical:items-stretch',
         className
       )}
       {...props}
     >
-      <ToggleGroupContext.Provider
-        value={{ variant, size, spacing, orientation }}
-      >
+      <ToggleGroupContext value={{ variant, size, spacing, orientation }}>
         {children}
-      </ToggleGroupContext.Provider>
+      </ToggleGroupContext>
     </ToggleGroupPrimitive>
   )
 }
 
-function ToggleGroupItem({
+type ToggleGroupItemProps = TogglePrimitive.Props &
+  VariantProps<typeof toggleVariants>
+
+const ToggleGroupItem = ({
   className,
   children,
   variant = 'default',
   size = 'default',
   ...props
-}: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) {
-  const context = React.useContext(ToggleGroupContext)
+}: ToggleGroupItemProps) => {
+  const group = React.useContext(ToggleGroupContext)
+  const shownVariant = group.variant ?? variant
+  const shownSize = group.size ?? size
 
   return (
     <TogglePrimitive
       data-slot="toggle-group-item"
-      data-variant={context.variant || variant}
-      data-size={context.size || size}
-      data-spacing={context.spacing}
+      data-variant={shownVariant}
+      data-size={shownSize}
+      data-spacing={group.spacing}
       className={cn(
         'shrink-0 group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 group-data-[spacing=0]/toggle-group:shadow-none focus:z-10 focus-visible:z-10 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-end]:pr-1.5 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-start]:pl-1.5 group-data-horizontal/toggle-group:data-[spacing=0]:first:rounded-l-md group-data-vertical/toggle-group:data-[spacing=0]:first:rounded-t-md group-data-horizontal/toggle-group:data-[spacing=0]:last:rounded-r-md group-data-vertical/toggle-group:data-[spacing=0]:last:rounded-b-md data-[state=on]:bg-muted group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-t',
         toggleVariants({
-          variant: context.variant || variant,
-          size: context.size || size
+          variant: shownVariant,
+          size: shownSize
         }),
         className
       )}

@@ -115,7 +115,7 @@ export default defineConfig(({ command }) => {
           semicolons: false
         }
       }),
-      react({ compiler: { logDiagnostics: true } })
+      react({ compiler: { reportDiagnostics: true } })
     ]
   }
 })

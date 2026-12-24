@@ -190,9 +190,11 @@ describe('the identity of a worker', () => {
       bash(COMMIT_AND_SHOW_WHO),
       { text: 'Done.' }
     ])
+
     await expect(liveSandboxKeys()).resolves.toContain(
       restarted.sandboxKey(firstWorker.threadId)
     )
+
     await using session = await restarted.host.open(restarted.harness, {
       user: TEST_STARTER,
       threadId: firstWorker.threadId
@@ -238,6 +240,7 @@ describe('who starts a worker', () => {
         subject: 'TASK-6'
       })
     ).rejects.toThrow('colleague may not start or steer a worker.')
+
     const worker = await agent.workers.startWorker({
       repository: REPOSITORY,
       starter: TEST_STARTER,
@@ -528,6 +531,7 @@ describe('a refused finish', () => {
     })
 
     await waitForArchive(restarted, asker.threadId)
+
     expect(
       loggedLines.filter((line) => {
         return line.includes('Closed: dev already does it.')

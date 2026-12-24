@@ -23,7 +23,7 @@
   "scripts": {
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs",
     "test": "vitest run",
     "test:changed": "vitest run --changed"
   },
@@ -52,14 +52,14 @@
     "@tanstack/db": "catalog:",
     "@tanstack/store": "catalog:",
     "@types/node": "catalog:",
+    "@viclafouch/tsconfig": "catalog:",
     "@workcell/oxlint-config": "workspace:*",
     "@workcell/postgres": "workspace:*",
     "@workcell/vitest-config": "workspace:*",
     "eslint-plugin-turbo": "catalog:",
     "msw": "catalog:",
     "oxlint": "catalog:",
-    "oxlint-tsgolint": "catalog:",
-    "typescript": "catalog:",
+    "tsrs": "catalog:",
     "vitest": "catalog:",
     "zod": "catalog:"
   },

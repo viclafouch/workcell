@@ -213,9 +213,11 @@ describe('the relay of the review requests', () => {
     threadHolds(ask)
 
     await bed.deliverEvent(ask)
+
     await expect.poll(posts).toHaveLength(1)
 
     const [brief] = posts()
+
     expect(brief?.channel).toBe(REVIEW_CHANNEL)
     expect(brief?.blocks).toContain(PULL_REQUEST_URL)
     expect(brief?.blocks).toContain('review_request_approve')
@@ -250,9 +252,11 @@ describe('the relay of the review requests', () => {
     threadHolds(ask)
 
     await bed.deliverEvent(ask)
+
     await expect.poll(posts).toHaveLength(1)
 
     const [brief] = posts()
+
     expect(brief?.blocks).toContain(`<@${OWNER}> <@${REVIEWER}>`)
     expect(brief?.blocks).not.toContain('review_request_approve')
   })
@@ -263,9 +267,11 @@ describe('the relay of the review requests', () => {
     threadHolds(ask)
 
     await bed.deliverEvent(ask)
+
     await expect.poll(posts).toHaveLength(1)
 
     const [brief] = posts()
+
     expect(brief?.blocks).toContain('waits for no approval')
     expect(brief?.blocks).not.toContain('review_request_approve')
     expect(brief?.blocks).not.toContain('<@')
@@ -294,6 +300,7 @@ describe('the relay of the review requests', () => {
     threadHolds(opening, reply)
 
     await bed.deliverEvent(reply)
+
     await expect.poll(posts).toHaveLength(1)
 
     expect(bed.sorted).toStrictEqual([
@@ -423,7 +430,9 @@ describe('the approval button of a brief', () => {
     expect(bed.approvals).toStrictEqual([
       { url: PULL_REQUEST_URL, headCommit: REQUEST.headCommit }
     ])
+
     const [edit] = slackApi.writes('chat.update')
+
     expect(edit?.body.blocks).toContain(`Approved by <@${OWNER}>`)
     expect(edit?.body.blocks).not.toContain('review_request_approve')
   })

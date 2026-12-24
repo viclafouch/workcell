@@ -107,6 +107,7 @@ describe('the history of the finished tasks', () => {
     await using agent = await openWorkers(url, [{ text: 'On it.' }])
     const started = await agent.workers.startWorker(TICKET_START)
     await started.firstTurn
+
     await expect
       .poll(async () => {
         const [shown] = await agent.viewWorkers()

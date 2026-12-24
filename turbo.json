@@ -2,7 +2,7 @@
   "$schema": "https://turborepo.dev/schema.json",
   "ui": "tui",
   "agentGuidance": true,
-  "globalDependencies": [".nvmrc", "tsconfig.base.json"],
+  "globalDependencies": [".nvmrc"],
   "globalPassThroughEnv": ["CI", "DOCKER_*", "TESTCONTAINERS_*"],
   "cacheMaxAge": "7d",
   "futureFlags": {
@@ -71,7 +71,7 @@
       "inputs": [
         "*.ts",
         "scripts/**",
-        "tsconfig*.json",
+        "tsconfig.json",
         "package.json",
         "packages/*/*.ts"
       ]

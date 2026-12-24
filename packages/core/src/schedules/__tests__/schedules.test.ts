@@ -159,11 +159,13 @@ async function queriesOfOneSlot(cron: string) {
     started,
     { schedule: { ...RETRO, cron } }
   )
+
   await expect
     .poll(() => {
       return started.length
     })
     .toBeGreaterThanOrEqual(SLOTS_TO_COMPARE)
+
   const [first, second] = started
 
   return (second?.queries ?? 0) - (first?.queries ?? 0)
@@ -234,6 +236,7 @@ describe('a schedule in config', () => {
         started,
         everyTwoSeconds
       )
+
       await expect
         .poll(() => {
           return started.length
@@ -246,6 +249,7 @@ describe('a schedule in config', () => {
       await using _witness = await startScheduleHost(url, witnessed, {
         schedule: { ...WITNESS, cron: EVERY_TWO_SECONDS }
       })
+
       await expect
         .poll(() => {
           return witnessed.length
@@ -254,6 +258,7 @@ describe('a schedule in config', () => {
     }
     const downUntil = lastSlotOf(witnessed)
     await using _next = await startScheduleHost(url, started, everyTwoSeconds)
+
     await expect
       .poll(() => {
         return slotsAfter(started.slice(beforeTheStop), downUntil)
