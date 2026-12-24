@@ -7,153 +7,172 @@ importers:
     configDependencies: {}
     packageManagerDependencies:
       pnpm:
-        specifier: 12.18.0
-        version: 12.18.0
+        specifier: 12.30.1
+        version: 12.30.1
 
 packages:
 
-  '@pnpm/exe.android-arm64@12.18.0':
-    resolution: {integrity: sha512-fOF6IwgvnUKEmVedGqiAsNPfN2Ry8GvaqzSQOiF3RJFbpBfPKO/6YT54s1GjToyYinRxw9preHHPe4y2N3SzhA==}
+  '@pnpm/exe.android-arm64@12.30.1':
+    resolution: {integrity: sha512-vP//qLNR13NEMyt2k7IugSKuo0J8txrborD8n81V5TToAIprkJl59xlsgTVwWHAop5sF9PjnqPa2+Gzkrzl8/A==}
     cpu: [arm64]
     os: [android]
 
-  '@pnpm/exe.android-x64@12.18.0':
-    resolution: {integrity: sha512-6OiolnaCsB3/GcJ9XNrenbUH3zFHRJ+5QynrMUUEyThbgnnCzWxa199hpQlOmxN4rAXuYQ0IYgWFNUZxyzg31Q==}
+  '@pnpm/exe.android-x64@12.30.1':
+    resolution: {integrity: sha512-h25bPUH/RcVOcL4btwGCSmoVqlh39zMemquDYoV6qvlg7G8JPywgr4BDwZO4mbOrrbUtjQ3huRaxXFgbJhYeFg==}
     cpu: [x64]
     os: [android]
 
-  '@pnpm/exe.darwin-arm64@12.18.0':
-    resolution: {integrity: sha512-zkq+4YzVIX39ETYLyC3W7LY7MpHEU/J3nRhHl4i2yPld2Cf2+rEKRh3ejJ4AmaQ77HHJLCktY4Z3jq0fpcxFXg==}
+  '@pnpm/exe.darwin-arm64@12.30.1':
+    resolution: {integrity: sha512-rnNTOxN6qZ+RfaJ6Dzz9DYBJ+RAL5vsnpOQMhUMZEreDoi1HRQrGKTQkPSFh9heSIOpsDEULIe0pejVuWx1kBA==}
     cpu: [arm64]
     os: [darwin]
 
-  '@pnpm/exe.darwin-x64@12.18.0':
-    resolution: {integrity: sha512-qMsL9qx92unOTa6hgkfiTJv8ceZaTx0IQg7InhYDVX2ZrTECujaVEEVypnJK5m3eGUsP1KD7Y4qIgleCwfRsYw==}
+  '@pnpm/exe.darwin-x64@12.30.1':
+    resolution: {integrity: sha512-Fo0assAvE6GwhIs1T5G85y66SEpJnZlSxKMvE1FhF7HZK8SI+jP17iZZ1iBSJerhrG3sRbmXAdxPADRWVfXDzg==}
     cpu: [x64]
     os: [darwin]
 
-  '@pnpm/exe.freebsd-x64@12.18.0':
-    resolution: {integrity: sha512-/9vy/4ms52cU4MjZ5NhHd6N2d9L9W0kARf5/ff2tweAHu0VeUzs/0qp/7ZHFuddm2Wa/m0AKQoPum9AVUCqKsw==}
+  '@pnpm/exe.freebsd-x64@12.30.1':
+    resolution: {integrity: sha512-xX1uIi8cOgrqXD+FG7se+7L/cXh2rQxRxnfOEZWe1T6FF0bS46q5lfzK846UoQVsKIHtBn02hpWX8X263hulLQ==}
     cpu: [x64]
     os: [freebsd]
 
-  '@pnpm/exe.linux-arm64-musl@12.18.0':
-    resolution: {integrity: sha512-Vp+TIMPPyackVCXkOdEKH/RmAn/r07EcIyrgZYQK7VrkksqZOie0GnWIx+85mPqeFEYCRtXIZAFJ9L4ceTndDg==}
+  '@pnpm/exe.linux-arm64-musl@12.30.1':
+    resolution: {integrity: sha512-ekXoLYK9QA8SNjtjGbO88qP5o8foZOVIM/EvgaZZ2UwEKA83Ww9HWlJ4CP7fQgJnh77KoXD6T+z7xESlzmvbaQ==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@pnpm/exe.linux-arm64@12.18.0':
-    resolution: {integrity: sha512-2dpyVBCHT+FfpuQh9i+7MXAqNWYLCvD5vYr5p6Eimxoga8USLnjbUgyj72AOrO0hjc5ri3TEFP3jiyBHjkSZpQ==}
+  '@pnpm/exe.linux-arm64@12.30.1':
+    resolution: {integrity: sha512-3SiAKy6D4+Fs7jy3xNIdL1bt1Ag9DD8K5FGBhEV5ouMZXJ8XBcBEdqZrdypwoU3r58m/nd9qy9pRkaMwnapeRg==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@pnpm/exe.linux-ppc64@12.18.0':
-    resolution: {integrity: sha512-BBOOOfNJ2QwIIya3eKqOjiN4WNTszfRz7HCvw9XggcT7+ftMjNP8XJ/GfW+ltCBeUFR9d8WBVsr2m/NLjX2CZQ==}
+  '@pnpm/exe.linux-loong64@12.30.1':
+    resolution: {integrity: sha512-l3gd+nA85+MrVu/2xKQ86vUhDNQiBUhWv8oSpUAoBopdub1+W3DxQnCkmqmHLcoH8RH9qWdCxKeNFI5VOGlELw==}
+    cpu: [loong64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-ppc64@12.30.1':
+    resolution: {integrity: sha512-xU0tWYGWKV6StXo4dnbXpfkz16Pa0XFnt2FoN25TNUSEXJE81GtOIfypy0B9rM0uYHCG+h0M0pHZhSm/5AFeTw==}
     cpu: [ppc64]
     os: [linux]
     libc: [glibc]
 
-  '@pnpm/exe.linux-riscv64@12.18.0':
-    resolution: {integrity: sha512-7kMN77xSOYJX8GPSH5RbNAc5oM61LMmcSUukDDUwllnZPXm8GRPskCNsTWy8SCw01Kr1FB+5SwGNMiTdiziLNQ==}
+  '@pnpm/exe.linux-riscv64@12.30.1':
+    resolution: {integrity: sha512-V7OxFl3FBtXDrpNtPTltfBDRDqmhZyWOavQ5N8egcJPKeFSp4KFan1cXHDIG9yTJVviL1YttlX2joJPL1ZEfIw==}
     cpu: [riscv64]
     os: [linux]
     libc: [glibc]
 
-  '@pnpm/exe.linux-s390x@12.18.0':
-    resolution: {integrity: sha512-htuSCpEcmDzhKoJqXbPkvfr176dBHU0QIF5mWcRiqxRXAB/1JoYiMYotfjWpk+ztgpB9qlx4XnWlLFAf7gzc6g==}
+  '@pnpm/exe.linux-s390x@12.30.1':
+    resolution: {integrity: sha512-CXyJcKULCOWckdJGFV2zukres45JigcZo6eCY2pNNRfDqO9nvUGKCFxdigLinkINAXtfZJyvO+Zb9AEZaE4Vmw==}
     cpu: [s390x]
     os: [linux]
     libc: [glibc]
 
-  '@pnpm/exe.linux-x64-musl@12.18.0':
-    resolution: {integrity: sha512-Uj+vzfIQ62kDP10x36yHZIXVs5ohdNtiPYwn5FhCLlNScHPo0OAI+ShGDtLofiBXKE7umu71Jmjm7N8a8zVcDw==}
+  '@pnpm/exe.linux-x64-musl@12.30.1':
+    resolution: {integrity: sha512-LscuMHK2bXLBdDZFRmuNz6oNxFXtbdCxRZ4A5r0gEkhAhRa289H0addQWcWS55QrRA/scZ4sa/iFFfxqLmjwjw==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@pnpm/exe.linux-x64@12.18.0':
-    resolution: {integrity: sha512-OJ+X2wcraldCwj75pCIerWARQSRpdfj0eBTs/2ODyhfeW46ylOnjTIE/GKra6Mn6E72/gBmXS8igrUioa+F9fQ==}
+  '@pnpm/exe.linux-x64@12.30.1':
+    resolution: {integrity: sha512-WMPwIwsKex7d1yHcJt+cbaDV3cgqG26kVf3+0D4lk0UbjdPwi2OpTh2lj7XaeC9yLvcY4ymwwDaK6P+TLrP5aQ==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@pnpm/exe.win32-arm64@12.18.0':
-    resolution: {integrity: sha512-wEY6jiACGcbhhi5yD59doHqNTndS7AaujaPmtWAu1DKkHru2hy5fJ9yUGecW72Ypaw2/I3BEprfMOopap2NQtw==}
+  '@pnpm/exe.netbsd-x64@12.30.1':
+    resolution: {integrity: sha512-YAT0Yzlg6zDy11sbHtIcsgWU7NX8kkLfldk2P8s7wKoD9StrTh6QKJ4Rhzobcb83T2takEBNaw5GdnmzlqsA+g==}
+    cpu: [x64]
+    os: [netbsd]
+
+  '@pnpm/exe.win32-arm64@12.30.1':
+    resolution: {integrity: sha512-1/3NrPc+MHdlyX3G4O5bwLEduGW70XL60bEO3MROFg6mfbPoL68MewkRKFpgTQHvAjWdDhQB0Q+meGgTlee3Qg==}
     cpu: [arm64]
     os: [win32]
 
-  '@pnpm/exe.win32-x64@12.18.0':
-    resolution: {integrity: sha512-5FJkghO7RLRkQpWxeVEygW9XsmnNuxzPfXbgwFWCHsFyFhpDn/vOdL88ToQEM0Kt5igdW5s6U0/IDH8Dvkt3pg==}
+  '@pnpm/exe.win32-x64@12.30.1':
+    resolution: {integrity: sha512-Hbt0eh8yhs+cVO++47lpDbIa37CzlNEWWl+eS9UZh1BNpwdxtF33S0A905EoIbDGq+h773UYqAHBjdiHm2RE1Q==}
     cpu: [x64]
     os: [win32]
 
-  pnpm@12.18.0:
-    resolution: {integrity: sha512-nXiC1dyCFH7PxOBiqjSDTgrQKWcQoYN6ERWuASEn02txCeMhrBWYod0KZVl2gbHpmRfhLtDXSerpEYeUM2O+sw==}
+  pnpm@12.30.1:
+    resolution: {integrity: sha512-0JdxXTt7A5M0KP4GdNvOvY/rpz0IoF2eAoATiEa0rv7PVti/gJ/KDNfnNi8o4Wy1/dX82e/9W0QmnamJXUrHqQ==}
     engines: {node: '>=18'}
     hasBin: true
 
 snapshots:
 
-  '@pnpm/exe.android-arm64@12.18.0':
+  '@pnpm/exe.android-arm64@12.30.1':
     optional: true
 
-  '@pnpm/exe.android-x64@12.18.0':
+  '@pnpm/exe.android-x64@12.30.1':
     optional: true
 
-  '@pnpm/exe.darwin-arm64@12.18.0':
+  '@pnpm/exe.darwin-arm64@12.30.1':
     optional: true
 
-  '@pnpm/exe.darwin-x64@12.18.0':
+  '@pnpm/exe.darwin-x64@12.30.1':
     optional: true
 
-  '@pnpm/exe.freebsd-x64@12.18.0':
+  '@pnpm/exe.freebsd-x64@12.30.1':
     optional: true
 
-  '@pnpm/exe.linux-arm64-musl@12.18.0':
+  '@pnpm/exe.linux-arm64-musl@12.30.1':
     optional: true
 
-  '@pnpm/exe.linux-arm64@12.18.0':
+  '@pnpm/exe.linux-arm64@12.30.1':
     optional: true
 
-  '@pnpm/exe.linux-ppc64@12.18.0':
+  '@pnpm/exe.linux-loong64@12.30.1':
     optional: true
 
-  '@pnpm/exe.linux-riscv64@12.18.0':
+  '@pnpm/exe.linux-ppc64@12.30.1':
     optional: true
 
-  '@pnpm/exe.linux-s390x@12.18.0':
+  '@pnpm/exe.linux-riscv64@12.30.1':
     optional: true
 
-  '@pnpm/exe.linux-x64-musl@12.18.0':
+  '@pnpm/exe.linux-s390x@12.30.1':
     optional: true
 
-  '@pnpm/exe.linux-x64@12.18.0':
+  '@pnpm/exe.linux-x64-musl@12.30.1':
     optional: true
 
-  '@pnpm/exe.win32-arm64@12.18.0':
+  '@pnpm/exe.linux-x64@12.30.1':
     optional: true
 
-  '@pnpm/exe.win32-x64@12.18.0':
+  '@pnpm/exe.netbsd-x64@12.30.1':
     optional: true
 
-  pnpm@12.18.0:
+  '@pnpm/exe.win32-arm64@12.30.1':
+    optional: true
+
+  '@pnpm/exe.win32-x64@12.30.1':
+    optional: true
+
+  pnpm@12.30.1:
     optionalDependencies:
-      '@pnpm/exe.android-arm64': 12.18.0
-      '@pnpm/exe.android-x64': 12.18.0
-      '@pnpm/exe.darwin-arm64': 12.18.0
-      '@pnpm/exe.darwin-x64': 12.18.0
-      '@pnpm/exe.freebsd-x64': 12.18.0
-      '@pnpm/exe.linux-arm64': 12.18.0
-      '@pnpm/exe.linux-arm64-musl': 12.18.0
-      '@pnpm/exe.linux-ppc64': 12.18.0
-      '@pnpm/exe.linux-riscv64': 12.18.0
-      '@pnpm/exe.linux-s390x': 12.18.0
-      '@pnpm/exe.linux-x64': 12.18.0
-      '@pnpm/exe.linux-x64-musl': 12.18.0
-      '@pnpm/exe.win32-arm64': 12.18.0
-      '@pnpm/exe.win32-x64': 12.18.0
+      '@pnpm/exe.android-arm64': 12.30.1
+      '@pnpm/exe.android-x64': 12.30.1
+      '@pnpm/exe.darwin-arm64': 12.30.1
+      '@pnpm/exe.darwin-x64': 12.30.1
+      '@pnpm/exe.freebsd-x64': 12.30.1
+      '@pnpm/exe.linux-arm64': 12.30.1
+      '@pnpm/exe.linux-arm64-musl': 12.30.1
+      '@pnpm/exe.linux-loong64': 12.30.1
+      '@pnpm/exe.linux-ppc64': 12.30.1
+      '@pnpm/exe.linux-riscv64': 12.30.1
+      '@pnpm/exe.linux-s390x': 12.30.1
+      '@pnpm/exe.linux-x64': 12.30.1
+      '@pnpm/exe.linux-x64-musl': 12.30.1
+      '@pnpm/exe.netbsd-x64': 12.30.1
+      '@pnpm/exe.win32-arm64': 12.30.1
+      '@pnpm/exe.win32-x64': 12.30.1
 
 ---
 lockfileVersion: '9.0'
@@ -396,8 +415,8 @@ catalogs:
       specifier: ^2.12.1
       version: 2.12.2
     eslint-plugin-turbo:
-      specifier: ^2.11.11
-      version: 2.11.11
+      specifier: ^2.11.17
+      version: 2.11.17
     fallow:
       specifier: 3.58.0
       version: 3.58.0
@@ -465,8 +484,8 @@ catalogs:
       specifier: ^3.2.0
       version: 3.2.0
     turbo:
-      specifier: ^2.11.11
-      version: 2.11.11
+      specifier: ^2.11.17
+      version: 2.11.17
     tw-animate-css:
       specifier: ^1.4.0
       version: 1.4.0
@@ -492,6 +511,10 @@ catalogs:
       specifier: ^4.6.7
       version: 4.6.7
 
+overrides:
+  '@typescript-eslint/*>typescript:peer': '>=4.8.4'
+  '@tanstack/ai-*>vitest:peer': '>=4.1.10'
+
 patchedDependencies:
   '@tanstack/ai-harness@0.9.0': 83a48da77dfd22fa3e44de2d0f668b412498432551c0e31f2f794298103926be
   '@tanstack/ai-mcp@1.5.0': 0eead3186d374cae1739682599818ac7a6cbb81eb87e0123946d57b7b201b7a6
@@ -510,13 +533,13 @@ importers:
         version: 26.6.11
       '@viclafouch/oxc-config':
         specifier: 'catalog:'
-        version: 3.0.0(@tanstack/eslint-plugin-query@5.108.7(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(@tanstack/eslint-plugin-router@1.163.0(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(eslint-plugin-playwright@2.12.2(eslint@10.14.0(jiti@2.7.0)))(eslint-plugin-turbo@2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11))(oxfmt@0.78.0)(oxlint-tsgolint@7.0.2006)(oxlint@1.93.0(oxlint-tsgolint@7.0.2006))(typescript@7.0.2)
+        version: 3.0.0(@tanstack/eslint-plugin-query@5.108.7(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(@tanstack/eslint-plugin-router@1.163.0(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(eslint-plugin-playwright@2.12.2(eslint@10.14.0(jiti@2.7.0)))(eslint-plugin-turbo@2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17))(oxfmt@0.78.0)(oxlint-tsgolint@7.0.2006)(oxlint@1.93.0(oxlint-tsgolint@7.0.2006))(typescript@7.0.2)
       '@workcell/oxlint-config':
         specifier: workspace:*
         version: link:packages/oxlint-config
       eslint-plugin-turbo:
         specifier: 'catalog:'
-        version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+        version: 2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17)
       fallow:
         specifier: 'catalog:'
         version: 3.58.0
@@ -537,7 +560,7 @@ importers:
         version: 7.0.2006
       turbo:
         specifier: 'catalog:'
-        version: 2.11.11
+        version: 2.11.17
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -586,7 +609,7 @@ importers:
         version: 4.45.0(zod@4.6.7)
       eslint-plugin-turbo:
         specifier: 'catalog:'
-        version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+        version: 2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17)
       msw:
         specifier: 'catalog:'
         version: 3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
@@ -647,7 +670,7 @@ importers:
         version: 4.45.0(zod@4.6.7)
       eslint-plugin-turbo:
         specifier: 'catalog:'
-        version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+        version: 2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17)
       msw:
         specifier: 'catalog:'
         version: 3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
@@ -671,7 +694,7 @@ importers:
     dependencies:
       '@base-ui/react':
         specifier: 'catalog:'
-        version: 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 1.9.0(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/atkinson-hyperlegible-mono':
         specifier: 'catalog:'
         version: 5.3.0
@@ -792,7 +815,7 @@ importers:
         version: 19.3.0(@types/react@19.3.0)
       '@viclafouch/oxc-config':
         specifier: 'catalog:'
-        version: 3.0.0(@tanstack/eslint-plugin-query@5.108.7(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(@tanstack/eslint-plugin-router@1.163.0(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(eslint-plugin-playwright@2.12.2(eslint@10.14.0(jiti@2.7.0)))(eslint-plugin-turbo@2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11))(oxfmt@0.78.0)(oxlint-tsgolint@7.0.2006)(oxlint@1.93.0(oxlint-tsgolint@7.0.2006))(typescript@7.0.2)
+        version: 3.0.0(@tanstack/eslint-plugin-query@5.108.7(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(@tanstack/eslint-plugin-router@1.163.0(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(eslint-plugin-playwright@2.12.2(eslint@10.14.0(jiti@2.7.0)))(eslint-plugin-turbo@2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17))(oxfmt@0.78.0)(oxlint-tsgolint@7.0.2006)(oxlint@1.93.0(oxlint-tsgolint@7.0.2006))(typescript@7.0.2)
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 6.3.0(oxc-transform-react@0.156.0)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
@@ -807,7 +830,7 @@ importers:
         version: 2.12.2(eslint@10.14.0(jiti@2.7.0))
       eslint-plugin-turbo:
         specifier: 'catalog:'
-        version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+        version: 2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17)
       oxc-transform-react:
         specifier: 'catalog:'
         version: 0.156.0
@@ -919,7 +942,7 @@ importers:
         version: link:../vitest-config
       eslint-plugin-turbo:
         specifier: 'catalog:'
-        version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+        version: 2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17)
       msw:
         specifier: 'catalog:'
         version: 3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
@@ -965,7 +988,7 @@ importers:
         version: link:../vitest-config
       eslint-plugin-turbo:
         specifier: 'catalog:'
-        version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+        version: 2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17)
       oxlint:
         specifier: 'catalog:'
         version: 1.93.0(oxlint-tsgolint@7.0.2006)
@@ -1011,7 +1034,7 @@ importers:
         version: link:../vitest-config
       eslint-plugin-turbo:
         specifier: 'catalog:'
-        version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+        version: 2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17)
       oxlint:
         specifier: 'catalog:'
         version: 1.93.0(oxlint-tsgolint@7.0.2006)
@@ -1096,7 +1119,7 @@ importers:
         version: link:../vitest-config
       eslint-plugin-turbo:
         specifier: 'catalog:'
-        version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+        version: 2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17)
       msw:
         specifier: 'catalog:'
         version: 3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
@@ -1196,7 +1219,7 @@ importers:
         version: link:../vitest-config
       eslint-plugin-turbo:
         specifier: 'catalog:'
-        version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+        version: 2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17)
       msw:
         specifier: 'catalog:'
         version: 3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
@@ -1251,7 +1274,7 @@ importers:
         version: link:../vitest-config
       eslint-plugin-turbo:
         specifier: 'catalog:'
-        version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+        version: 2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17)
       msw:
         specifier: 'catalog:'
         version: 3.0.5(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
@@ -1275,7 +1298,7 @@ importers:
     dependencies:
       '@viclafouch/oxc-config':
         specifier: 'catalog:'
-        version: 3.0.0(@tanstack/eslint-plugin-query@5.108.7(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(@tanstack/eslint-plugin-router@1.163.0(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(eslint-plugin-playwright@2.12.2(eslint@10.14.0(jiti@2.7.0)))(eslint-plugin-turbo@2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11))(oxfmt@0.78.0)(oxlint-tsgolint@7.0.2006)(oxlint@1.93.0(oxlint-tsgolint@7.0.2006))(typescript@7.0.2)
+        version: 3.0.0(@tanstack/eslint-plugin-query@5.108.7(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(@tanstack/eslint-plugin-router@1.163.0(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(eslint-plugin-playwright@2.12.2(eslint@10.14.0(jiti@2.7.0)))(eslint-plugin-turbo@2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17))(oxfmt@0.78.0)(oxlint-tsgolint@7.0.2006)(oxlint@1.93.0(oxlint-tsgolint@7.0.2006))(typescript@7.0.2)
       oxlint:
         specifier: 'catalog:'
         version: 1.93.0(oxlint-tsgolint@7.0.2006)
@@ -1324,7 +1347,7 @@ importers:
         version: link:../vitest-config
       eslint-plugin-turbo:
         specifier: 'catalog:'
-        version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+        version: 2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17)
       oxlint:
         specifier: 'catalog:'
         version: 1.93.0(oxlint-tsgolint@7.0.2006)
@@ -1373,7 +1396,7 @@ importers:
         version: link:../vitest-config
       eslint-plugin-turbo:
         specifier: 'catalog:'
-        version: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+        version: 2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17)
       oxlint:
         specifier: 'catalog:'
         version: 1.93.0(oxlint-tsgolint@7.0.2006)
@@ -1602,9 +1625,6 @@ packages:
   '@chat-adapter/state-memory@4.45.0':
     resolution: {integrity: sha512-50wq0veX52i5ayyz01coPJI/XRNt/DlncGUFB0MEFqtJVg4qSRLM/W7lCKDj9TCvJeUvyLgkF4yLmmaNEuUB/w==}
     engines: {node: '>=20'}
-
-  '@date-fns/tz@1.5.0':
-    resolution: {integrity: sha512-lwYN/vDPeNRULcepoE/LO2Pgx+7/RV+S9ARfbc9lr2DtGkOD7pAiruHvbR1RX3Qyf6ja47EWJDMsNK5vK08DJg==}
 
   '@dotenvx/dotenvx@1.75.1':
     resolution: {integrity: sha512-/BITOC9dmS/edY2zQwZNicQ059O6RKabtQfyEafV0nGtfYRNHYy1DIPiYVcov40+tob9hfmBnbR963dS+EQ1DQ==}
@@ -3233,7 +3253,7 @@ packages:
     resolution: {integrity: sha512-ut7Sv4YkSCZKxMRVFaTVhLsWIyan3dkI0KCkiFiq3jbSLLMNniHqFKfgSEsps64WZ+qnfch4xKcJLUqr6qwF+w==}
     peerDependencies:
       '@tanstack/ai': ^1.10.1
-      vitest: ^4.1.10
+      vitest: '>=4.1.10'
     peerDependenciesMeta:
       vitest:
         optional: true
@@ -3255,7 +3275,7 @@ packages:
       '@tanstack/ai': ^1.15.0
       '@tanstack/ai-harness': ^0.9.0
       '@tanstack/ai-persistence': ^1.2.0
-      vitest: ^4.1.10
+      vitest: '>=4.1.10'
     peerDependenciesMeta:
       '@ngrok/ngrok':
         optional: true
@@ -3272,7 +3292,7 @@ packages:
     peerDependencies:
       '@tanstack/ai': ^1.15.0
       '@tanstack/ai-harness': ^0.9.0
-      vitest: ^4.1.10
+      vitest: '>=4.1.10'
       zod: ^3.0.0 || ^4.0.0
     peerDependenciesMeta:
       '@tanstack/ai-harness':
@@ -3558,33 +3578,33 @@ packages:
   '@ts-morph/common@0.27.0':
     resolution: {integrity: sha512-Wf29UqxWDpc+i61k3oIOzcUfQt79PIT9y/MWfAGlrkjg6lBC1hwDECLXPVJAhWjiGbfBCxZd65F/LIZF3+jeJQ==}
 
-  '@turbo/darwin-64@2.11.11':
-    resolution: {integrity: sha512-HMMeUIEAsmyIbSYn1ySvF/4gGMa0joiTMq4dQDuloIAnOpbtFT3JEiVsYnASdTWDXvplbRbZlqjU1EBeSR9G1A==}
+  '@turbo/darwin-64@2.11.17':
+    resolution: {integrity: sha512-MpAFeWLH3DSXtT/N47Ix8LceqMuFXiPc9PBkRSu7vcx+0rUcQwzWP0SOfhxeceKxcoyT15H4LTxKb8JCwtrE8Q==}
     cpu: [x64]
     os: [darwin]
 
-  '@turbo/darwin-arm64@2.11.11':
-    resolution: {integrity: sha512-+8iySNgqYWY6PZYUQzYu6zn0C04z2OEq1vQ6oMGsJ9sxN6wOpg1gzi1AJ5VKDHviWvMUjhqng51hTEQZOuiqYQ==}
+  '@turbo/darwin-arm64@2.11.17':
+    resolution: {integrity: sha512-vlLEfRblrxKhhe+V2GjogzaLK0r1KmHljcnll+ZPtfJ8Ywt9RANhey1i7P6wFgxU30My0MBW2Ud+aYiyXe0Gig==}
     cpu: [arm64]
     os: [darwin]
 
-  '@turbo/linux-64@2.11.11':
-    resolution: {integrity: sha512-uImTKFYCFKsoFxjaXeJXlMPv4uU3OIIDjyzoIwYVqOtu9LnCZ/5/fzu/WP6+G9YfwGAPRplTHkKFfcI5t97RGw==}
+  '@turbo/linux-64@2.11.17':
+    resolution: {integrity: sha512-5mMPoTqd0t/ysG/C8MwVzGtYvEd6D5X7TfUfLho7sgHwVkpo4qZCuK2xvkpA03dr54yVSDS0PDqdiR8eDylEaA==}
     cpu: [x64]
     os: [android, linux]
 
-  '@turbo/linux-arm64@2.11.11':
-    resolution: {integrity: sha512-Y7xffSVfyyYRGzNy6PLdrFL4xXN6iTuR3W0SyJvH/yd3d4defA6dansZwJpPDVnIpD8a2Qn256DwY/Qin4Ip4g==}
+  '@turbo/linux-arm64@2.11.17':
+    resolution: {integrity: sha512-Zn6KWvQHJXdhionK/dshA7AQSdu6x/vwpG2COXWJo6za3b93bHVYJnHilKbGtTuom+X1qMtmyySC2iLnKtW/Lw==}
     cpu: [arm64]
     os: [android, linux]
 
-  '@turbo/windows-64@2.11.11':
-    resolution: {integrity: sha512-e2WqNtkPGo3QDwNNwwBo89Dx3PtSJ9Wp9QuRNzn80rrRnSHB+1mfBMZTpdHjA8/G/sG9rl76TdWdpgVsimjRdg==}
+  '@turbo/windows-64@2.11.17':
+    resolution: {integrity: sha512-KMDGd+pWezbzjY8u7ThpDTUdAjMq0joj+SlfjgFCiMTf0vuQgvFE1YEd4vQydeHWYao7MZrvYIf2fJMrkA9IUw==}
     cpu: [x64]
     os: [win32]
 
-  '@turbo/windows-arm64@2.11.11':
-    resolution: {integrity: sha512-LURivfmgv34Osm8NR1gZGx4vdlux9KAgRM+FoooXNG0838ff0+akWZ76iPSke0NS2rsf7Z4Gw+YSaygzNTZuRA==}
+  '@turbo/windows-arm64@2.11.17':
+    resolution: {integrity: sha512-5/uqWt1QcGV9uMcIhAwVmr3iN4KiQNV6a16+MgXjl77Qqcg+guwerDfwvWoJ6vqEIz3oY6srD+NLbUWSNcGScQ==}
     cpu: [arm64]
     os: [win32]
 
@@ -3702,7 +3722,7 @@ packages:
     resolution: {integrity: sha512-z/mymuE+JlEeSFIv3Mo70EvgG1Zz74Hl0IDfExfXutARAP834bt+MppTD7mVAwmZO0GdxdOAi0jbTam749eH6g==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
-      typescript: '>=4.8.4 <6.1.0'
+      typescript: '>=4.8.4'
 
   '@typescript-eslint/scope-manager@8.74.0':
     resolution: {integrity: sha512-kpOdpu4CpWN5U38ox3f727DwWRBtUAVhyUJtqTBYe5gf2wYoxac7PgKP14txrxN7ICVtcjlLdzjqfRgpSnDKvQ==}
@@ -3712,7 +3732,7 @@ packages:
     resolution: {integrity: sha512-p07wAuaS6BjCYgOSXKJi4YhvTnAf7fiG37e9THcpnYaQEt2QiTTYZWKwUFNgeRiywiMudazhzgddAirZ0GgHtQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
-      typescript: '>=4.8.4 <6.1.0'
+      typescript: '>=4.8.4'
 
   '@typescript-eslint/types@8.74.0':
     resolution: {integrity: sha512-MpnMrJCVNpP1iVL8NiHkQZgQqIMBH5ewDGUPBh1pqQXwFtMFjsl1M03QcYPXmv6stCKEiF0PN7CGbU1ZbXFzEA==}
@@ -3723,7 +3743,7 @@ packages:
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       '@typescript/native': npm:typescript@>=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev
-      typescript: '>=4.8.4 <6.1.0'
+      typescript: '>=4.8.4'
     peerDependenciesMeta:
       '@typescript/native':
         optional: true
@@ -3733,7 +3753,7 @@ packages:
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
-      typescript: '>=4.8.4 <6.1.0'
+      typescript: '>=4.8.4'
 
   '@typescript-eslint/visitor-keys@8.74.0':
     resolution: {integrity: sha512-XSZmOtMUbWCBIM+2BK134FyMFxmll1mW2mPLk/PSwYQYzGIPMgJAqL929U4qXVizLv7Xq5b7r41/o7Ombuwk0g==}
@@ -4682,11 +4702,14 @@ packages:
     peerDependencies:
       eslint: '>=8.40.0'
 
-  eslint-plugin-turbo@2.11.11:
-    resolution: {integrity: sha512-r70IyxwtpLVMf3HP6gdBQNK+uhx6kRuzXTxEoi22geF+7AICdoAoqpcz6YU4apsAmV8r2ms42fBtbpcQIthIPg==}
+  eslint-plugin-turbo@2.11.17:
+    resolution: {integrity: sha512-3KBEdMcDRiv73imnoSkpXmy0Z0icrdFi0cF5WgGUiItEkoiQcYlnVWLdfwdxYxtHRRblZ07zv7PihWwPIGKiwA==}
     peerDependencies:
       eslint: '>6.6.0'
       turbo: '>2.0.0'
+    peerDependenciesMeta:
+      eslint:
+        optional: true
 
   eslint-scope@9.1.2:
     resolution: {integrity: sha512-xS90H51cKw0jltxmvmHy2Iai1LIqrfbw57b79w/J7MfvDfkIkFZ+kj6zC3BjtUwh150HsSSdxXZcsuv72miDFQ==}
@@ -6719,12 +6742,13 @@ packages:
     resolution: {integrity: sha512-axr3IdNuVIxnaK5XGEUFTu3YmAQ6lllgrvqfEoR16g/HGnYY/6We4oWENtAnzK6/LpJ2ur9PAb80RBt7/U4ugw==}
     engines: {node: '>= 6.0.0'}
 
-  turbo@2.11.11:
-    resolution: {integrity: sha512-AI4UJbUE/2cVZdoXJ4PODc8qvrjhQQX9Fa93eKGOI6Ims/w7+kUIb9T1jhlgSnZcf+gtUruci/ohSwqtNNC5Yw==}
+  turbo@2.11.17:
+    resolution: {integrity: sha512-ISA2d/v3zKaj1OCzV+KX6kAzjU44x0+1p6YrP+NYWzxm7L4CoXwxFAJhzpWEsMmTwOs8bFiV8ms8olpu8QTY0w==}
     hasBin: true
 
   tw-animate-css@1.4.0:
     resolution: {integrity: sha512-7bziOlRqH0hJx80h/3mbicLW7o8qLsH5+RaLR2t+OHM3D0JlWGODQKQ4cxbK7WlvmUxpcj6Kgu6EKqjrGFe3QQ==}
+    deprecated: Versions prior to 1.5.0 are no longer maintained. Please update to version 1.5.0+
 
   tweetnacl@0.14.5:
     resolution: {integrity: sha512-KXXFFdAbFXY4geFIwoyNK+f5Z1b7swfXABfL7HXCmoIWMKU3dmS26672A4EeQtDzLKy7SXmfBu51JolvEKwtGA==}
@@ -7311,7 +7335,7 @@ snapshots:
 
   '@balena/dockerignore@1.0.2': {}
 
-  '@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@base-ui/react@1.9.0(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@babel/runtime': 7.29.14
       '@base-ui/utils': 0.5.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -7321,7 +7345,6 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
       use-sync-external-store: 1.7.0(react@19.3.1)
     optionalDependencies:
-      '@date-fns/tz': 1.5.0
       '@types/react': 19.3.0
       date-fns: 4.4.0
 
@@ -7384,9 +7407,6 @@ snapshots:
       - supports-color
       - workflow
       - zod
-
-  '@date-fns/tz@1.5.0':
-    optional: true
 
   '@dotenvx/dotenvx@1.75.1':
     dependencies:
@@ -9180,22 +9200,22 @@ snapshots:
       minimatch: 10.2.6
       path-browserify: 1.0.1
 
-  '@turbo/darwin-64@2.11.11':
+  '@turbo/darwin-64@2.11.17':
     optional: true
 
-  '@turbo/darwin-arm64@2.11.11':
+  '@turbo/darwin-arm64@2.11.17':
     optional: true
 
-  '@turbo/linux-64@2.11.11':
+  '@turbo/linux-64@2.11.17':
     optional: true
 
-  '@turbo/linux-arm64@2.11.11':
+  '@turbo/linux-arm64@2.11.17':
     optional: true
 
-  '@turbo/windows-64@2.11.11':
+  '@turbo/windows-64@2.11.17':
     optional: true
 
-  '@turbo/windows-arm64@2.11.11':
+  '@turbo/windows-arm64@2.11.17':
     optional: true
 
   '@tybys/wasm-util@0.10.4':
@@ -9436,7 +9456,7 @@ snapshots:
 
   '@ungap/structured-clone@1.4.0': {}
 
-  '@viclafouch/oxc-config@3.0.0(@tanstack/eslint-plugin-query@5.108.7(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(@tanstack/eslint-plugin-router@1.163.0(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(eslint-plugin-playwright@2.12.2(eslint@10.14.0(jiti@2.7.0)))(eslint-plugin-turbo@2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11))(oxfmt@0.78.0)(oxlint-tsgolint@7.0.2006)(oxlint@1.93.0(oxlint-tsgolint@7.0.2006))(typescript@7.0.2)':
+  '@viclafouch/oxc-config@3.0.0(@tanstack/eslint-plugin-query@5.108.7(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(@tanstack/eslint-plugin-router@1.163.0(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2))(eslint-plugin-playwright@2.12.2(eslint@10.14.0(jiti@2.7.0)))(eslint-plugin-turbo@2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17))(oxfmt@0.78.0)(oxlint-tsgolint@7.0.2006)(oxlint@1.93.0(oxlint-tsgolint@7.0.2006))(typescript@7.0.2)':
     dependencies:
       '@oxlint/plugins': 1.93.0
       oxlint: 1.93.0(oxlint-tsgolint@7.0.2006)
@@ -9447,7 +9467,7 @@ snapshots:
       '@tanstack/eslint-plugin-query': 5.108.7(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2)
       '@tanstack/eslint-plugin-router': 1.163.0(eslint@10.14.0(jiti@2.7.0))(typescript@7.0.2)
       eslint-plugin-playwright: 2.12.2(eslint@10.14.0(jiti@2.7.0))
-      eslint-plugin-turbo: 2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11)
+      eslint-plugin-turbo: 2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17)
       oxfmt: 0.78.0
 
   '@vitejs/plugin-react@6.3.0(oxc-transform-react@0.156.0)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))':
@@ -10167,11 +10187,12 @@ snapshots:
       eslint: 10.14.0(jiti@2.7.0)
       globals: 17.14.0
 
-  eslint-plugin-turbo@2.11.11(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.11):
+  eslint-plugin-turbo@2.11.17(eslint@10.14.0(jiti@2.7.0))(turbo@2.11.17):
     dependencies:
       dotenv: 16.0.3
+      turbo: 2.11.17
+    optionalDependencies:
       eslint: 10.14.0(jiti@2.7.0)
-      turbo: 2.11.11
 
   eslint-scope@9.1.2:
     dependencies:
@@ -12373,14 +12394,14 @@ snapshots:
     dependencies:
       tslib: 1.14.1
 
-  turbo@2.11.11:
+  turbo@2.11.17:
     optionalDependencies:
-      '@turbo/darwin-64': 2.11.11
-      '@turbo/darwin-arm64': 2.11.11
-      '@turbo/linux-64': 2.11.11
-      '@turbo/linux-arm64': 2.11.11
-      '@turbo/windows-64': 2.11.11
-      '@turbo/windows-arm64': 2.11.11
+      '@turbo/darwin-64': 2.11.17
+      '@turbo/darwin-arm64': 2.11.17
+      '@turbo/linux-64': 2.11.17
+      '@turbo/linux-arm64': 2.11.17
+      '@turbo/windows-64': 2.11.17
+      '@turbo/windows-arm64': 2.11.17
 
   tw-animate-css@1.4.0: {}
 
