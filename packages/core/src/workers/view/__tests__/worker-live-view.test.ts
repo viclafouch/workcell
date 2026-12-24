@@ -21,7 +21,8 @@ import {
   openWorkerTestbed,
   outcomeOf,
   testbedHostFree,
-  type OpenedWorkers
+  type OpenedWorkers,
+  runFirstTurn
 } from '#/workers/__tests__/worker-testbed.ts'
 import {
   runningSetupStepOf,
@@ -37,6 +38,18 @@ const TWO_NAMES = ['Alpha', 'Beta']
 const PULL_REQUEST = 'https://example.com/acme/app/pull/7'
 
 const DAYS_PAST_THE_WINDOW = 8
+
+const SECOND_TICKET_START = {
+  ...TICKET_START,
+  subject: 'TASK-8',
+  inputId: 'TASK-8'
+}
+
+const SAY_DONE = {
+  starter: TEST_STARTER,
+  repository: REPOSITORY,
+  task: 'Say done.'
+}
 
 function viewOn(views: readonly WorkerView[], threadId: string) {
   const view = views.find((worker) => {
@@ -121,12 +134,19 @@ async function untilSetupRuns(agent: OpenedWorkers, threadId: string) {
     .toBe(true)
 }
 
-async function startWorkerInHeldSetup(agent: OpenedWorkers, held: HeldSetup) {
-  const worker = await agent.workers.startWorker({
-    starter: TEST_STARTER,
-    repository: REPOSITORY,
-    task: 'Say done.'
+function openWorkersInHeldSetup(
+  held: HeldSetup,
+  url: string,
+  originUrl: string
+) {
+  return openWorkers(url, [{ text: 'Done.' }], {
+    originUrl,
+    setup: [held.command]
   })
+}
+
+async function startWorkerInHeldSetup(agent: OpenedWorkers, held: HeldSetup) {
+  const worker = await agent.workers.startWorker(SAY_DONE)
 
   try {
     await untilSetupRuns(agent, worker.threadId)
@@ -155,10 +175,7 @@ describe('the live view of a worker', () => {
   it('shows the sandbox of a worker in setup, with the running step and its elapsed time', async () => {
     const url = await createMigratedDatabase()
     await using held = await holdSetup()
-    await using agent = await openWorkers(url, [{ text: 'Done.' }], {
-      originUrl: origin.url,
-      setup: [held.command]
-    })
+    await using agent = await openWorkersInHeldSetup(held, url, origin.url)
 
     const { worker, setupView } = await startWorkerInHeldSetup(agent, held)
     await worker.firstTurn
@@ -175,10 +192,7 @@ describe('the live view of a worker', () => {
   it('keeps the time from the start of a worker to its first turn once the turn starts', async () => {
     const url = await createMigratedDatabase()
     await using held = await holdSetup()
-    await using agent = await openWorkers(url, [{ text: 'Done.' }], {
-      originUrl: origin.url,
-      setup: [held.command]
-    })
+    await using agent = await openWorkersInHeldSetup(held, url, origin.url)
 
     const { worker, setupView } = await startWorkerInHeldSetup(agent, held)
     await worker.firstTurn
@@ -192,11 +206,7 @@ describe('the live view of a worker', () => {
   it('keeps the time from the start of a worker to its first turn through a host restart and the turns after it', async () => {
     const url = await createMigratedDatabase()
     const firstHost = await openWorkers(url, [{ text: 'On it.' }])
-    const worker = await firstHost.workers.startWorker({
-      starter: TEST_STARTER,
-      repository: REPOSITORY,
-      task: 'Say done.'
-    })
+    const worker = await firstHost.workers.startWorker(SAY_DONE)
     await worker.firstTurn
     const before = await viewOf(firstHost, worker.threadId)
     await firstHost.crash()
@@ -226,15 +236,8 @@ describe('the live view of a worker', () => {
   it('shows a worker in setup in the view that list_workers reads, with no sandbox in it', async () => {
     const url = await createMigratedDatabase()
     await using held = await holdSetup()
-    await using agent = await openWorkers(url, [{ text: 'Done.' }], {
-      originUrl: origin.url,
-      setup: [held.command]
-    })
-    const worker = await agent.workers.startWorker({
-      starter: TEST_STARTER,
-      repository: REPOSITORY,
-      task: 'Say done.'
-    })
+    await using agent = await openWorkersInHeldSetup(held, url, origin.url)
+    const worker = await agent.workers.startWorker(SAY_DONE)
 
     try {
       await expect
@@ -381,14 +384,8 @@ describe('the finished tasks of the live view', () => {
       ),
       { workerNames: TWO_NAMES }
     )
-    const recent = await agent.workers.startWorker(TICKET_START)
-    await recent.firstTurn
-    const older = await agent.workers.startWorker({
-      ...TICKET_START,
-      subject: 'TASK-8',
-      inputId: 'TASK-8'
-    })
-    await older.firstTurn
+    const recent = await runFirstTurn(agent, TICKET_START)
+    const older = await runFirstTurn(agent, SECOND_TICKET_START)
     await agent.workers.finishWorker({
       threadId: recent.threadId,
       report: 'Merged.',
@@ -459,14 +456,8 @@ describe('the finished tasks of the live view', () => {
       ),
       { workerNames: TWO_NAMES }
     )
-    const first = await agent.workers.startWorker(TICKET_START)
-    await first.firstTurn
-    const second = await agent.workers.startWorker({
-      ...TICKET_START,
-      subject: 'TASK-8',
-      inputId: 'TASK-8'
-    })
-    await second.firstTurn
+    const first = await runFirstTurn(agent, TICKET_START)
+    const second = await runFirstTurn(agent, SECOND_TICKET_START)
     await agent.workers.finishWorker({
       threadId: first.threadId,
       report: 'Merged.',
@@ -523,15 +514,8 @@ describe('the setup steps of a worker', () => {
   it('keeps each step of a setup in the plugin state of its thread, each done one with its end and the running one with its start', async () => {
     const url = await createMigratedDatabase()
     await using held = await holdSetup()
-    await using agent = await openWorkers(url, [{ text: 'Done.' }], {
-      originUrl: origin.url,
-      setup: [held.command]
-    })
-    const worker = await agent.workers.startWorker({
-      starter: TEST_STARTER,
-      repository: REPOSITORY,
-      task: 'Say done.'
-    })
+    await using agent = await openWorkersInHeldSetup(held, url, origin.url)
+    const worker = await agent.workers.startWorker(SAY_DONE)
 
     await untilSetupRuns(agent, worker.threadId)
     const midSetup = await setupStateOf(agent, worker.threadId)
@@ -563,25 +547,15 @@ describe('the setup steps of a worker', () => {
   it('keeps each step of a setup with its start time through a host restart', async () => {
     const url = await createMigratedDatabase()
     await using held = await holdSetup()
-    const firstHost = await openWorkers(url, [{ text: 'Done.' }], {
-      originUrl: origin.url,
-      setup: [held.command]
-    })
-    const worker = await firstHost.workers.startWorker({
-      starter: TEST_STARTER,
-      repository: REPOSITORY,
-      task: 'Say done.'
-    })
+    const firstHost = await openWorkersInHeldSetup(held, url, origin.url)
+    const worker = await firstHost.workers.startWorker(SAY_DONE)
     await untilSetupRuns(firstHost, worker.threadId)
     const beforeRestart = startsOf(
       await setupStateOf(firstHost, worker.threadId)
     )
     await firstHost.crash()
 
-    await using restarted = await openWorkers(url, [{ text: 'Done.' }], {
-      originUrl: origin.url,
-      setup: [held.command]
-    })
+    await using restarted = await openWorkersInHeldSetup(held, url, origin.url)
     const afterRestart = startsOf(
       await setupStateOf(restarted, worker.threadId)
     )

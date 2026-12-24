@@ -1,6 +1,7 @@
 import { RuleTester } from 'oxlint/plugins-dev'
 import { describe, it } from 'vitest'
-import { noCoreRuntimeImport, noLinkAsButton } from '../plugin.ts'
+import { noCoreRuntimeImport } from '../no-core-runtime-import.ts'
+import { noLinkAsButton } from '../no-link-as-button.ts'
 
 // oxlint-disable-next-line typescript/strict-void-return -- the oxlint RuleTester docs assign the vitest describe as is
 RuleTester.describe = describe

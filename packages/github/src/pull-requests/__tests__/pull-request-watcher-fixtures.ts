@@ -605,3 +605,21 @@ export function inputIdsAndDeliveries(wakes: WakeWorkerParams[]) {
     return [inputId, delivery]
   })
 }
+
+export function failACheckThatAPersonClears() {
+  githubFake.pullRequests = [
+    {
+      repository: REPOSITORY,
+      branch: WORKER.branch,
+      pullRequest: openPullRequest({
+        ...checks('FAILURE'),
+        statusCheckRollup: rollup('FAILURE', 1)
+      })
+    }
+  ]
+  githubFake.workflowRuns = workflowRuns({
+    workflow: 'risk',
+    conclusion: 'failure',
+    jobs: [{ name: 'Validate risk', conclusion: 'failure' }]
+  })
+}

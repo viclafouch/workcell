@@ -1,19 +1,7 @@
 import React from 'react'
+import { createMediaQuery } from '#/lib/media-query.ts'
 
-const MOBILE_QUERY = '(width < 768px)'
-
-const subscribe = (onChange: () => void) => {
-  const mediaQuery = window.matchMedia(MOBILE_QUERY)
-  mediaQuery.addEventListener('change', onChange)
-
-  return () => {
-    mediaQuery.removeEventListener('change', onChange)
-  }
-}
-
-const readIsMobile = () => {
-  return window.matchMedia(MOBILE_QUERY).matches
-}
+const MOBILE = createMediaQuery('(width < 768px)')
 
 const readIsMobileOnServer = () => {
   return false
@@ -21,8 +9,8 @@ const readIsMobileOnServer = () => {
 
 export const useIsMobile = () => {
   return React.useSyncExternalStore(
-    subscribe,
-    readIsMobile,
+    MOBILE.subscribe,
+    MOBILE.matches,
     readIsMobileOnServer
   )
 }

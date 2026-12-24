@@ -44,6 +44,14 @@ function answeringOnRelease(connect: () => Transport) {
   }
 }
 
+function recordMessagesIn(messages: string[]): FakeResponseStep {
+  return ({ request }) => {
+    messages.push(JSON.stringify(request.messages))
+
+    return { text: 'On it.' }
+  }
+}
+
 describe('a worker on an entry skill of a skills server', () => {
   beforeAll(() => {
     return openWorkerTestbed()
@@ -55,13 +63,7 @@ describe('a worker on an entry skill of a skills server', () => {
     const url = await createMigratedDatabase()
     await using agent = await openWorkers(
       url,
-      [
-        ({ request }) => {
-          firstMessages.push(JSON.stringify(request.messages))
-
-          return { text: 'On it.' }
-        }
-      ],
+      [recordMessagesIn(firstMessages)],
       { skillServers: [{ prefix: 'team', server: server.connect }] }
     )
 
@@ -85,13 +87,7 @@ describe('a worker on an entry skill of a skills server', () => {
     const url = await createMigratedDatabase()
     await using agent = await openWorkers(
       url,
-      [
-        ({ request }) => {
-          firstMessages.push(JSON.stringify(request.messages))
-
-          return { text: 'On it.' }
-        }
-      ],
+      [recordMessagesIn(firstMessages)],
       { skillServers: [{ prefix: 'team', server: slowServer.connect }] }
     )
 
@@ -115,11 +111,7 @@ describe('a worker on an entry skill of a skills server', () => {
 
   it('keeps the task of that skill across a host crash, and runs the skill once', async () => {
     const firstMessages: string[] = []
-    const record: FakeResponseStep = ({ request }) => {
-      firstMessages.push(JSON.stringify(request.messages))
-
-      return { text: 'On it.' }
-    }
+    const record = recordMessagesIn(firstMessages)
     const server = await startSkillServer({ files: OPS_SKILL_FILES })
     const skillServers = [{ prefix: 'team', server: server.connect }]
     const task = {

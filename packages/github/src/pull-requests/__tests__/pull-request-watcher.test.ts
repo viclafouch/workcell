@@ -19,7 +19,8 @@ import {
   inputIdsAndDeliveries,
   EARLIER,
   LATER,
-  lastCommitAt
+  lastCommitAt,
+  failACheckThatAPersonClears
 } from './pull-request-watcher-fixtures.ts'
 
 function redOn(headRefOid: string) {
@@ -634,21 +635,7 @@ describe('the red checks of a pull request', () => {
   })
 
   it('posts a line for a failed check that a person clears, and wakes no worker', async () => {
-    githubFake.pullRequests = [
-      {
-        repository: REPOSITORY,
-        branch: WORKER.branch,
-        pullRequest: openPullRequest({
-          ...checks('FAILURE'),
-          statusCheckRollup: rollup('FAILURE', 1)
-        })
-      }
-    ]
-    githubFake.workflowRuns = workflowRuns({
-      workflow: 'risk',
-      conclusion: 'failure',
-      jobs: [{ name: 'Validate risk', conclusion: 'failure' }]
-    })
+    failACheckThatAPersonClears()
     const { watcher, wakes, posts } = openWatcher()
 
     await pollTwice(watcher)

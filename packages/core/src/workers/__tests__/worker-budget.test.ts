@@ -1,10 +1,13 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { definePlugin } from '@tanstack/ai-harness'
-import { fakeText } from '@tanstack/ai/testing'
+import {
+  fakeText,
+  type FakeResponseStep,
+  type FakeTextAdapter
+} from '@tanstack/ai/testing'
 import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { EntrySkillLimits } from '#/budget/limits.ts'
 import { createModelPricing } from '#/budget/pricing.ts'
-import { HOST_USER } from '#/host/access.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
   bash,
@@ -37,8 +40,29 @@ import {
   outcomeOf,
   runWorkerThenStop,
   testbedHostFree,
-  waitForArchive
+  waitForArchive,
+  runFirstTurn,
+  openBypassSession,
+  observeWorker
 } from './worker-testbed.ts'
+
+type OpenTracedWorkersOptions = {
+  model?: FakeTextAdapter<string>
+  responses?: FakeResponseStep[]
+}
+
+async function openTracedWorkers(
+  url: string,
+  {
+    model,
+    responses = [bash('git init --quiet'), { text: 'Done.' }]
+  }: OpenTracedWorkersOptions = {}
+) {
+  const { observability, finishedSpans } = recordSpans()
+  const agent = await openWorkers(url, responses, { observability, model })
+
+  return Object.assign(agent, { finishedSpans })
+}
 
 describe('the budget of a worker', () => {
   beforeAll(() => {
@@ -76,10 +100,7 @@ describe('the budget of a worker', () => {
       entrySkill: ENTRY_SKILL
     })
     await worker.firstTurn
-    const view = await agent.host.observe(agent.harness, {
-      user: HOST_USER,
-      threadId: worker.threadId
-    })
+    const view = await observeWorker(agent, worker.threadId)
 
     expect(agent.model.state.callCount).toBe(1)
     await expect(view.snapshot()).resolves.toMatchObject({
@@ -102,12 +123,10 @@ describe('the budget of a worker', () => {
       ],
       { limits: SPENT_AFTER_ONE_CALL }
     )
-    const worker = await agent.workers.startWorker({
+    const worker = await runFirstTurn(agent, {
       repository: REPOSITORY,
-      starter: TEST_STARTER,
       task: 'Start a repository.'
     })
-    await worker.firstTurn
     const session = await agent.host.open(agent.harness, {
       user: TEST_STARTER,
       threadId: worker.threadId
@@ -256,17 +275,11 @@ describe('a worker stopped at its budget', () => {
         [{ text: 'On it.' }, bash(WORK_ON_A_BRANCH)],
         { originUrl: origin.url, limits: SPENT_AFTER_TWO_CALLS }
       )
-      const worker = await agent.workers.startWorker({
+      const worker = await runFirstTurn(agent, {
         repository: REPOSITORY,
-        starter: TEST_STARTER,
         task: 'Work on a branch.'
       })
-      await worker.firstTurn
-      await using session = await agent.host.open(agent.harness, {
-        user: TEST_STARTER,
-        threadId: worker.threadId
-      })
-      await session.setPluginSetting({ key: 'mode', value: 'bypass' })
+      await using session = await openBypassSession(agent, worker.threadId)
       await session.send('Change the files.')
 
       expect(session.snapshot().pendingWaits).toMatchObject([{ kind: 'human' }])
@@ -321,10 +334,7 @@ describe('a worker stopped at its budget', () => {
       message: 'Check it again.',
       delivery: 'followUp'
     })
-    const view = await agent.host.observe(agent.harness, {
-      user: HOST_USER,
-      threadId: worker.threadId
-    })
+    const view = await observeWorker(agent, worker.threadId)
 
     await expect
       .poll(() => {
@@ -351,12 +361,10 @@ describe('a worker stopped at its budget', () => {
       [bash('git init --quiet'), { text: 'Done.' }],
       { limits: SPENT_AFTER_ONE_CALL }
     )
-    const worker = await agent.workers.startWorker({
+    const worker = await runFirstTurn(agent, {
       repository: REPOSITORY,
-      starter: TEST_STARTER,
       task: 'Start a repository.'
     })
-    await worker.firstTurn
 
     await expect(
       agent.workers.stopWorker({
@@ -365,10 +373,7 @@ describe('a worker stopped at its budget', () => {
       })
     ).resolves.toBe(true)
 
-    const view = await agent.host.observe(agent.harness, {
-      user: HOST_USER,
-      threadId: worker.threadId
-    })
+    const view = await observeWorker(agent, worker.threadId)
 
     await expect
       .poll(() => {
@@ -394,12 +399,10 @@ describe('a worker stopped at its budget', () => {
       ],
       { limits: SPENT_AFTER_ONE_CALL }
     )
-    const worker = await agent.workers.startWorker({
+    const worker = await runFirstTurn(agent, {
       repository: REPOSITORY,
-      starter: TEST_STARTER,
       task: 'Start a repository.'
     })
-    await worker.firstTurn
 
     await agent.workers.messageWorker({
       threadId: worker.threadId,
@@ -407,10 +410,7 @@ describe('a worker stopped at its budget', () => {
       inputId: 'slack:answer',
       message: 'non, on verra demain'
     })
-    const view = await agent.host.observe(agent.harness, {
-      user: HOST_USER,
-      threadId: worker.threadId
-    })
+    const view = await observeWorker(agent, worker.threadId)
 
     await expect
       .poll(() => {
@@ -444,12 +444,10 @@ describe('a worker stopped at its budget', () => {
       ],
       { limits: SPENT_AFTER_ONE_CALL }
     )
-    const worker = await agent.workers.startWorker({
+    const worker = await runFirstTurn(agent, {
       repository: REPOSITORY,
-      starter: TEST_STARTER,
       task: 'Start a repository.'
     })
-    await worker.firstTurn
 
     await agent.workers.messageWorker({
       threadId: worker.threadId,
@@ -474,16 +472,10 @@ describe('the traces of a worker', () => {
 
   it('traces its turn as one harness operation and one chat trace joined by its run, with a span per model call and per tool call, each tagged with its name and its task', async () => {
     const url = await createMigratedDatabase()
-    const { observability, finishedSpans } = recordSpans()
-    await using agent = await openWorkers(
-      url,
-      [bash('git init --quiet'), { text: 'Done.' }],
-      { observability }
-    )
+    await using agent = await openTracedWorkers(url)
 
-    const worker = await agent.workers.startWorker(TICKET_START)
-    await worker.firstTurn
-    const spans = finishedSpans()
+    const worker = await runFirstTurn(agent, TICKET_START)
+    const spans = agent.finishedSpans()
     const chatSpans = spans.filter(({ name }) => {
       return name !== 'harness.operation'
     })
@@ -530,14 +522,8 @@ describe('the traces of a worker', () => {
 
   it('traces the outcome of its task, with its cause, its cost and its task, when the host ends it after its last turn', async () => {
     const url = await createMigratedDatabase()
-    const { observability, finishedSpans } = recordSpans()
-    await using agent = await openWorkers(
-      url,
-      [bash('git init --quiet'), { text: 'Done.' }],
-      { observability }
-    )
-    const worker = await agent.workers.startWorker(TICKET_START)
-    await worker.firstTurn
+    await using agent = await openTracedWorkers(url)
+    const worker = await runFirstTurn(agent, TICKET_START)
 
     await agent.workers.finishWorker({
       threadId: worker.threadId,
@@ -547,7 +533,7 @@ describe('the traces of a worker', () => {
     const outcome = await outcomeOf(agent, worker.threadId)
 
     expect(
-      spanNamed(finishedSpans(), 'workcell.task.outcome').attributes
+      spanNamed(agent.finishedSpans(), 'workcell.task.outcome').attributes
     ).toStrictEqual({
       'gen_ai.conversation.id': worker.threadId,
       'gen_ai.agent.name': 'Alpha',
@@ -561,16 +547,10 @@ describe('the traces of a worker', () => {
 
   it('carries the tokens and the cost of its run, priced from the table when the provider reports no cost', async () => {
     const url = await createMigratedDatabase()
-    const { observability, finishedSpans } = recordSpans()
-    await using agent = await openWorkers(
-      url,
-      [bash('git init --quiet'), { text: 'Done.' }],
-      { observability }
-    )
+    await using agent = await openTracedWorkers(url)
 
-    const worker = await agent.workers.startWorker(TICKET_START)
-    await worker.firstTurn
-    const spans = finishedSpans()
+    await runFirstTurn(agent, TICKET_START)
+    const spans = agent.finishedSpans()
     const run = spanNamed(spans, 'chat fake-model')
     const modelCalls = [
       spanNamed(spans, 'chat fake-model #0'),
@@ -594,16 +574,12 @@ describe('the traces of a worker', () => {
 
   it('keeps the cost that the provider reports', async () => {
     const url = await createMigratedDatabase()
-    const { observability, finishedSpans } = recordSpans()
-    await using agent = await openWorkers(
-      url,
-      [bash('git init --quiet'), { text: 'Done.' }],
-      { observability, model: new ProviderCostFake('fake-model', {}) }
-    )
+    await using agent = await openTracedWorkers(url, {
+      model: new ProviderCostFake('fake-model', {})
+    })
 
-    const worker = await agent.workers.startWorker(TICKET_START)
-    await worker.firstTurn
-    const spans = finishedSpans()
+    await runFirstTurn(agent, TICKET_START)
+    const spans = agent.finishedSpans()
 
     expect(spanCost(spanNamed(spans, 'chat fake-model #0'))).toBe(
       PROVIDER_COST_USD
@@ -615,22 +591,18 @@ describe('the traces of a worker', () => {
 
   it('puts no prompt, no answer, no tool input and no secret on a span', async () => {
     const url = await createMigratedDatabase()
-    const { observability, finishedSpans } = recordSpans()
-    await using agent = await openWorkers(
-      url,
-      [{ text: 'On it.' }, bash('env'), { text: 'The environment is set.' }],
-      { observability }
-    )
-    const worker = await agent.workers.startWorker(TICKET_START)
-    await worker.firstTurn
-    await using session = await agent.host.open(agent.harness, {
-      user: TEST_STARTER,
-      threadId: worker.threadId
+    await using agent = await openTracedWorkers(url, {
+      responses: [
+        { text: 'On it.' },
+        bash('env'),
+        { text: 'The environment is set.' }
+      ]
     })
-    await session.setPluginSetting({ key: 'mode', value: 'bypass' })
+    const worker = await runFirstTurn(agent, TICKET_START)
+    await using session = await openBypassSession(agent, worker.threadId)
 
     await session.send('Print the environment.')
-    const spans = finishedSpans()
+    const spans = agent.finishedSpans()
     const traced = JSON.stringify(
       spans.map(({ name, attributes, events, links, status }) => {
         return { name, attributes, events, links, status }

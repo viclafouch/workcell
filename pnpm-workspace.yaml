@@ -71,6 +71,7 @@ catalog:
     '@types/pg': ^8.23.1
     '@types/react': ^19.3.0
     '@types/react-dom': ^19.3.0
+    '@viclafouch/fallow-config': ^1.0.1
     '@viclafouch/oxc-config': ^4.0.0
     '@viclafouch/tsconfig': ^1.0.0
     '@vitejs/plugin-react': ^6.3.0
@@ -84,7 +85,7 @@ catalog:
     dockerode: 5.0.1
     eslint-plugin-playwright: ^2.12.1
     eslint-plugin-turbo: ^2.11.17
-    fallow: 3.58.0
+    fallow: ~4.0.0
     lefthook: ^2.3.3
     lucide-react: ^1.63.0
     msw: ^3.0.4
@@ -127,17 +128,17 @@ trustPolicyExclude:
 minimumReleaseAgeStrict: true
 minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
-  - '@fallow-cli/darwin-arm64@3.58.0'
-  - '@fallow-cli/darwin-x64@3.58.0'
-  - '@fallow-cli/linux-arm64-gnu@3.58.0'
-  - '@fallow-cli/linux-arm64-musl@3.58.0'
-  - '@fallow-cli/linux-x64-gnu@3.58.0'
-  - '@fallow-cli/linux-x64-musl@3.58.0'
-  - '@fallow-cli/win32-arm64-msvc@3.58.0'
-  - '@fallow-cli/win32-x64-msvc@3.58.0'
+  - '@fallow-cli/darwin-arm64@4.0.0'
+  - '@fallow-cli/darwin-x64@4.0.0'
+  - '@fallow-cli/linux-arm64-gnu@4.0.0'
+  - '@fallow-cli/linux-arm64-musl@4.0.0'
+  - '@fallow-cli/linux-x64-gnu@4.0.0'
+  - '@fallow-cli/linux-x64-musl@4.0.0'
+  - '@fallow-cli/win32-arm64-msvc@4.0.0'
+  - '@fallow-cli/win32-x64-msvc@4.0.0'
   - '@modelcontextprotocol/ext-apps@2.2.0'
   - '@viclafouch/*'
-  - 'fallow@3.58.0'
+  - 'fallow@4.0.0'
 
 allowBuilds:
   cpu-features: false

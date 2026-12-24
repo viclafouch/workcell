@@ -30,18 +30,6 @@ export const COLLEAGUE_TOKEN: McpToken = {
 
 export const MCP_TOKENS = [STARTER_TOKEN, COLLEAGUE_TOKEN]
 
-type ToolResultParams = { content: unknown }
-
-export function textOf({ content }: ToolResultParams) {
-  return z
-    .array(z.object({ text: z.string() }).partial())
-    .parse(content)
-    .map(({ text }) => {
-      return text ?? ''
-    })
-    .join('\n')
-}
-
 type ServedMcp = {
   openMcpServer: (
     options?: OpenMcpServerOptions
@@ -176,7 +164,7 @@ export async function taskStatusOf(call: WireCall, taskId: string) {
   return task.status
 }
 
-export async function openWaitIdOf(call: WireCall, taskId: string) {
+async function openWaitIdOf(call: WireCall, taskId: string) {
   const task = InputRequiredTaskV2Schema.parse(await readTask(call, taskId))
   const [waitId] = Object.keys(task.inputRequests)
 

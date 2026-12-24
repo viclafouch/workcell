@@ -30,7 +30,8 @@ import {
   askOrchestrator,
   openWorkers,
   openWorkerTestbed,
-  ORCHESTRATOR_THREAD
+  ORCHESTRATOR_THREAD,
+  type OpenedWorkers
 } from '#/workers/__tests__/worker-testbed.ts'
 
 const PUBLISH_TOOL = 'publish_note'
@@ -60,6 +61,16 @@ const starterOnlyPublish = definePlugin({
     }
   }
 })
+
+async function waitingInputsOf(agent: OpenedWorkers) {
+  const view = await agent.host.observe(agent.orchestrator.harness, {
+    user: HOST_USER,
+    threadId: ORCHESTRATOR_THREAD
+  })
+  const { waitingInputs = [] } = await view.snapshot()
+
+  return waitingInputs
+}
 
 function recordSystemPrompts(systemPrompts: string[]): FakeResponseStep {
   return ({ request }) => {
@@ -247,14 +258,8 @@ describe('the orchestrator', () => {
     })
 
     await expect
-      .poll(async () => {
-        const view = await agent.host.observe(agent.orchestrator.harness, {
-          user: HOST_USER,
-          threadId: 'slack/CTEST/1.0001'
-        })
-        const { waitingInputs = [] } = await view.snapshot()
-
-        return waitingInputs
+      .poll(() => {
+        return waitingInputsOf(agent)
       })
       .toHaveLength(1)
 
@@ -556,14 +561,8 @@ describe('who the orchestrator works for', () => {
     })
 
     await expect
-      .poll(async () => {
-        const view = await agent.host.observe(agent.orchestrator.harness, {
-          user: HOST_USER,
-          threadId: 'slack/CTEST/1.0001'
-        })
-        const { waitingInputs = [] } = await view.snapshot()
-
-        return waitingInputs
+      .poll(() => {
+        return waitingInputsOf(agent)
       })
       .toHaveLength(1)
 

@@ -1,24 +1,16 @@
 import React from 'react'
+import { createMediaQuery } from '#/lib/media-query.ts'
 
-const WIDE_SCREEN_QUERY = '(width >= 64rem)'
-
-const subscribe = (onChange: () => void) => {
-  const mediaQuery = window.matchMedia(WIDE_SCREEN_QUERY)
-  mediaQuery.addEventListener('change', onChange)
-
-  return () => {
-    mediaQuery.removeEventListener('change', onChange)
-  }
-}
-
-const readIsWide = () => {
-  return window.matchMedia(WIDE_SCREEN_QUERY).matches
-}
+const WIDE_SCREEN = createMediaQuery('(width >= 64rem)')
 
 const readIsWideOnServer = () => {
   return true
 }
 
 export const useIsWideScreen = () => {
-  return React.useSyncExternalStore(subscribe, readIsWide, readIsWideOnServer)
+  return React.useSyncExternalStore(
+    WIDE_SCREEN.subscribe,
+    WIDE_SCREEN.matches,
+    readIsWideOnServer
+  )
 }

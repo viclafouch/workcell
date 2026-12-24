@@ -1,12 +1,12 @@
 import { randomUUIDv7 } from 'node:crypto'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { IntakeWorkers } from '@workcell/core'
+import { openIntakeWorkers } from '@workcell/core/testing'
 import {
   fakeGithub,
   network,
   openIntake,
-  resetFakeGithub,
-  workersWithCapacity
+  resetFakeGithub
 } from '#/issues/__tests__/fake-github-issues.ts'
 import { githubDelivery, openGithubBridge } from './github-deliveries.ts'
 
@@ -45,7 +45,7 @@ describe('the GitHub bridge', () => {
 
   it('starts the worker of an issue a starter labels, once, when GitHub sends the same delivery again', async () => {
     fakeGithub.issues = [{ repository: 'acme/app', number: ISSUE }]
-    const { workers, started } = workersWithCapacity()
+    const { workers, started } = openIntakeWorkers()
     await using bridge = openBridge(workers)
     const deliveryId = randomUUIDv7()
 
@@ -74,7 +74,7 @@ describe('the GitHub bridge', () => {
 
   it('refuses and logs a delivery with a bad signature, and starts nothing', async () => {
     fakeGithub.issues = [{ repository: 'acme/app', number: ISSUE }]
-    const { workers, started } = workersWithCapacity()
+    const { workers, started } = openIntakeWorkers()
     await using bridge = openBridge(workers)
 
     const refused = await bridge.route.fetch(
@@ -95,7 +95,7 @@ describe('the GitHub bridge', () => {
 
   it('takes nothing from a label other than the ready label, from a repository outside the project, or from a ping', async () => {
     fakeGithub.issues = [{ repository: 'acme/app', number: ISSUE }]
-    const { workers, started } = workersWithCapacity()
+    const { workers, started } = openIntakeWorkers()
     await using bridge = openBridge(workers)
 
     const answers = await Promise.all([

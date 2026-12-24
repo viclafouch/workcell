@@ -1,10 +1,14 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
 import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { HOST_USER } from '#/host/access.ts'
 import { FILES_ANSWER } from '#/prompts/worker.ts'
 import { destroySandboxesUnder } from '#/testing/sandboxes-under-keys.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
+import {
+  mergedFinish,
+  openWorkersThatStopAt
+} from '#/workers/__tests__/merged-finish.ts'
 import {
   ASK_DRAFT_OR_READY,
   bash,
@@ -30,8 +34,25 @@ import {
   runWorkerThenStop,
   tellToStop,
   testbedHostFree,
-  workOnABranch
+  workOnABranch,
+  runFirstTurn,
+  openBypassSession,
+  observeWorker,
+  type OpenedWorkers
 } from '#/workers/__tests__/worker-testbed.ts'
+
+async function messagesSaying(
+  agent: OpenedWorkers,
+  threadId: string,
+  message: string
+) {
+  const view = await observeWorker(agent, threadId)
+  const transcript = await view.transcript()
+
+  return transcript.filter(({ content }) => {
+    return content === message
+  })
+}
 
 describe('the end of a worker from the host', () => {
   let origin: Awaited<ReturnType<typeof createOrigin>>
@@ -55,17 +76,11 @@ describe('the end of a worker from the host', () => {
       [{ text: 'On it.' }, bash(WORK_ON_A_BRANCH), { text: 'Changed.' }],
       { originUrl: origin.url }
     )
-    const { threadId, firstTurn } = await agent.workers.startWorker({
+    const { threadId } = await runFirstTurn(agent, {
       repository: REPOSITORY,
-      starter: TEST_STARTER,
       task: 'Work on a branch.'
     })
-    await firstTurn
-    await using session = await agent.host.open(agent.harness, {
-      user: TEST_STARTER,
-      threadId
-    })
-    await session.setPluginSetting({ key: 'mode', value: 'bypass' })
+    await using session = await openBypassSession(agent, threadId)
     await session.send('Change the files.')
     const modelCalls = agent.model.state.callCount
 
@@ -98,19 +113,13 @@ describe('the end of a worker from the host', () => {
   it('ends once, after a host restart, a worker whose end stopped before its archive', async () => {
     const url = await createMigratedDatabase()
     const { threadId } = await workOnABranch(url, origin.url)
-    const finish = {
-      threadId,
-      report: 'Merged.',
-      outcome: { value: 'success' as const }
-    }
+    const finish = mergedFinish(threadId)
 
     {
-      await using agent = await openWorkers(url, [], {
+      await using agent = await openWorkersThatStopAt('archive', {
+        url,
         originUrl: origin.url
       })
-      vi.spyOn(agent.host.sessions, 'archive').mockRejectedValueOnce(
-        new Error('The host stopped.')
-      )
 
       await expect(agent.workers.finishWorker(finish)).rejects.toThrow(
         'The host stopped.'
@@ -155,11 +164,7 @@ describe('the end of a worker from the host', () => {
       starter: TEST_STARTER,
       task: 'Run the long checks.'
     })
-    const finish = {
-      threadId: worker.threadId,
-      report: 'Merged.',
-      outcome: { value: 'success' as const }
-    }
+    const finish = mergedFinish(worker.threadId)
 
     await expect
       .poll(() => {
@@ -205,17 +210,11 @@ describe('a host stop', () => {
       [{ text: 'On it.' }, bash(WORK_ON_A_BRANCH), holdUntilStopped(turnCut)],
       { originUrl: origin.url }
     )
-    const worker = await agent.workers.startWorker({
+    const worker = await runFirstTurn(agent, {
       repository: REPOSITORY,
-      starter: TEST_STARTER,
       task: 'Work on a branch.'
     })
-    await worker.firstTurn
-    const session = await agent.host.open(agent.harness, {
-      user: TEST_STARTER,
-      threadId: worker.threadId
-    })
-    await session.setPluginSetting({ key: 'mode', value: 'bypass' })
+    const session = await openBypassSession(agent, worker.threadId)
     const cutTurn = Promise.resolve(session.send('Change the files.')).catch(
       () => {
         return null
@@ -300,18 +299,11 @@ describe('the wake of a worker', () => {
       ...wake,
       message: 'The required check lint failed, in the words of a new host.'
     })
-    const view = await restarted.host.observe(restarted.harness, {
-      user: HOST_USER,
-      threadId
-    })
-    const transcript = await view.transcript()
 
     expect(restarted.model.state.callCount).toBe(0)
-    expect(
-      transcript.filter(({ content }) => {
-        return content === wake.message
-      })
-    ).toHaveLength(1)
+    await expect(
+      messagesSaying(restarted, threadId, wake.message)
+    ).resolves.toHaveLength(1)
   })
 
   it('tracks the live workers with their branch and their starter, from the host start to their finish', async () => {
@@ -470,18 +462,11 @@ describe('the thread of a worker', () => {
 
     await using restarted = await openWorkers(url, [{ text: 'Again.' }])
     await restarted.workers.messageWorker(steer)
-    const view = await restarted.host.observe(restarted.harness, {
-      user: HOST_USER,
-      threadId
-    })
-    const transcript = await view.transcript()
 
     expect(restarted.model.state.callCount).toBe(0)
-    expect(
-      transcript.filter(({ content }) => {
-        return content === steer.message
-      })
-    ).toHaveLength(1)
+    await expect(
+      messagesSaying(restarted, threadId, steer.message)
+    ).resolves.toHaveLength(1)
   })
 
   it('refuses the message of a colleague, and runs no turn', async () => {
@@ -490,12 +475,10 @@ describe('the thread of a worker', () => {
       { text: 'On it.' },
       { text: 'Pushed to main.' }
     ])
-    const worker = await agent.workers.startWorker({
+    const worker = await runFirstTurn(agent, {
       repository: REPOSITORY,
-      starter: TEST_STARTER,
       task: 'Fix the login.'
     })
-    await worker.firstTurn
 
     await expect(
       agent.workers.messageWorker({

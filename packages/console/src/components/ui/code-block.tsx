@@ -3,6 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
 import { CheckIcon, CopyIcon } from 'lucide-react'
 import { Button } from '#/components/ui/button.tsx'
+import { useCopyToClipboard } from '#/hooks/use-copy-to-clipboard.ts'
 
 const COPIED_FEEDBACK_MS = 2000
 
@@ -100,31 +101,7 @@ const CodeBlockCopyButton = ({
   onClick,
   ...props
 }: CodeBlockCopyButtonProps) => {
-  const [hasCopied, setHasCopied] = React.useState(false)
-
-  React.useEffect(() => {
-    if (!hasCopied) {
-      return
-    }
-
-    const timeout = setTimeout(() => {
-      setHasCopied(false)
-    }, COPIED_FEEDBACK_MS)
-
-    return () => {
-      clearTimeout(timeout)
-    }
-  }, [hasCopied])
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value)
-    } catch {
-      return
-    }
-
-    setHasCopied(true)
-  }
+  const { hasCopied, copy } = useCopyToClipboard(COPIED_FEEDBACK_MS)
 
   return (
     <>
@@ -137,7 +114,7 @@ const CodeBlockCopyButton = ({
         className={cn(className)}
         onClick={(event) => {
           onClick?.(event)
-          void copy()
+          void copy(value)
         }}
         {...props}
       >

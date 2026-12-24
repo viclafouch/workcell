@@ -1,6 +1,6 @@
 import { RuleTester } from 'oxlint/plugins-dev'
 import { describe, it } from 'vitest'
-import { noManualMemo } from '../plugin.ts'
+import { noManualMemo } from '../no-manual-memo.ts'
 
 // oxlint-disable-next-line typescript/strict-void-return -- the oxlint RuleTester docs assign the vitest describe as is
 RuleTester.describe = describe

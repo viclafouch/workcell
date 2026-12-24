@@ -1,37 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
-  checks,
-  githubFake,
-  openPullRequest,
   openWatcher,
   pollTwice,
   PULL_REQUEST_URL,
-  REPOSITORY,
-  rollup,
   serveGithubPerTest,
   WORKER,
-  workflowRuns
+  failACheckThatAPersonClears
 } from './pull-request-watcher-fixtures.ts'
 
 describe('the pull request watch of a host with no chat', () => {
   serveGithubPerTest()
 
   it('writes the line to the log when the host has no chat', async () => {
-    githubFake.pullRequests = [
-      {
-        repository: REPOSITORY,
-        branch: WORKER.branch,
-        pullRequest: openPullRequest({
-          ...checks('FAILURE'),
-          statusCheckRollup: rollup('FAILURE', 1)
-        })
-      }
-    ]
-    githubFake.workflowRuns = workflowRuns({
-      workflow: 'risk',
-      conclusion: 'failure',
-      jobs: [{ name: 'Validate risk', conclusion: 'failure' }]
-    })
+    failACheckThatAPersonClears()
     const { watcher, wakes, lines } = openWatcher({ withChat: false })
 
     await pollTwice(watcher)
