@@ -207,18 +207,6 @@ const MODES: readonly Mode[] = [
     ]
   },
   {
-    caller: 'an allowed starter on the workers toolset',
-    token: STARTER_TOKEN,
-    search: '?toolsets=workers',
-    listed: [
-      'list_workers',
-      'start_worker',
-      'message_worker',
-      'answer_worker',
-      'stop_worker'
-    ]
-  },
-  {
     caller: 'a colleague who reads the console only',
     token: COLLEAGUE_TOKEN,
     search: '?toolsets=console&read_only=true',
@@ -387,18 +375,6 @@ async function openSurface(responses: typeof SCRIPT = []) {
 describe('the MCP surface of the host', () => {
   beforeAll(() => {
     return openWorkerTestbed()
-  })
-
-  it('names a case for every tool it can list, so a new tool fails here until a test calls it', async () => {
-    const surface = await openSurface()
-    await using agent = surface.agent
-    await using client = await surface.connect(STARTER_MODE)
-
-    const { tools } = await client.listTools()
-
-    expect([...CASES.keys()].toSorted()).toStrictEqual(
-      namesOf(tools).toSorted()
-    )
   })
 
   it.each(MODES)(

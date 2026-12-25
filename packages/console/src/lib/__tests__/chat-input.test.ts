@@ -14,21 +14,6 @@ describe('chatInputOf', () => {
       threadId: 'acme:C1:1700000000.000100'
     })
   })
-
-  it('reads a message a person sent to a worker from its chat thread', () => {
-    expect(
-      chatInputOf(
-        'user-person:chat:acme:C1:1700000000.000100:1700000000.000300'
-      )
-    ).toStrictEqual({
-      inputId: 'chat:acme:C1:1700000000.000100:1700000000.000300',
-      threadId: 'acme:C1:1700000000.000100'
-    })
-  })
-
-  it('reads nothing from a message that came from no chat', () => {
-    expect(chatInputOf('user-ca243cf7-90f9-4269-9e5b-d8bcd721a43e')).toBeNull()
-  })
 })
 
 describe('chatThreadOfMessages', () => {

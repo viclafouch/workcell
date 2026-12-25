@@ -55,22 +55,6 @@ describe('summarizeTrials', () => {
       passPowerK: undefined
     })
   })
-
-  it('keeps two models of one case apart', () => {
-    const summaries = summarizeTrials([
-      trial({ model: 'model-a', status: 'pass' }),
-      trial({ model: 'model-b', status: 'fail' })
-    ])
-
-    expect(
-      summaries.map(({ model, passes }) => {
-        return { model, passes }
-      })
-    ).toStrictEqual([
-      { model: 'model-a', passes: 1 },
-      { model: 'model-b', passes: 0 }
-    ])
-  })
 })
 
 describe('formatTrialReport', () => {

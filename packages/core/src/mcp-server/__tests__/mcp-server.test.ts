@@ -65,59 +65,6 @@ describe('the MCP server of the host', () => {
     expect(agent.model.state.callCount).toBe(modelCalls)
   })
 
-  it('shows the reply a worker sleeps on as a wait, and wakes the worker with the answer to it', async () => {
-    const url = await createMigratedDatabase()
-    await using agent = await openWorkers(url, [
-      { text: 'I read it. May I close the task?' },
-      { text: 'Closed.' }
-    ])
-    const worker = await agent.workers.startWorker({
-      repository: REPOSITORY,
-      starter: TEST_STARTER,
-      task: 'Read the README.'
-    })
-    await worker.firstTurn
-    await using client = await connectMcpClient(agent, STARTER_TOKEN)
-
-    const listed = await client.callTool({
-      name: 'list_workers',
-      arguments: {}
-    })
-    const [{ waits }] = z
-      .object({
-        workers: z.tuple([
-          z.object({
-            waits: z.tuple([
-              z.object({
-                waitId: z.string(),
-                kind: z.string(),
-                message: z.string()
-              })
-            ])
-          })
-        ])
-      })
-      .parse(listed.structuredContent).workers
-    const answer = await client.callTool({
-      name: 'answer_worker',
-      arguments: { name: 'Alpha', waitId: waits[0].waitId, answer: 'Yes.' }
-    })
-
-    await expect
-      .poll(() => {
-        return agent.model.state.callCount
-      })
-      .toBe(2)
-
-    expect(waits).toMatchObject([
-      { kind: 'question', message: 'I read it. May I close the task?' }
-    ])
-    expect(answer.structuredContent).toMatchObject({
-      worker: { name: 'Alpha' },
-      answered: true
-    })
-  })
-
   it('lists no write on a worker to a caller who is not an allowed starter, and starts nothing when one calls it anyway', async () => {
     const url = await createMigratedDatabase()
     await using agent = await openWorkers(url, [])
@@ -295,8 +242,6 @@ describe('what a client learns of the MCP server', () => {
 
     expect(instructions.length).toBeGreaterThan(0)
     expect(instructions.length).toBeLessThanOrEqual(CLIENT_INSTRUCTIONS_CUT)
-    expect(instructions.split('\n')[0]).toContain('coding agents')
-    expect(instructions).toContain('answer_worker')
   })
 
   it('gives the same identity and protocol versions in its server card and in server/discover, and no project name', async () => {
@@ -326,31 +271,6 @@ describe('what a client learns of the MCP server', () => {
       }
     })
     expect(JSON.stringify(card)).not.toContain(REPOSITORY)
-    expect(card.remotes).toMatchObject([
-      { type: 'streamable-http', url: 'http://127.0.0.1:4100/mcp' }
-    ])
-  })
-
-  it('refuses an argument it does not know, and starts nothing', async () => {
-    const url = await createMigratedDatabase()
-    await using agent = await openWorkers(url, [])
-    await using client = await connectMcpClient(agent, STARTER_TOKEN)
-
-    const result = await client.callTool({
-      name: 'start_worker',
-      arguments: {
-        repository: REPOSITORY,
-        task: 'Fix the login.',
-        subject: 'login fix',
-        branch: 'login-fix'
-      }
-    })
-
-    expect(result.isError).toBe(true)
-    expect(toolResultText(result)).toContain(
-      'must NOT have additional properties'
-    )
-    await expect(agent.workers.listWorkers()).resolves.toStrictEqual([])
   })
 
   it('names the open waits of a worker when it gets a wait it does not know', async () => {

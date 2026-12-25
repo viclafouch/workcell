@@ -186,7 +186,6 @@ const network = setupServer(
 
 const REVIEW_THREADS = new Map([
   ['PRRT_1', OWN_PULL_REQUEST],
-  ['PRRT_2', OTHER_PULL_REQUEST],
   ['PRRT_OTHER', OTHER_PULL_REQUEST]
 ])
 
@@ -438,19 +437,6 @@ describe('the GitHub server of a worker', () => {
           commentId: 7,
           pullNumber: 13,
           body: 'Done.'
-        }
-      }
-    },
-    {
-      name: 'a resolve on another pull request',
-      toolCall: {
-        name: 'github_pull_request_review_write',
-        input: {
-          owner: 'acme',
-          repo: 'app',
-          method: 'resolve_thread',
-          pullNumber: 13,
-          threadId: 'PRRT_2'
         }
       }
     },

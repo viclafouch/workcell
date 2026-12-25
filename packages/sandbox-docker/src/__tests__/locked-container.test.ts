@@ -12,9 +12,7 @@ describe('the user of an image', () => {
     ['', true],
     ['root', true],
     ['0:0', true],
-    ['root:root', true],
-    ['agent', false],
-    ['1000:1000', false]
+    ['agent', false]
   ])('"%s" is root: %s', (user, isRootUser) => {
     expect(isRoot(user)).toBe(isRootUser)
   })

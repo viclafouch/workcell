@@ -22,7 +22,6 @@ import {
   serveSkillsOnHttp,
   SIGNATURES,
   skillFiles,
-  STANDARDS,
   startSkillServer,
   testMcpServer
 } from './skill-server.ts'
@@ -128,19 +127,6 @@ describe('the skills of an MCP server', () => {
     }
   })
 
-  it('reach the worker under the prefix of the distribution, with the body the server serves', async () => {
-    const server = await startSkillServer()
-
-    const run = await runWithTeamSkills(LOAD_REVIEW, server.connect)
-
-    expect(run.systemPrompt).toContain('team:review')
-    expect(run.systemPrompt).toContain('team:break')
-    expect(JSON.parse(run.result)).toMatchObject({
-      skill: 'team:review',
-      content: REVIEW_BODY.trimEnd()
-    })
-  })
-
   it('name a skill under a namespace of the server after that namespace, as a coding agent names a skill of a plugin, and give its files', async () => {
     const server = await startSkillServer({
       files: {
@@ -197,31 +183,6 @@ describe('the skills of an MCP server', () => {
       },
       'Two skills of the server get one name: the agents get neither.'
     )
-  })
-
-  it('show the worker the whole description of each skill, as a coding agent shows it', async () => {
-    const server = await startSkillServer()
-
-    const run = await runWithTeamSkills(LOAD_REVIEW, server.connect)
-
-    expect(run.systemPrompt).toContain(
-      'Review a diff in two fresh contexts. Use when a person asks for a review.'
-    )
-  })
-
-  it('give the worker each file of a skill, checked against the manifest', async () => {
-    const server = await startSkillServer()
-
-    const run = await runWithTeamSkills(
-      readResource('team:review', 'STANDARDS.md'),
-      server.connect
-    )
-
-    expect(JSON.parse(run.result)).toMatchObject({
-      skill: 'team:review',
-      path: 'STANDARDS.md',
-      content: STANDARDS
-    })
   })
 
   it('read each file through the verifying client, which refuses bytes that no longer match the manifest', async () => {

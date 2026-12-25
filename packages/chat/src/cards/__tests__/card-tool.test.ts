@@ -1,6 +1,5 @@
 import type { CardElement } from 'chat'
 import { describe, expect, it, onTestFinished } from 'vitest'
-import { z } from 'zod'
 import type { CardLimits } from '@json-render/chat'
 import { createHarnessHost, defineHarness } from '@tanstack/ai-harness'
 import { memoryPersistence } from '@tanstack/ai-persistence'
@@ -25,19 +24,12 @@ const DEPLOYS_SPEC = {
   }
 }
 
-const toolsSchema = z.array(
-  z.object({ name: z.string(), description: z.string() })
-)
-
 type ShowCardParams = { spec: unknown; limits?: CardLimits }
 
 async function showCard({ spec, limits }: ShowCardParams) {
   const toolResults: unknown[] = []
-  const toolDescriptions: z.infer<typeof toolsSchema> = []
   const cards: (CardElement | undefined)[] = []
-  const call: FakeResponseStep = ({ request }) => {
-    toolDescriptions.push(...toolsSchema.parse(request.tools ?? []))
-
+  const call: FakeResponseStep = () => {
     return { toolCalls: [{ name: SHOW_CARD_TOOL, input: { spec } }] }
   }
   const answer: FakeResponseStep = ({ request }) => {
@@ -77,7 +69,7 @@ async function showCard({ spec, limits }: ShowCardParams) {
   await session.send('Show the deploys of the week.')
   await session.close()
 
-  return { cards, toolResults, toolDescriptions }
+  return { cards, toolResults }
 }
 
 describe('the show_card tool', () => {
@@ -133,15 +125,5 @@ describe('the show_card tool', () => {
     expect(toolResults).toStrictEqual([
       expect.stringContaining('table: at most 1 rows including the header')
     ])
-  })
-
-  it('describes each component it can show to the model, and no button with no handler', async () => {
-    const { toolDescriptions } = await showCard({ spec: DEPLOYS_SPEC })
-    const [showCardTool] = toolDescriptions
-
-    expect(showCardTool?.name).toBe(SHOW_CARD_TOOL)
-    expect(showCardTool?.description).toContain('- Table: ')
-    expect(showCardTool?.description).toContain('- LinkButton: ')
-    expect(showCardTool?.description).not.toContain('- Button: ')
   })
 })

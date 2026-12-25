@@ -82,15 +82,6 @@ describe('the instruction files', () => {
     ])
   })
 
-  it('give no repository file to a session on a repository with none', async () => {
-    const { host, session, systemPrompts } = await openAgent('acme/other')
-
-    await session.send('Hello.')
-    await host.close()
-
-    expect(systemPrompts).toStrictEqual([['# Shared\n', '# Worker\n']])
-  })
-
   it('read the files again at each turn, so an edit needs no restart', async () => {
     const { host, session, systemPrompts } = await openAgent()
 

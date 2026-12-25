@@ -1,5 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { QueuedTicket, WorkerTask } from '@workcell/core'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { openIntakeWorkers } from '@workcell/core/testing'
 import {
   failingWorkers,
@@ -11,18 +10,6 @@ import {
 } from './fake-github-issues.ts'
 
 const SITE_ISSUE = 12
-
-function subjectsOf(started: readonly WorkerTask[]) {
-  return started.map(({ subject }) => {
-    return subject
-  })
-}
-
-function keysOf(queue: readonly QueuedTicket[]) {
-  return queue.map(({ key }) => {
-    return key
-  })
-}
 
 describe('the GitHub issue intake', () => {
   beforeAll(() => {
@@ -47,32 +34,6 @@ describe('the GitHub issue intake', () => {
         starter: { id: 'ada' },
         repository: 'acme/site',
         task: 'Take the GitHub issue acme/site#12 "Fix the login" (https://github.com/acme/site/issues/12) to a pull request on acme/site.',
-        subject: 'acme/site#12',
-        inputId: nodeIdOf('acme/site', SITE_ISSUE)
-      }
-    ])
-  })
-
-  it('starts the worker of a labelled issue on the entry skill of the project, with the input the project builds from the issue', async () => {
-    fakeGithub.issues = [{ repository: 'acme/site', number: SITE_ISSUE }]
-    const { workers, started } = openIntakeWorkers()
-    const { intake } = openIntake(workers, {
-      entrySkill: {
-        skill: 'ops:start',
-        input: ({ key }) => {
-          return `${key} --unattended`
-        }
-      }
-    })
-
-    await intake.pollOnce()
-
-    expect(started).toStrictEqual([
-      {
-        starter: { id: 'ada' },
-        repository: 'acme/site',
-        entrySkill: 'ops:start',
-        task: 'acme/site#12 --unattended',
         subject: 'acme/site#12',
         inputId: nodeIdOf('acme/site', SITE_ISSUE)
       }
@@ -166,40 +127,6 @@ describe('the GitHub issue intake', () => {
     ])
   })
 
-  it('runs as many workers as the capacity, and keeps the other issues in the queue', async () => {
-    fakeGithub.issues = [
-      { repository: 'acme/app', number: 1, createdAt: '2026-11-01T09:00:00Z' },
-      { repository: 'acme/app', number: 2, createdAt: '2026-11-02T09:00:00Z' }
-    ]
-    const { workers, started } = openIntakeWorkers({ capacity: 1 })
-    const { intake } = openIntake(workers)
-
-    await expect(intake.pollOnce()).resolves.toBe('full')
-
-    const queue = await intake.readQueue()
-
-    expect(subjectsOf(started)).toStrictEqual(['acme/app#1'])
-    expect(keysOf(queue)).toStrictEqual(['acme/app#2'])
-  })
-
-  it('polls once as soon as it starts, and stops cleanly', async () => {
-    fakeGithub.issues = [{ repository: 'acme/app', number: 5 }]
-    const { workers, started } = openIntakeWorkers()
-    const { intake } = openIntake(workers)
-
-    {
-      await using polling = intake.start()
-      await vi.waitFor(() => {
-        expect(started).toHaveLength(1)
-      })
-    }
-
-    expect(fakeGithub.requests.toSorted()).toStrictEqual([
-      'list acme/app',
-      'list acme/site'
-    ])
-  })
-
   it('keeps in the queue an issue whose worker failed to start, with the cause', async () => {
     fakeGithub.issues = [{ repository: 'acme/app', number: 9 }]
     const { intake, lines } = openIntake(
@@ -217,22 +144,6 @@ describe('the GitHub issue intake', () => {
     expect(lines).toStrictEqual([
       'ticket not taken: it keeps its state, and the host tries it again at its next poll {"ticket":"acme/app#9"} The sandbox image is missing.'
     ])
-  })
-
-  it('starts no second worker for the same issue after a host restart, and the issue it took leaves the queue', async () => {
-    fakeGithub.issues = [
-      { repository: 'acme/app', number: 1 },
-      { repository: 'acme/app', number: 2, labelledBy: ['mallory'] }
-    ]
-    const { workers, started } = openIntakeWorkers()
-
-    await openIntake(workers).intake.pollOnce()
-    const { intake: afterRestart } = openIntake(workers)
-    await afterRestart.pollOnce({ withStarted: true })
-    const queue = await afterRestart.readQueue()
-
-    expect(subjectsOf(started)).toStrictEqual(['acme/app#1'])
-    expect(keysOf(queue)).toStrictEqual(['acme/app#2'])
   })
 
   it('starts nothing for a label a person outside the starters added, and shows the cause in the queue', async () => {

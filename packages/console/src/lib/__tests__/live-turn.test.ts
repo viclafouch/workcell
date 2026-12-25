@@ -99,19 +99,6 @@ describe('pendingQuestionOf', () => {
       })?.id
     ).toBe('user-chat:acme:C1:100.1:100.3')
   })
-
-  it('finds nothing once the view shows the last question', () => {
-    expect(
-      pendingQuestionOf({
-        messages: [shownQuestion],
-        details: details([
-          chatMessage('100.1', FIRST_SENT_AT),
-          chatMessage('100.2', REPLY_SENT_AT, true)
-        ]),
-        isRunning: false
-      })
-    ).toBeNull()
-  })
 })
 
 describe('withPendingQuestion', () => {

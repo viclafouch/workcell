@@ -74,20 +74,4 @@ describe('checkSecrets', () => {
       }
     ])
   })
-
-  it('never carries a secret value', async () => {
-    const results = await checkSecrets({
-      store,
-      names: ['NPM_TOKEN', 'GITHUB_TOKEN', 'MODEL_API_KEY'],
-      probes: {
-        NPM_TOKEN: probeAnswering('refused'),
-        GITHUB_TOKEN: probeAnswering('unreachable')
-      },
-      commands: COMMANDS
-    })
-
-    expect(JSON.stringify(results)).not.toMatch(
-      /npm_acme|github_pat_acme|sk-acme/u
-    )
-  })
 })

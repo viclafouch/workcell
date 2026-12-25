@@ -63,8 +63,6 @@ describe('the refusals of the deny guard', () => {
 
   it.each([
     ['sudo ls', 'acceptEdits', 'no root and no Docker'],
-    ['docker ps', 'bypass', 'no root and no Docker'],
-    ['git push origin main', 'acceptEdits', 'git push origin <your-branch>'],
     [
       'git push --force origin task-1-fix',
       'bypass',

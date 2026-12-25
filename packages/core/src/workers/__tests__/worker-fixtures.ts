@@ -241,22 +241,6 @@ export const ASK_IF_THE_REVIEW_IS_ENOUGH: FakeResponse = {
   ]
 }
 
-export const ASK_CLOSE_OR_RETARGET: FakeResponse = {
-  toolCalls: [
-    {
-      name: 'question',
-      input: {
-        questions: [
-          {
-            question: 'dev already does it: close the ticket, or retarget it?',
-            options: [{ label: 'Close' }, { label: 'Retarget' }]
-          }
-        ]
-      }
-    }
-  ]
-}
-
 export function systemPromptTexts(prompts: readonly SystemPrompt[] = []) {
   return prompts.map((prompt) => {
     return typeof prompt === 'string' ? prompt : prompt.content

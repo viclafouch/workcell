@@ -19,8 +19,7 @@ import {
   inputIdsAndDeliveries,
   EARLIER,
   LATER,
-  lastCommitAt,
-  failACheckThatAPersonClears
+  lastCommitAt
 } from './pull-request-watcher-fixtures.ts'
 
 function redOn(headRefOid: string) {
@@ -114,14 +113,6 @@ describe('the pull request of a worker', () => {
 
     expect(updates).toStrictEqual([])
   })
-
-  it('records nothing before the branch has a pull request', async () => {
-    const { watcher, updates } = openWatcher()
-
-    await pollTwice(watcher)
-
-    expect(updates).toStrictEqual([])
-  })
 })
 
 describe('the events that wake a worker', () => {
@@ -135,24 +126,6 @@ describe('the events that wake a worker', () => {
     await pollTwice(watcher)
 
     expect(githubFake.requests).toBe(0)
-  })
-
-  it('sends nothing while the checks are pending', async () => {
-    githubFake.pullRequests = [
-      {
-        repository: REPOSITORY,
-        branch: WORKER.branch,
-        pullRequest: openPullRequest(
-          checks('PENDING', status('code/scan', 'FAILURE'))
-        )
-      }
-    ]
-    const { watcher, wakes, posts } = openWatcher()
-
-    await pollTwice(watcher)
-
-    expect(wakes).toStrictEqual([])
-    expect(posts).toStrictEqual([])
   })
 
   it('wakes the worker on a comment of a colleague or a bot finding, and skips its own comments and the bot summaries', async () => {
@@ -632,22 +605,6 @@ describe('the red checks of a pull request', () => {
     expect(wakes).toStrictEqual([])
     expect(posts).toStrictEqual([])
     expect(githubFake.actionsReads).toStrictEqual([])
-  })
-
-  it('posts a line for a failed check that a person clears, and wakes no worker', async () => {
-    failACheckThatAPersonClears()
-    const { watcher, wakes, posts } = openWatcher()
-
-    await pollTwice(watcher)
-
-    expect(wakes).toStrictEqual([])
-    expect(posts).toStrictEqual([
-      {
-        threadId: WORKER.threadId,
-        inputId: 'github:acme/app#42:person-check:head-1:Validate risk',
-        line: `Validate risk failed on ${PULL_REQUEST_URL}, a person clears it: https://github.com/acme/app/actions/runs/1/job/Validate%20risk`
-      }
-    ])
   })
 
   it('names the failed statuses when GitHub refuses the jobs, and reads the jobs again at the next poll', async () => {

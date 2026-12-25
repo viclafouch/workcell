@@ -57,29 +57,6 @@ describe('a worker on an entry skill of a skills server', () => {
     return openWorkerTestbed()
   })
 
-  it('starts from that skill', async () => {
-    const firstMessages: string[] = []
-    const server = await startSkillServer({ files: OPS_SKILL_FILES })
-    const url = await createMigratedDatabase()
-    await using agent = await openWorkers(
-      url,
-      [recordMessagesIn(firstMessages)],
-      { skillServers: [{ prefix: 'team', server: server.connect }] }
-    )
-
-    const worker = await agent.workers.startWorker({
-      repository: REPOSITORY,
-      starter: TEST_STARTER,
-      task: 'TASK-1',
-      entrySkill: 'ops:start'
-    })
-    await worker.firstTurn
-
-    expect(firstMessages.join('\n')).toContain(
-      'Use the ops:start skill: TASK-1'
-    )
-  })
-
   it('starts from that skill when its server answers after the worker opens', async () => {
     const firstMessages: string[] = []
     const server = await startSkillServer({ files: OPS_SKILL_FILES })

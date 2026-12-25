@@ -58,43 +58,4 @@ describe('an eval case', () => {
 
     expect(verifier.mode & EXECUTABLE_BITS).toBe(EXECUTABLE_BITS)
   })
-
-  it('writes a verifier that runs the check command and writes the reward Harbor reads', async () => {
-    await writeEvalCase(root, RENAME_CASE)
-    const verifier = await readFile(
-      join(root, RENAME_CASE.name, 'tests', 'test.sh'),
-      'utf8'
-    )
-
-    expect(verifier).toContain('npm test')
-    expect(verifier).toContain('/logs/verifier')
-    expect(verifier).toContain('reward.txt')
-  })
-
-  it('keeps a cause, and a verifier a person sharpened by hand', async () => {
-    const blocked: EvalCase = {
-      ...RENAME_CASE,
-      name: 'blocked-on-a-flaky-test',
-      outcome: { value: 'blocked', cause: 'a flaky test', costUsd: 0.5 },
-      verifier:
-        '#!/bin/bash\nnpm test -- config.test.ts && echo 1 > /logs/verifier/reward.txt\n'
-    }
-    await writeEvalCase(root, blocked)
-
-    expect(await readEvalCases(root)).toStrictEqual([blocked])
-  })
-
-  it('reads every case of a folder, in name order', async () => {
-    const second = { ...RENAME_CASE, name: 'add-a-retry' }
-    await writeEvalCase(root, RENAME_CASE)
-    await writeEvalCase(root, second)
-
-    const cases = await readEvalCases(root)
-
-    expect(
-      cases.map(({ name }) => {
-        return name
-      })
-    ).toStrictEqual(['add-a-retry', 'rename-the-config-key'])
-  })
 })

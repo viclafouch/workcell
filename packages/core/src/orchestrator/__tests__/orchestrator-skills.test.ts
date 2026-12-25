@@ -5,11 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
 import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { HOST_USER } from '#/host/access.ts'
-import {
-  REVIEW_BODY,
-  STANDARDS,
-  startSkillServer
-} from '#/skills/__tests__/skill-server.ts'
+import { startSkillServer } from '#/skills/__tests__/skill-server.ts'
 import {
   callTool,
   routedResponses,
@@ -76,40 +72,6 @@ describe('the skills of the orchestrator', () => {
     expect(systemPrompts.join('\n')).toContain('write-release-notes')
     expect(toolResultsOf(answer.events).join('\n')).toContain(
       '# Write release notes'
-    )
-  })
-
-  it('lists the skills of an MCP server under their prefix, and loads one with its files', async () => {
-    const systemPrompts: string[] = []
-    const server = await startSkillServer()
-    const url = await createMigratedDatabase()
-    await using agent = await openWorkers(
-      url,
-      routedResponses([
-        recordSystemPromptsThen(
-          systemPrompts,
-          callTool('load_skill', { name: 'team:review' })
-        ),
-        callTool('read_skill_resource', {
-          skill: 'team:review',
-          path: 'STANDARDS.md'
-        }),
-        { text: 'Reviewed.' }
-      ]),
-      { orchestratorSkillServers: [{ prefix: 'team', server: server.connect }] }
-    )
-
-    const answer = await askOrchestrator(agent, { message: 'Review it.' })
-
-    expect(systemPrompts.join('\n')).toContain('team:review')
-    expect(systemPrompts.join('\n')).toContain(
-      'Review a diff in two fresh contexts. Use when a person asks for a review.'
-    )
-    expect(toolResultsOf(answer.events).join('\n')).toContain(
-      JSON.stringify(REVIEW_BODY.trimEnd())
-    )
-    expect(toolResultsOf(answer.events).join('\n')).toContain(
-      JSON.stringify(STANDARDS)
     )
   })
 

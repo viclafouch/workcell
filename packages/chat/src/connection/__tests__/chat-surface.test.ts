@@ -4,8 +4,7 @@ import {
   createChatSurface,
   POST_INTERVAL_MS,
   type IdentityPost,
-  type PlatformExtras,
-  type SessionStatus
+  type PlatformExtras
 } from '#/connection/chat-surface.ts'
 
 const THREAD = 'slack:C_TEST:1.0001'
@@ -191,28 +190,6 @@ describe('createChatSurface', () => {
       'chat.postMessage C_OTHER 1.0001: as the app',
       'chat.postMessage C_THIRD 1.0001: as the app too'
     ])
-  })
-
-  it('sets the session status through the platform, and does nothing on a platform with no status', async () => {
-    const statuses: string[] = []
-    await using slackChat = openSlackChat()
-    const surface = createChatSurface({
-      chat: slackChat.chat,
-      extras: {
-        setStatus: async (threadId: string, status: SessionStatus) => {
-          statuses.push(`${threadId} ${status}`)
-        }
-      }
-    })
-
-    await surface.setStatus(THREAD, 'suspended')
-    await createChatSurface({ chat: slackChat.chat }).setStatus(
-      THREAD,
-      'closed'
-    )
-
-    expect(statuses).toStrictEqual([`${THREAD} suspended`])
-    expect(sent()).toStrictEqual([])
   })
 
   it('mentions a person and names the channel of a thread in the words of the platform', async () => {

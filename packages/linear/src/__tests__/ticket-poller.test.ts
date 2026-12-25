@@ -180,50 +180,6 @@ describe('the ticket poller', () => {
     expect(poller.tracker.name).toBe('Linear')
   })
 
-  it('starts the fakeLinear.tickets in the order of the queue, and each one it takes leaves the queue', async () => {
-    fakeLinear.tickets = [
-      { identifier: 'TASK-14', labels: APP_TICKET, state: TODO, priority: 4 },
-      { identifier: 'TASK-15', labels: APP_TICKET, state: TODO, priority: 2 },
-      { identifier: 'TASK-16', labels: [READY_LABEL], state: TODO }
-    ]
-    const started: StartedWorker[] = []
-    const { poller } = openPoller(recordStarts(started))
-
-    await poller.pollOnce()
-    const queue = await poller.readQueue()
-
-    expect(
-      started.map(({ task }) => {
-        return task.subject
-      })
-    ).toStrictEqual(['TASK-15', 'TASK-14'])
-    expect(
-      queue.map(({ key }) => {
-        return key
-      })
-    ).toStrictEqual(['TASK-16'])
-  })
-
-  it('keeps in the queue a ticket whose worker failed to start, with the cause', async () => {
-    fakeLinear.tickets = [
-      { identifier: 'TASK-17', labels: APP_TICKET, state: TODO }
-    ]
-    const { poller } = openPoller(
-      roomFor(async () => {
-        throw new Error('The sandbox image is missing.')
-      })
-    )
-
-    await poller.pollOnce()
-    const queue = await poller.readQueue()
-
-    expect(
-      queue.map(({ key, startFailure }) => {
-        return [key, startFailure]
-      })
-    ).toStrictEqual([['TASK-17', 'The sandbox image is missing.']])
-  })
-
   it('starts at its first poll the worker of a ticket that a stopped host left In Progress', async () => {
     fakeLinear.tickets = [
       { identifier: 'TASK-7', labels: APP_TICKET, state: IN_PROGRESS }

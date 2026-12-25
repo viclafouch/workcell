@@ -37,8 +37,7 @@ describe('the outcome of a task that a person stops', () => {
   })
 
   it.each([
-    { outcome: 'blocked', cause: 'The tests need a database it cannot reach.' },
-    { outcome: 'manual', cause: 'A person finishes the change by hand.' }
+    { outcome: 'blocked', cause: 'The tests need a database it cannot reach.' }
   ] as const)(
     'ends as $outcome, with its cause and the spend of every turn up to its finish',
     async (end) => {

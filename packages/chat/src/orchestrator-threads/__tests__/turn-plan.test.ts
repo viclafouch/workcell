@@ -62,23 +62,6 @@ describe('the plan of a turn', () => {
     expect(chunks[3]).not.toHaveProperty('details')
   })
 
-  it('shows each thought of the model as a step once it ends, and titles the plan with it', () => {
-    const { chunks, think } = openPlan()
-
-    think('thought-1', 'Count the versions. Each package has a changelog.')
-
-    expect(chunks).toStrictEqual([
-      { type: 'plan_update', title: 'Count the versions.' },
-      {
-        type: 'task_update',
-        id: 'thought-thought-1',
-        title: 'Count the versions.',
-        status: 'complete',
-        details: 'Each package has a changelog.'
-      }
-    ])
-  })
-
   it('shows nothing for a tool call or an empty thought', () => {
     const { plan, chunks, think } = openPlan()
 

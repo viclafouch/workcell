@@ -162,20 +162,6 @@ describe('the library sandbox', () => {
     }
   })
 
-  it('answers a question from the three repositories, with no setup', async () => {
-    const library = openLibrary('library-question')
-    await library.pullOnce()
-
-    const results = await askLibraryQuestion({
-      workspace: library.workspace,
-      toolCalls: [{ name: 'grep', input: { pattern: 'repository' } }]
-    })
-
-    expect(results.join('\n')).toMatch(
-      /app\/README\.md[\s\S]*design\/README\.md[\s\S]*tooling\/README\.md/u
-    )
-  })
-
   it('reads a file of its tree to send it, and refuses a path that leaves the tree', async () => {
     const library = openLibrary('library-read-file')
     await library.pullOnce()

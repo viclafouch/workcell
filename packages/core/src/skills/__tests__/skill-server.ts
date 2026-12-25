@@ -21,7 +21,7 @@ const UNAUTHORIZED = 401
 export const REVIEW_BODY =
   '# Review\n\nRead `STANDARDS.md`, then `skill://break/SIGNATURES.md`.\n'
 
-export const STANDARDS = '# Standards\n\nNames carry the intent.\n'
+const STANDARDS = '# Standards\n\nNames carry the intent.\n'
 
 export const SIGNATURES = '# Signatures\n\nA long name breaks the row.\n'
 

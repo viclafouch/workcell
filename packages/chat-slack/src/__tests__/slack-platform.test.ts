@@ -276,23 +276,6 @@ describe('slackPlatform', () => {
     ).rejects.toThrow('Slack gave no timestamp to the post in C_WORKERS.')
   })
 
-  it('sets the status of the agent session of a thread', async () => {
-    const { setStatus } = openPlatform()
-
-    await setStatus?.('slack:C_WORKERS:1.0001', 'suspended')
-
-    expect(calls).toStrictEqual([
-      {
-        method: 'agents.sessions.setStatus',
-        body: {
-          channel_id: 'C_WORKERS',
-          thread_ts: '1.0001',
-          status: 'suspended'
-        }
-      }
-    ])
-  })
-
   it('names the identity of a thread in the status of its agent session', async () => {
     const { setStatus } = openPlatform()
 

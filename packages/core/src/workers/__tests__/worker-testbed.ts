@@ -201,10 +201,7 @@ const FAKE_MODEL_ID = 'fake-model'
 
 export const TEST_THREAD_TITLE = 'A test thread'
 
-export function alwaysTitled(
-  title = TEST_THREAD_TITLE,
-  modelId = FAKE_MODEL_ID
-) {
+function alwaysTitled(title = TEST_THREAD_TITLE, modelId = FAKE_MODEL_ID) {
   const titleModel = fakeText({ model: modelId })
   titleModel.setResponses(
     Array.from({ length: TITLES_A_TEST_ASKS_FOR }, () => {

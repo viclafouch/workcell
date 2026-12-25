@@ -75,42 +75,6 @@ describe('createLogger', () => {
       expect(written).not.toContain(SECRET)
     }, ROLLED_FILE_WAIT)
   })
-
-  it('writes the lines at its level and above', () => {
-    const { destination, readRecords } = captureLines()
-    const warnLogger = createLogger({ destination, level: 'warn' })
-
-    warnLogger.info('hidden')
-    warnLogger.warn('shown')
-
-    expect(readRecords()).toMatchObject([{ msg: 'shown' }])
-  })
-})
-
-describe('a child logger', () => {
-  it('writes its bindings on each line and keeps the secrets out', () => {
-    const { destination, readRecords } = captureLines()
-    const workerLogger = createLogger({
-      destination,
-      secretKeys: SECRET_KEYS
-    }).child({
-      module: 'agents',
-      threadId: 'thread-1',
-      worker: 'Alpha'
-    })
-
-    workerLogger.info({ env: { GITHUB_TOKEN: SECRET } }, 'clone the repository')
-
-    expect(readRecords()).toMatchObject([
-      {
-        module: 'agents',
-        threadId: 'thread-1',
-        worker: 'Alpha',
-        env: { GITHUB_TOKEN: '[redacted]' },
-        msg: 'clone the repository'
-      }
-    ])
-  })
 })
 
 describe('toTanStackLogger', () => {

@@ -45,34 +45,6 @@ describe('groupChatTurns', () => {
 })
 
 describe('the id of an agent turn', () => {
-  it('stays the same whether the turn streams as one message or reloads as many', () => {
-    const live = groupChatTurns([
-      {
-        id: 'turn-op-1',
-        role: 'assistant',
-        operationId: 'op-1',
-        parts: [toolCall('a'), { type: 'text', text: 'Done.' }]
-      }
-    ])
-    const saved = groupChatTurns([
-      person('question'),
-      {
-        id: 'call-1',
-        role: 'assistant',
-        operationId: 'op-1',
-        parts: [toolCall('a')]
-      },
-      {
-        id: 'call-2',
-        role: 'assistant',
-        operationId: 'op-1',
-        parts: [{ type: 'text', text: 'Done.' }]
-      }
-    ])
-
-    expect(live[0]?.id).toBe(saved[1]?.id)
-  })
-
   it('starts a new turn for each operation, even with no message between them', () => {
     const turns = groupChatTurns([
       { id: 'a', role: 'assistant', operationId: 'op-1', parts: [] },

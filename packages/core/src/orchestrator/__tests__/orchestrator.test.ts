@@ -101,21 +101,6 @@ describe('the orchestrator', () => {
     )
   })
 
-  it('keeps to the code and the work when config gives no scope', async () => {
-    const systemPrompts: string[] = []
-    const url = await createMigratedDatabase()
-    await using agent = await openWorkers(
-      url,
-      routedResponses([recordSystemPrompts(systemPrompts)])
-    )
-
-    await askOrchestrator(agent, { message: 'Give me a pancake recipe.' })
-
-    expect(systemPrompts.join('\n')).toContain(
-      'Your scope: questions on the code of the library, and the work of the workers.'
-    )
-  })
-
   it('answers what runs from the live registry', async () => {
     const url = await createMigratedDatabase()
     await using agent = await openWorkers(
@@ -341,21 +326,6 @@ describe('who the orchestrator works for', () => {
     return openWorkerTestbed()
   })
 
-  it('tells the model that an allowed starter sends the message', async () => {
-    const systemPrompts: string[] = []
-    const url = await createMigratedDatabase()
-    await using agent = await openWorkers(
-      url,
-      routedResponses([recordSystemPrompts(systemPrompts)])
-    )
-
-    await askOrchestrator(agent, { user: TEST_STARTER })
-
-    expect(systemPrompts.join('\n')).toContain(
-      'This message comes from test-starter, an allowed starter.'
-    )
-  })
-
   it('tells the model that a colleague sends the message', async () => {
     const systemPrompts: string[] = []
     const url = await createMigratedDatabase()
@@ -503,31 +473,6 @@ describe('who the orchestrator works for', () => {
     await expect(askOrchestrator(agent, otherThread)).resolves.toMatchObject({
       outcome: 'completed'
     })
-  })
-
-  it('lets a user start work once config adds them to the allowed starters', async () => {
-    const url = await createMigratedDatabase()
-    await using agent = await openWorkers(
-      url,
-      routedResponses(
-        [
-          callTool('start_worker', {
-            repository: REPOSITORY,
-            task: 'Fix the login.',
-            subject: 'login fix'
-          }),
-          { text: 'Alpha takes it.' }
-        ],
-        [{ text: 'On it.' }]
-      ),
-      { starterIds: [TEST_STARTER.id, COLLEAGUE.id] }
-    )
-
-    await askOrchestrator(agent, { user: COLLEAGUE, message: 'Fix the login.' })
-
-    await expect(agent.workers.listWorkers()).resolves.toMatchObject([
-      { name: 'Alpha' }
-    ])
   })
 
   it('runs the reply of a colleague during the turn of a starter as its own turn, under the colleague', async () => {

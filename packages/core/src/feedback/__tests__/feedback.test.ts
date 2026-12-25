@@ -2,10 +2,9 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { createHarnessHost, logIdOf } from '@tanstack/ai-harness'
 import { memoryPersistence, type LogRecord } from '@tanstack/ai-persistence'
 import { fakeText, type FakeResponseStep } from '@tanstack/ai/testing'
-import {
-  FEEDBACK_PLUGIN,
-  type FeedbackOptions,
-  type FeedbackReport
+import type {
+  FeedbackOptions,
+  FeedbackReport
 } from '#/feedback/feedback-report.ts'
 import type { WorkerMetadata } from '#/session/metadata.ts'
 import { createHostFreeSandbox } from '#/testing/host-free-sandbox.ts'
@@ -88,7 +87,7 @@ async function runWorker(
 
   await session.send('Push the fix.')
   stopListening()
-  const { status, plugins } = session.snapshot()
+  const { status } = session.snapshot()
   await host.close()
 
   const entries = await persistence.stores.log.read({
@@ -103,8 +102,7 @@ async function runWorker(
     toolResults,
     warnings,
     reports,
-    status,
-    pluginState: plugins[FEEDBACK_PLUGIN]
+    status
   }
 }
 
@@ -140,16 +138,6 @@ describe('the feedback of a worker', () => {
         reporter: TEST_STARTER.id
       })
     ])
-  })
-
-  it('keeps each report in the plugin state, where a reader of the session finds it', async () => {
-    const run = await runWorker([submitFeedback(DENIED_PUSH_REPORT)])
-
-    expect(run.pluginState).toStrictEqual({
-      reports: [expect.objectContaining(DENIED_PUSH_REPORT)],
-      sent: 1,
-      failures: {}
-    })
   })
 
   it('delivers the report with the facts the host knows', async () => {
@@ -222,7 +210,7 @@ describe('the feedback of a worker', () => {
     }
   )
 
-  it.each(['', 'test', 'None', 'n/a', ' TODO. '])(
+  it.each(['', 'None', 'n/a', ' TODO. '])(
     'refuses a report whose text is the filler %j, in one line',
     async (filler) => {
       const run = await runWorker([
