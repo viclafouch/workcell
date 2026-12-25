@@ -99,13 +99,17 @@ describe('the success of a task with no pull request', () => {
       value: 'success',
       cause: 'Looks good, thanks.'
     })
-    await expect(agent.viewWorkers()).resolves.toMatchObject([
-      {
-        threadId: worker.threadId,
-        phase: 'finished',
-        outcome: { value: 'success', cause: 'Looks good, thanks.' }
-      }
-    ])
+    await expect
+      .poll(() => {
+        return agent.viewWorkers()
+      })
+      .toMatchObject([
+        {
+          threadId: worker.threadId,
+          phase: 'finished',
+          outcome: { value: 'success', cause: 'Looks good, thanks.' }
+        }
+      ])
   })
 
   it('ends as a success when a person accepts the work in the answer to its question, after a host restart, with that answer as its cause', async () => {
