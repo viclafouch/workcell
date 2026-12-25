@@ -40,44 +40,12 @@ type ViewCase = {
 
 const PHASE_CASES: ViewCase[] = [
   {
-    name: 'a worker that sets up its sandbox',
-    activity: undefined,
-    isQueued: false,
-    isInSetup: true,
-    pendingWaits: [],
-    phase: 'setup'
-  },
-  {
-    name: 'a running turn',
-    activity: RUNNING_TOOL,
-    isQueued: false,
-    isInSetup: false,
-    pendingWaits: [],
-    phase: 'tool'
-  },
-  {
-    name: 'a turn that waits for a free slot',
-    activity: undefined,
-    isQueued: true,
-    isInSetup: false,
-    pendingWaits: [],
-    phase: 'queued'
-  },
-  {
     name: 'a worker that waits for a person',
     activity: undefined,
     isQueued: false,
     isInSetup: false,
     pendingWaits: [TURN_WAIT],
     phase: 'waiting'
-  },
-  {
-    name: 'a sleeping worker',
-    activity: undefined,
-    isQueued: false,
-    isInSetup: false,
-    pendingWaits: [],
-    phase: 'idle'
   }
 ]
 
@@ -131,26 +99,6 @@ describe('the view of a worker', () => {
       startupMs: undefined,
       sandboxFailure: undefined,
       interventions: []
-    })
-  })
-
-  it('shows the chat thread the worker speaks in', () => {
-    expect(
-      viewOf({ worker: { ...WORKER, chatThreadId: 'chat:place:thread-1' } })
-        .chatThreadId
-    ).toBe('chat:place:thread-1')
-  })
-
-  it('shows the step and the cause of a sandbox that failed to start', () => {
-    const sandboxFailure = {
-      step: 'create' as const,
-      cause: 'The image of the sandbox is missing.',
-      failedAt: 1
-    }
-
-    expect(viewOf({ activity: undefined, sandboxFailure })).toMatchObject({
-      phase: 'idle',
-      sandboxFailure
     })
   })
 

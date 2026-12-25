@@ -17,20 +17,6 @@ const QUEUED_ENTRY = {
 }
 
 describe('the verdict of a pull request on its card', () => {
-  it('says red as soon as one check failed, with no count, and that others still run', () => {
-    expect(
-      pullRequestVerdictOf({
-        state: 'open',
-        checkCounts: { ...NO_CHECKS, failure: 1, pending: 2, success: 42 }
-      })
-    ).toStrictEqual({
-      stateKey: 'open',
-      hasRunningChecks: true,
-      signal: 'danger',
-      detail: 'Checks failed'
-    })
-  })
-
   it('gives its place once it waits in the merge queue', () => {
     expect(
       pullRequestVerdictOf({

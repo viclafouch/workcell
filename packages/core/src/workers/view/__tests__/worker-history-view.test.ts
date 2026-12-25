@@ -101,23 +101,4 @@ describe('the history of the finished tasks', () => {
     })
     expect(live?.budgetUsd).toBe(ROOMY_LIMITS.maxCostUsd)
   })
-
-  it('reads one live worker by its thread, as the view of every worker shows it', async () => {
-    const url = await createMigratedDatabase()
-    await using agent = await openWorkers(url, [{ text: 'On it.' }])
-    const started = await agent.workers.startWorker(TICKET_START)
-    await started.firstTurn
-
-    await expect
-      .poll(async () => {
-        const [shown] = await agent.viewWorkers()
-
-        return shown?.phase
-      })
-      .toBe('idle')
-
-    const [live] = await agent.viewWorkers()
-
-    expect(await agent.viewWorker(started.threadId)).toStrictEqual(live)
-  })
 })

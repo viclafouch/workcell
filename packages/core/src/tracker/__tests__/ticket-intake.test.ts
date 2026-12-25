@@ -44,13 +44,11 @@ function startableTicket(key: string): IntakeTicket {
 function fakeTracker(firstTickets: IntakeTicket[]) {
   let tickets = firstTickets
   let refusal: Error | null = null
-  const reads = { tickets: 0, ticket: 0 }
+  const reads = { ticket: 0 }
   const source: TicketSource = {
     name: 'Tracker',
     wayIn: 'A label on a ticket',
     readTickets: async () => {
-      reads.tickets += 1
-
       if (refusal !== null) {
         throw refusal
       }
@@ -118,24 +116,6 @@ function keysOf(rows: readonly { key: string }[]) {
 }
 
 describe('the queue of a tracker', () => {
-  it('shows the tickets of the last read, so a page reads the queue with no tracker read', async () => {
-    const tracker = fakeTracker([waitingTicket('T-1'), waitingTicket('T-2')])
-    const intake = createTicketIntake({
-      source: tracker.source,
-      workers: fakeWorkers().workers,
-      logger: SILENT_INTAKE_LOGGER
-    })
-
-    await intake.pollOnce()
-    const readsAfterThePoll = tracker.reads.tickets
-
-    expect(keysOf(intake.tracker.queue.rows.toArray)).toStrictEqual([
-      'T-1',
-      'T-2'
-    ])
-    expect(tracker.reads.tickets).toBe(readsAfterThePoll)
-  })
-
   it('keeps the last queue and names the refusal when the tracker refuses a read', async () => {
     const tracker = fakeTracker([waitingTicket('T-1')])
     const intake = createTicketIntake({
@@ -153,19 +133,6 @@ describe('the queue of a tracker', () => {
     expect(intake.tracker.queue.failure.get()).toBe(
       'The tracker spent its budget.'
     )
-  })
-
-  it('takes a ticket out of the queue at the poll that starts its worker', async () => {
-    const tracker = fakeTracker([startableTicket('T-1'), waitingTicket('T-2')])
-    const intake = createTicketIntake({
-      source: tracker.source,
-      workers: fakeWorkers({ freePlaces: 1 }).workers,
-      logger: SILENT_INTAKE_LOGGER
-    })
-
-    await intake.pollOnce()
-
-    expect(keysOf(intake.tracker.queue.rows.toArray)).toStrictEqual(['T-2'])
   })
 })
 

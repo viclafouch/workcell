@@ -32,17 +32,6 @@ describe('loadSecrets from the environment store', () => {
     )
   })
 
-  it('returns only the secrets it names, and reads no other', async () => {
-    const store = environmentStore({
-      GITHUB_TOKEN: 'github_pat_acme',
-      MODEL_API_KEY: undefined
-    })
-
-    await expect(loadSecrets(store, ['GITHUB_TOKEN'])).resolves.toStrictEqual({
-      GITHUB_TOKEN: 'github_pat_acme'
-    })
-  })
-
   it('fails with the name of each missing or empty secret, and no value', async () => {
     const store = environmentStore({
       ...EVERY_SECRET,

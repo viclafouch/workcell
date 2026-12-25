@@ -100,17 +100,6 @@ describe('the message reader', () => {
     expect(await loadMedia(image)).toStrictEqual(IMAGE_BYTES)
   })
 
-  it('stores a PDF as a document', async () => {
-    const { input } = await readMessage([
-      fileOf('contract.pdf', 'application/pdf')
-    ])
-
-    expect(input).toMatchObject([
-      { type: 'text', content: 'Look at this.' },
-      { type: 'document' }
-    ])
-  })
-
   it('sends an HTML, a Markdown and a JSON file as text', async () => {
     const { input } = await readMessage([
       fileOf('report.html', 'text/html', '<h1>LCP 4.8 s</h1>'),

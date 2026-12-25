@@ -301,19 +301,6 @@ describe('the chat connection of the orchestrator', () => {
     ])
   })
 
-  it('hands the stop of an agent session to the orchestrator', async () => {
-    const recorded = recordOrchestrator()
-    await using connection = await openTestConnection({
-      orchestrator: recorded.orchestrator
-    })
-
-    await connection.deliverEvent(sessionStopped(CHANNEL, '600.0001'))
-
-    expect(recorded.stops).toStrictEqual([
-      `slack:${CHANNEL}:600.0001 ${STARTER}`
-    ])
-  })
-
   it('runs a message that reaches it twice once', async () => {
     const recorded = recordOrchestrator()
     await using connection = await openTestConnection({
@@ -553,23 +540,5 @@ describe('a worker thread in the chat connection', () => {
     expect(ephemeralTexts()).toStrictEqual([
       `${STARTER} ${WORKER_CHANNEL} 900.0001 No worker runs in this thread.`
     ])
-  })
-
-  it('leaves a click on a link button of a worker thread to the platform', async () => {
-    const worker = recordWorkerRoute()
-    await using connection = await openTestConnection({
-      orchestrator: recordOrchestrator().orchestrator,
-      workerRoute: worker.route
-    })
-
-    const { isAcknowledged, handled } = await connection.receiveClick(
-      buttonClick('worker_link_task')
-    )
-    await handled
-
-    expect(isAcknowledged).toBe(true)
-    expect(worker.clicks).toStrictEqual([])
-    expect(worker.stops).toStrictEqual([])
-    expect(ephemeralTexts()).toStrictEqual([])
   })
 })

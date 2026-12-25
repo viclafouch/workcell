@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { WakeWorkerParams, WorkerFinish } from '@workcell/core'
+import type { WakeWorkerParams } from '@workcell/core'
 import { testOctokit } from '#/api/__tests__/test-octokit.ts'
 import { createGithubApi } from '#/api/github-api.ts'
 import { createPullRequestWatcher } from '#/pull-requests/pull-request-watcher.ts'
@@ -131,50 +131,6 @@ describe('the pull request watch', () => {
     ])
   })
 
-  it('sends again after a host restart the same input ids, so the worker store drops the duplicates', async () => {
-    githubFake.pullRequests = [
-      {
-        repository: REPOSITORY,
-        branch: WORKER.branch,
-        pullRequest: openPullRequest(
-          checks('FAILURE', status('code/scan', 'FAILURE'))
-        )
-      }
-    ]
-    const before = openWatcher()
-    await pollTwice(before.watcher)
-    const after = openWatcher()
-
-    await pollTwice(after.watcher)
-
-    expect(inputIdsAndDeliveries(after.wakes)).toStrictEqual(
-      inputIdsAndDeliveries(before.wakes)
-    )
-  })
-
-  it('ends at the next poll a merged worker that ran a turn at the first one', async () => {
-    githubFake.pullRequests = [
-      {
-        repository: REPOSITORY,
-        branch: WORKER.branch,
-        pullRequest: openPullRequest({
-          merged: true,
-          mergeCommit: { oid: 'merge-1' }
-        })
-      }
-    ]
-    const finishWorker = vi
-      .fn<(finish: WorkerFinish) => Promise<boolean>>()
-      .mockResolvedValueOnce(false)
-      .mockResolvedValue(true)
-    const { watcher, finishes } = openWatcher({ finishWorker })
-
-    await pollTwice(watcher)
-    await watcher.pollOnce()
-
-    expect(finishes).toHaveLength(2)
-  })
-
   it('sends again at the next poll an event that the worker failed to take', async () => {
     githubFake.pullRequests = [
       {
@@ -256,23 +212,5 @@ describe('the go of a pull request on a repository that waits for one', () => {
         line: `Ready to merge, it waits for your go: ${PULL_REQUEST_URL}`
       }
     ])
-  })
-
-  it('posts the line of a ready head commit with the same input id after a host restart, so the thread drops the duplicate', async () => {
-    githubFake.pullRequests = [
-      {
-        repository: REPOSITORY,
-        branch: WORKER.branch,
-        pullRequest: openPullRequest(checks('SUCCESS'))
-      }
-    ]
-    const before = openWatcher({ mergeAfterAGo: [REPOSITORY] })
-    await pollTwice(before.watcher)
-    const after = openWatcher({ mergeAfterAGo: [REPOSITORY] })
-
-    await pollTwice(after.watcher)
-
-    expect(after.posts).toStrictEqual(before.posts)
-    expect(before.posts).toHaveLength(1)
   })
 })

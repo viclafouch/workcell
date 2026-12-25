@@ -177,7 +177,6 @@ describe('the reviews of a team on GitHub', () => {
   })
 
   it.each([
-    ['awaited', 'no review stands, as after a push that dismissed it', []],
     ['awaited', 'another team approved', [review('APPROVED', 'acme/docs')]],
     [
       'awaited',

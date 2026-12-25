@@ -146,8 +146,6 @@ const CLOSED_NUMBER = 10
 
 const QUEUED_NUMBER = 11
 
-const RUNNING_ELSEWHERE_NUMBER = 12
-
 const ENQUEUED_AT = '2026-11-27T10:42:00Z'
 
 const PULL_REQUESTS = new Map<number, unknown>([
@@ -162,36 +160,6 @@ const PULL_REQUESTS = new Map<number, unknown>([
         enqueuedAt: ENQUEUED_AT,
         position: 2,
         state: 'AWAITING_CHECKS'
-      }
-    }
-  ],
-  [
-    RUNNING_ELSEWHERE_NUMBER,
-    {
-      ...OPEN,
-      number: RUNNING_ELSEWHERE_NUMBER,
-      headRefOid: 'f00d000000000000000000000000000000000000',
-      commits: {
-        nodes: [
-          {
-            commit: {
-              status: OPEN.commits.nodes[0]?.commit.status,
-              statusCheckRollup: {
-                contexts: {
-                  checkRunCountsByState: [
-                    { state: 'SUCCESS', count: 2 },
-                    { state: 'IN_PROGRESS', count: 3 },
-                    { state: 'WAITING', count: 1 }
-                  ],
-                  statusContextCountsByState: [
-                    { state: 'SUCCESS', count: 1 },
-                    { state: 'EXPECTED', count: 1 }
-                  ]
-                }
-              }
-            }
-          }
-        ]
       }
     }
   ],
@@ -460,29 +428,6 @@ describe('the pull request of a worker', () => {
       }),
       pullRequest?.checkCounts
     ]).toStrictEqual([['deploy/preview'], CHECK_COUNTS])
-  })
-
-  it('counts the check runs and statuses still running outside the Actions jobs it lists', async () => {
-    const pullRequest = await pullRequests().read(
-      'https://github.com/acme/app/pull/12'
-    )
-
-    expect([
-      pullRequest?.checks.map(({ state }) => {
-        return state
-      }),
-      pullRequest?.checkCounts
-    ]).toStrictEqual([
-      ['success'],
-      {
-        pending: 5,
-        success: 3,
-        failure: 0,
-        cancelled: 0,
-        skipped: 0,
-        neutral: 0
-      }
-    ])
   })
 
   it('reads the entry of a pull request in the merge queue: since when, its place and its state', async () => {

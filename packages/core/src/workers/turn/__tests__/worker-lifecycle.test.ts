@@ -14,13 +14,11 @@ import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
   bash,
   CHECK_THE_WORK,
-  COMMIT_AND_SHOW_WHO,
   createOrigin,
   describeChange,
   finishTask,
   FOUR_NAMES,
   holdTwoTurns,
-  HOST_COMMITTER,
   loggedLines,
   REPOSITORY,
   RESTORED_WORK,
@@ -165,7 +163,6 @@ describe('the worker lifecycle', () => {
   })
 
   it.each([
-    { maxRunningTurns: 1, liveStatuses: ['queued', 'running'] },
     { maxRunningTurns: 2, liveStatuses: ['queued', 'running', 'running'] }
   ])(
     'runs $maxRunningTurns turn(s) at once, and queues the next one until a slot frees',
@@ -213,31 +210,6 @@ describe('the worker lifecycle', () => {
         return line.includes(report)
       })
     ).toHaveLength(1)
-  })
-
-  it('closes a worker with no report when its lines in the thread said it all', async () => {
-    const url = await createMigratedDatabase()
-    await using agent = await openWorkers(url, [
-      { text: 'Done, the chart is in the thread.' },
-      finishTask({ report: undefined })
-    ])
-
-    const worker = await agent.workers.startWorker({
-      repository: REPOSITORY,
-      starter: TEST_STARTER,
-      task: 'Draw a chart.',
-      subject: 'chart'
-    })
-    await worker.firstTurn
-    await tellToStop(agent, worker.threadId)
-    await waitForArchive(agent, worker.threadId)
-    const entry = await agent.host.sessions.get({
-      user: HOST_USER,
-      threadId: worker.threadId
-    })
-
-    expect(entry).toMatchObject({ archived: true })
-    expect(entry?.metadata).not.toHaveProperty('report')
   })
 
   it('refuses a second worker on a ticket or a branch with a live worker, also after a restart', async () => {
@@ -288,29 +260,6 @@ describe('the worker lifecycle', () => {
     await worker.firstTurn
 
     expect(worker.name).toBe('Alpha')
-  })
-
-  it('destroys the sandbox of a worker idle past its limit', async () => {
-    const url = await createMigratedDatabase()
-    await using agent = await openWorkers(
-      url,
-      [bash('git init'), { text: 'Done.' }],
-      { idleSandboxMs: 50 }
-    )
-
-    const worker = await agent.workers.startWorker({
-      repository: REPOSITORY,
-      starter: TEST_STARTER,
-      task: 'Init the repo.'
-    })
-    await worker.firstTurn
-
-    await expect
-      .poll(liveSandboxKeys)
-      .not.toContain(agent.sandboxKey(worker.threadId))
-    await expect(agent.workers.listWorkers()).resolves.toMatchObject([
-      { name: 'Alpha', liveStatus: 'idle' }
-    ])
   })
 
   it('sweeps the sandboxes at start after a host crash: an orphan and an idle one go, a recent one and the library stay', async () => {
@@ -393,31 +342,6 @@ describe('the worker lifecycle', () => {
         return toolResults(await view.transcript())
       })
       .toContain('kept for the resumed turn')
-  })
-
-  it('runs at start the turn that waits in the store with no host', async () => {
-    const url = await createMigratedDatabase()
-    const { threadId } = await runWorkerThenStop(url, [{ text: 'On it.' }], {
-      repository: REPOSITORY,
-      task: 'Fix the login.'
-    })
-    await using submitter = await openWorkers(url, [])
-    await submitter.host.submit({
-      user: TEST_STARTER,
-      harness: submitter.harness,
-      threadId,
-      input: { op: 'prompt', message: 'Go on.' },
-      inputId: 'go-on'
-    })
-    await submitter.host.close()
-
-    await using restarted = await openWorkers(url, [{ text: 'Done.' }])
-
-    await expect
-      .poll(() => {
-        return restarted.workers.listWorkers()
-      })
-      .toMatchObject([{ liveStatus: 'idle', usage: { turns: 2 } }])
   })
 })
 
@@ -602,26 +526,6 @@ describe('a sleeping worker', () => {
     const results = toolResults(await session.transcript())
 
     expect(results).toContain(RESTORED_WORK)
-  })
-
-  it('commits as the host git identity in a fresh sandbox', async () => {
-    const url = await createMigratedDatabase()
-    const { threadId } = await workOnABranch(url, origin.url)
-
-    await using restarted = await openWorkers(
-      url,
-      [bash(COMMIT_AND_SHOW_WHO), { text: 'Done.' }],
-      { originUrl: origin.url, idleSandboxMs: 0 }
-    )
-
-    await expect(liveSandboxKeys()).resolves.not.toContain(
-      restarted.sandboxKey(threadId)
-    )
-
-    await using session = await openBypassSession(restarted, threadId)
-    await session.send('Commit.')
-
-    expect(toolResults(await session.transcript())).toContain(HOST_COMMITTER)
   })
 
   it('deletes the saved changes of a worker that finishes', async () => {

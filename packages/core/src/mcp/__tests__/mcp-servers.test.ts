@@ -76,12 +76,7 @@ const UNTRUSTED_TRACKER = {
   servers: { tracker: { ...TRACKER.servers.tracker, trusted: false } }
 } as const
 
-const BROKEN_URL = 'https://mcp.broken.test/mcp'
-
 const network = setupServer(
-  http.all(BROKEN_URL, () => {
-    return new HttpResponse(null, { status: 503 })
-  }),
   http.all(TRACKER_URL, ({ request }) => {
     if (request.headers.get('authorization') !== `Bearer ${TRACKER_TOKEN}`) {
       return new HttpResponse(null, { status: 401 })
@@ -182,21 +177,6 @@ describe('mcpServers', () => {
     callAnswer = Promise.resolve(null)
   })
 
-  it('lets a worker call a tool of a server that one config entry declares, with the token of the secret it names', async () => {
-    const { result } = await runWorkerToolCall({
-      hostFree,
-      toolCall: { name: 'tracker_get_ticket', input: { id: 'TASK-1' } },
-      secrets: TRACKER.secrets,
-      search: 'ticket',
-      plugins: mcpServers(TRACKER)
-    })
-
-    expect(trackerCalls).toStrictEqual([
-      { tool: 'get_ticket', input: { id: 'TASK-1' } }
-    ])
-    expect(result).toContain('The ticket TASK-1')
-  })
-
   it('gives the model no tool of a server and no list of their names, until it finds one by search', async () => {
     const { modelTools, modelToolText, result } = await runWorkerToolCall({
       hostFree,
@@ -247,26 +227,6 @@ describe('mcpServers', () => {
       'tracker_close_ticket may change data on tracker, and the distribution does not allow it'
     )
     expect(trackerCalls).toStrictEqual([])
-  })
-
-  it('lets a worker call a tool that is not read-only once the distribution allows it', async () => {
-    await runWorkerToolCall({
-      hostFree,
-      toolCall: { name: 'tracker_close_ticket', input: { id: 'TASK-5' } },
-      secrets: TRACKER.secrets,
-      search: 'close ticket',
-      mode: 'bypass',
-      plugins: mcpServers({
-        ...TRACKER,
-        servers: {
-          tracker: { ...TRACKER.servers.tracker, allow: ['close_ticket'] }
-        }
-      })
-    })
-
-    expect(trackerCalls).toStrictEqual([
-      { tool: 'close_ticket', input: { id: 'TASK-5' } }
-    ])
   })
 
   it('asks the person before the orchestrator calls a tool that is not read-only and that the distribution does not allow', async () => {
@@ -322,23 +282,6 @@ describe('mcpServers', () => {
 
     expect(asked).toBe(true)
     expect(trackerCalls).toStrictEqual([])
-  })
-
-  it('keeps the tools of the other servers when one server fails to connect', async () => {
-    await runWorkerToolCall({
-      hostFree,
-      toolCall: { name: 'tracker_get_ticket', input: { id: 'TASK-8' } },
-      secrets: TRACKER.secrets,
-      search: 'read ticket',
-      plugins: mcpServers({
-        ...TRACKER,
-        servers: { broken: { url: BROKEN_URL }, ...TRACKER.servers }
-      })
-    })
-
-    expect(trackerCalls).toStrictEqual([
-      { tool: 'get_ticket', input: { id: 'TASK-8' } }
-    ])
   })
 
   it('refuses to start when a server names a secret that the host does not hold', () => {

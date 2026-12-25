@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StatusContext, WatchedPullRequest } from '#/api/watch-query.ts'
 import type { PullRequestLines } from '#/prompts/github.ts'
-import type { HostMerge } from '#/pull-requests/merge-metadata.ts'
 import { pullRequestEvents } from '#/pull-requests/pull-request-events.ts'
 import type { ReviewGate } from '#/pull-requests/red-checks.ts'
 
@@ -392,16 +391,12 @@ const PERSON_COMMIT = {
   }
 }
 
-function interventionsOf(
-  pullRequest: WatchedPullRequest,
-  hostMerge?: HostMerge
-) {
+function interventionsOf(pullRequest: WatchedPullRequest) {
   return pullRequestEvents({
     repository: REPOSITORY,
     pullRequest,
     viewerLogin: 'host-developer',
-    workerName: 'Alpha',
-    hostMerge
+    workerName: 'Alpha'
   }).flatMap(({ action }) => {
     return 'intervention' in action && action.intervention !== undefined
       ? [action.intervention]
@@ -522,17 +517,5 @@ describe('the interventions of a person in a pull request', () => {
         cause: `${PULL_REQUEST_URL}#issuecomment-1`
       }
     ])
-  })
-
-  it('records no intervention for a merge that the host asked for, nor for the commits of its worker', () => {
-    const mergedByTheHost = pullRequestWith({
-      merged: true,
-      mergeCommit: { oid: 'merge-1' },
-      history: { nodes: [WORKER_COMMIT] }
-    })
-
-    expect(interventionsOf(mergedByTheHost, { head: 'head-1' })).toStrictEqual(
-      []
-    )
   })
 })

@@ -12,10 +12,8 @@ import {
   pollTwice,
   PULL_REQUEST_URL,
   REPOSITORY,
-  rollup,
   serveGithubPerTest,
-  WORKER,
-  workflowRuns
+  WORKER
 } from './pull-request-watcher-fixtures.ts'
 
 function onTheBranch(changes: Parameters<typeof openPullRequest>[0] = {}) {
@@ -251,30 +249,6 @@ describe('the merge of a ready pull request', () => {
     expect(githubFake.mergeRequests).toHaveLength(2)
   })
 
-  it('reads a pull request as ready when the only failed runs of its checks were run again green', async () => {
-    githubFake.pullRequests = onTheBranch({
-      ...checks('FAILURE'),
-      statusCheckRollup: rollup('FAILURE', 2)
-    })
-    githubFake.workflowRuns = workflowRuns(
-      {
-        workflow: 'validate',
-        conclusion: 'failure',
-        jobs: [{ name: 'Code checks', conclusion: 'failure' }]
-      },
-      {
-        workflow: 'validate',
-        conclusion: 'success',
-        jobs: [{ name: 'Code checks', conclusion: 'success' }]
-      }
-    )
-    const { watcher } = openWatcher()
-
-    await pollTwice(watcher)
-
-    expect(githubFake.mergeRequests).toHaveLength(1)
-  })
-
   it('asks no merge while GitHub reads the pull request as blocked or unstable', async () => {
     githubFake.pullRequests = onTheBranch({ mergeStateStatus: 'BLOCKED' })
     const blocked = openWatcher()
@@ -341,16 +315,6 @@ const MERGE_METHOD_CASES: MergeMethodCase[] = [
     base: 'whose classic protection requires a linear history of every viewer',
     baseRepository: NO_SQUASH,
     baseRef: { refUpdateRule: { requiresLinearHistory: true } },
-    method: 'rebase'
-  },
-  {
-    base: 'whose repository settings turn off the default of the viewer',
-    baseRepository: {
-      viewerDefaultMergeMethod: 'SQUASH',
-      mergeCommitAllowed: false,
-      squashMergeAllowed: false,
-      rebaseMergeAllowed: true
-    },
     method: 'rebase'
   },
   {

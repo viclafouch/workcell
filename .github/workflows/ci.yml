@@ -143,23 +143,27 @@ jobs:
       - name: Run the official MCP conformance suite against the MCP server of the host
         run: pnpm turbo run test:conformance $AFFECTED | node scripts/github-annotations.ts
 
-  e2e:
-    name: End-to-end tests (Playwright)
+  e2e-part:
+    name: End-to-end tests (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: *runner
     timeout-minutes: 15
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
       options: --user 1001
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - *checkout
       - *setup
       - name: Run the console end-to-end tests on the fixture of the dev server
-        run: pnpm --filter @workcell/console exec playwright test
+        run: pnpm --filter @workcell/console exec playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Keep the traces of a failed run for three days
         if: failure()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.shard }}
           path: packages/console/e2e/.results/
           include-hidden-files: true
           retention-days: 3
@@ -173,3 +177,13 @@ jobs:
     steps:
       - name: Pass only when every part of the unit tests passed
         run: test "${{ needs.test-part.result }}" = success
+
+  e2e:
+    name: End-to-end tests (Playwright)
+    if: always()
+    needs: e2e-part
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Pass only when every part of the end-to-end tests passed
+        run: test "${{ needs.e2e-part.result }}" = success

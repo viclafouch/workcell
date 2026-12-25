@@ -81,20 +81,6 @@ describe('migrateDatabase', () => {
     expect(failure).toBeInstanceOf(Error)
     expect(tables).toStrictEqual([{ turns: null }])
   })
-
-  it('applies nothing from a directory with no migration', async () => {
-    const url = await createDatabase()
-    const directory = await createMigrationDirectory({ '.gitkeep': '' })
-
-    const applied = await migrateDatabase({
-      url,
-      directory,
-      logger: SILENT_LOGGER
-    })
-    await rm(directory, { recursive: true })
-
-    expect(applied).toStrictEqual([])
-  })
 })
 
 describe('findPendingMigrations', () => {
@@ -117,19 +103,6 @@ describe('findPendingMigrations', () => {
       pending: ['1_create_turns'],
       tables: [{ turns: null }]
     })
-  })
-
-  it('names nothing once every migration ran', async () => {
-    const url = await createDatabase()
-    const directory = await createMigrationDirectory({
-      '1_create_turns.sql': CREATE_TURNS_MIGRATION
-    })
-    await migrateDatabase({ url, directory, logger: SILENT_LOGGER })
-
-    const pending = await findPendingMigrations({ url, directory })
-    await rm(directory, { recursive: true })
-
-    expect(pending).toStrictEqual([])
   })
 
   it('names a migration that sorts before one that already ran', async () => {

@@ -57,5 +57,5 @@ CSS carries every motion it can, and motion answers a change the person can see.
 ## Done means seen
 
 - A UI change is done once it renders on the dev server and passes a chrome-devtools MCP audit at phone and desktop widths, in both colour schemes: browser console clean, accessibility clean, Core Web Vitals good. You own what the audit finds, in the same task.
-- The Playwright suite runs on the fixture of the dev server: a real worker harness on the fake model. A flow a person sees gets a spec, and the Playwright agents plan, generate and heal them from `e2e/seed.spec.ts`.
+- The Playwright suite runs on the fixture of the dev server: a real worker harness on the fake model. A flow a person sees gets a spec.
 - The host loads the build, so a change of the server side runs `pnpm --filter @workcell/console build` before the host tests.

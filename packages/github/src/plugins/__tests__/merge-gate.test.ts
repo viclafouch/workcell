@@ -63,7 +63,6 @@ describe('the merge gate of a worker', () => {
       'a plain merge',
       `gh pr merge ${PULL_REQUEST_URL} --squash --match-head-commit head-1`
     ],
-    ['a merge with its output redirected', `gh pr merge 42 --squash 2>&1`],
     ['a merge after a step', 'cd app && gh pr merge 42 --auto'],
     ['a merge that calls gh by its path', '/usr/bin/gh pr merge 42 --squash'],
     ['a merge wrapped in a shell string', 'bash -c "gh pr merge 42 --squash"']

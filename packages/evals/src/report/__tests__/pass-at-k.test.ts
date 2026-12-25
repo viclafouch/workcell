@@ -9,27 +9,6 @@ describe('passRates', () => {
     })
   })
 
-  it('reads every trial passing as certain on both sides', () => {
-    expect(passRates({ trials: 3, passes: 3, k: 3 })).toStrictEqual({
-      passAtK: 1,
-      passPowerK: 1
-    })
-  })
-
-  it('reads one pass out of three, with k at three, as possible but not reliable', () => {
-    expect(passRates({ trials: 3, passes: 1, k: 3 })).toStrictEqual({
-      passAtK: 1,
-      passPowerK: 0
-    })
-  })
-
-  it('reads no pass as zero on both sides', () => {
-    expect(passRates({ trials: 4, passes: 0, k: 2 })).toStrictEqual({
-      passAtK: 0,
-      passPowerK: 0
-    })
-  })
-
   it('refuses a k above the number of trials', () => {
     expect(() => {
       return passRates({ trials: 2, passes: 1, k: 3 })

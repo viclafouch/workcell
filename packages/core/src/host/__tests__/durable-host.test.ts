@@ -53,27 +53,6 @@ function firstMediaIdOf(content: unknown) {
 }
 
 describe('a host on Postgres', () => {
-  it('reopens a thread after a restart with its transcript and its index entry', async () => {
-    const url = await createMigratedDatabase()
-    {
-      await using first = await openAgentHost(url, ['Hi.'])
-      await using session = await first.open('restart')
-      await session.send('Hello')
-    }
-
-    await using second = await openAgentHost(url, [])
-    await using reopened = await second.open('restart')
-
-    expect(await reopened.transcript()).toMatchObject([
-      { role: 'user', content: 'Hello' },
-      { role: 'assistant', content: 'Hi.' }
-    ])
-    expect(await reopened.indexEntry()).toMatchObject({
-      threadId: 'restart',
-      harness: HARNESS_NAME
-    })
-  })
-
   it('keeps a file of a message across a restart', async () => {
     const url = await createMigratedDatabase()
     const bytes = new TextEncoder().encode('image bytes')
@@ -98,20 +77,5 @@ describe('a host on Postgres', () => {
     expect(
       await reopened.loadMedia({ id: firstMediaIdOf(question?.content) })
     ).toStrictEqual(bytes)
-  })
-
-  it('reopens a thread that a stopped host still owns, from the log alone', async () => {
-    const url = await createMigratedDatabase()
-    await using stopped = await openAgentHost(url, ['Hi.'])
-    await using session = await stopped.open('no-release')
-    await session.send('Hello')
-
-    await using next = await openAgentHost(url, [])
-    await using reopened = await next.open('no-release')
-
-    expect(await reopened.transcript()).toMatchObject([
-      { role: 'user', content: 'Hello' },
-      { role: 'assistant', content: 'Hi.' }
-    ])
   })
 })

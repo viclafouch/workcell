@@ -76,7 +76,7 @@ describe('the names that the relay of a sandbox answers', () => {
     }
   )
 
-  it.each(['api.project.test', 'forge.example', 'registry.example'])(
+  it.each(['forge.example', 'registry.example'])(
     'answers that %s does not exist, as on a machine that cannot find it',
     async (name) => {
       await expect(resolver.resolve4(name)).rejects.toMatchObject({

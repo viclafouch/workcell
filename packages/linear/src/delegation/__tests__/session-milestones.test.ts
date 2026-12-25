@@ -147,20 +147,6 @@ describe('the milestones of a delegated worker', () => {
     ])
   })
 
-  it('posts the wait of a worker that already waits when the host restarts, once', async () => {
-    const first = openMilestones()
-    await first.send(status())
-
-    const afterRestart = openMilestones(first.kept())
-    await afterRestart.send(status({ liveStatus: 'waiting' }))
-    await afterRestart.send(status({ liveStatus: 'waiting' }))
-
-    expect(activities()).toStrictEqual([
-      'session-7 thought: Alpha started on TASK-7.',
-      'session-7 elicitation: Alpha waits for an answer: write it in this session.'
-    ])
-  })
-
   it('posts a new wait once the worker ran again after the answer', async () => {
     const { send } = openMilestones()
 

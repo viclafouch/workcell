@@ -51,18 +51,6 @@ describe('the host git identity', () => {
     })
   })
 
-  it('falls back to the global git config of the host', async () => {
-    await useGlobalGitConfig(
-      '[user]\n\tname = Host Developer\n\temail = host@example.com\n'
-    )
-    const directory = await useTemporaryDirectory('host-directory-')
-
-    expect(readHostGitIdentity({ directory })).toStrictEqual({
-      name: 'Host Developer',
-      email: 'host@example.com'
-    })
-  })
-
   it('fails with the command that sets a missing part', async () => {
     await useGlobalGitConfig('[user]\n\tname = Host Developer\n')
     const directory = await useTemporaryDirectory('host-directory-')

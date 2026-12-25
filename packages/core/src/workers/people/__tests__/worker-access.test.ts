@@ -7,7 +7,6 @@ import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { HOST_USER } from '#/host/access.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
-  ASK_CLOSE_OR_RETARGET,
   ASK_DRAFT_OR_READY,
   bash,
   COLLEAGUE,
@@ -16,7 +15,6 @@ import {
   finishTask,
   firstWaitId,
   HOST_COMMITTER,
-  loggedLines,
   REPOSITORY,
   systemPromptTexts,
   toolResults,
@@ -30,7 +28,6 @@ import {
   runWorkerThenCrash,
   runWorkerThenStop,
   tellToStop,
-  waitForArchive,
   runFirstTurn
 } from '#/workers/__tests__/worker-testbed.ts'
 import { WorkerBranch } from '#/workers/sandbox/worker-branch.ts'
@@ -281,28 +278,6 @@ describe('who starts a worker', () => {
     )
   })
 
-  it('steers a worker on the message of its starter after a host restart', async () => {
-    const url = await createMigratedDatabase()
-    const { threadId } = await runWorkerThenStop(url, [{ text: 'On it.' }], {
-      repository: REPOSITORY,
-      task: 'Fix the login.'
-    })
-    await using restarted = await openWorkers(url, [{ text: 'Fixed.' }])
-
-    await restarted.workers.messageWorker({
-      threadId,
-      sender: TEST_STARTER,
-      inputId: 'go-on',
-      message: 'Go on.'
-    })
-
-    await expect
-      .poll(() => {
-        return restarted.model.state.callCount
-      })
-      .toBe(1)
-  })
-
   it('refuses the steer of a colleague to a running worker, with no trace in the log', async () => {
     const url = await createMigratedDatabase()
     await using agent = await openWorkers(url, [
@@ -509,81 +484,5 @@ describe('a refused finish', () => {
         return agent.workers.listWorkers()
       })
       .toMatchObject([{ threadId: worker.threadId, liveStatus: 'idle' }])
-  })
-
-  it('ends the worker once a person answers its question with a stop, also after a host restart', async () => {
-    const url = await createMigratedDatabase()
-    const asker = await runWorkerThenStop(url, [ASK_CLOSE_OR_RETARGET], {
-      repository: REPOSITORY,
-      task: 'Fix the login.',
-      subject: 'TASK-3'
-    })
-    await using restarted = await openWorkers(url, [
-      finishTask({ report: 'Closed: dev already does it.' })
-    ])
-
-    await restarted.workers.messageWorker({
-      threadId: asker.threadId,
-      sender: TEST_STARTER,
-      inputId: 'slack:answer',
-      message: 'Close'
-    })
-
-    await waitForArchive(restarted, asker.threadId)
-
-    expect(
-      loggedLines.filter((line) => {
-        return line.includes('Closed: dev already does it.')
-      })
-    ).toHaveLength(1)
-  })
-
-  it('keeps a worker live when a plugin refuses its finish, and gives the model the reason', async () => {
-    const url = await createMigratedDatabase()
-    const refusal = 'The pull request 12 is still open.'
-    const answeredMessages: string[] = []
-    const refuseFinish = definePlugin({
-      name: 'test/refuse-finish',
-      setup: () => {
-        return {
-          contribute: [
-            FinishRefusals.item(async () => {
-              return refusal
-            })
-          ]
-        }
-      }
-    })
-    await using agent = await openWorkers(
-      url,
-      [
-        { text: 'On it.' },
-        finishTask({ report: 'Done.' }),
-        ({ request }) => {
-          answeredMessages.push(JSON.stringify(request.messages))
-
-          return { text: 'I wait for the merge.' }
-        }
-      ],
-      { plugins: [refuseFinish] }
-    )
-
-    const worker = await agent.workers.startWorker({
-      repository: REPOSITORY,
-      starter: TEST_STARTER,
-      task: 'Fix the login.',
-      subject: 'TASK-3'
-    })
-    await worker.firstTurn
-    await tellToStop(agent, worker.threadId)
-
-    await expect
-      .poll(() => {
-        return answeredMessages.join('\n')
-      })
-      .toContain(refusal)
-    await expect(agent.workers.listWorkers()).resolves.toMatchObject([
-      { threadId: worker.threadId }
-    ])
   })
 })

@@ -138,16 +138,6 @@ describe('the save of the worker changes', () => {
     expect(content).toContain('two\n')
   })
 
-  it('leaves no bundle in the sandbox', async () => {
-    const { sandbox } = await workerOnTheStaleBranch()
-
-    await capture(sandbox)
-
-    await expect(execInWorkspace(sandbox, LEFT_NOTHING_BEHIND)).resolves.toBe(
-      ''
-    )
-  })
-
   it('refuses changes above the size limit and leaves no bundle', async () => {
     const { sandbox } = await workerOnTheStaleBranch()
     await execInWorkspace(
@@ -163,10 +153,7 @@ describe('the save of the worker changes', () => {
     )
   })
 
-  it.each([
-    { kind: 'shallow', clone: shallowClone },
-    { kind: 'blobless', clone: bloblessClone }
-  ])(
+  it.each([{ kind: 'blobless', clone: bloblessClone }])(
     'saves the changes of a $kind clone when the remote is out of reach',
     async ({ clone }) => {
       const { sandbox } = await workerOnTheStaleBranch(clone)

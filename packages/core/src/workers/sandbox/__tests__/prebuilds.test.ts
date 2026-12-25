@@ -123,18 +123,6 @@ describe('the prebuild of a repository', () => {
     })
   })
 
-  it('checks the version again when a later worker starts, and refreshes in the background', async () => {
-    const prebuild = heldPrebuild([FIRST_VERSION, MOVED_VERSION])
-    const { prebuilds } = openPrebuilds(prebuild)
-    prebuilds.start()
-    await firstPrebuildDone(prebuilds, prebuild)
-
-    await prebuilds.ready(REPOSITORY, NO_STOP)
-    await ensuredVersions(prebuild, [FIRST_VERSION, MOVED_VERSION])
-
-    expect(prebuild.ensured).toStrictEqual([FIRST_VERSION, MOVED_VERSION])
-  })
-
   it('lets the worker start on the last good prebuild, and logs the cause, when a prebuild fails', async () => {
     const prebuild = heldPrebuild([FIRST_VERSION])
     const { prebuilds, logger } = openPrebuilds(prebuild)

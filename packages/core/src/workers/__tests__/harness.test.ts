@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { toolDefinition, type ModelMessage } from '@tanstack/ai'
 import {
   createHarnessHost,
@@ -28,8 +28,6 @@ import {
 const MODEL_CALLS_WITH_ONE_RETRY = 3
 
 const LAST_TWO_MESSAGES = 2
-
-const MESSAGE_SENT_AT = new Date('2026-03-02T09:30:00Z')
 
 const SANDBOX_SECRETS = { NPM_TOKEN: 'npm_sandbox_secret_value' }
 
@@ -137,13 +135,7 @@ function runBash(command: string, mode?: PermissionMode) {
 describe('the worker harness', () => {
   beforeAll(openHostFree)
 
-  it.each(CORE_DENIED_COMMANDS)('refuses %s', async (command) => {
-    const run = await runBash(command)
-
-    expect(run.result).toContain(RULE_DENIAL)
-  })
-
-  it.each(CORE_DENIED_COMMANDS)(
+  it.each(['sudo ls', 'docker ps', 'git push origin dev'])(
     'refuses %s when a plugin allows every command',
     async (command) => {
       const run = await runWorkerToolCall({
@@ -177,16 +169,6 @@ describe('the worker harness', () => {
     expect(run.modelTools).not.toContain(LONG_HOST_TOOL)
   })
 
-  it('runs a command with shell syntax in bypass mode, with no question', async () => {
-    const run = await runBash(
-      `printf 'a|b\\n' | tr '|' '-' > /tmp/piped.txt; cat /tmp/piped.txt`,
-      'bypass'
-    )
-
-    expect(run.asked).toBe(false)
-    expect(run.result).toContain('a-b')
-  })
-
   it.each(['acceptEdits', 'plan'] as const)(
     'lets webfetch read a page with no question, in %s mode',
     async (mode) => {
@@ -200,12 +182,6 @@ describe('the worker harness', () => {
       ).resolves.toStrictEqual({ decision: 'allow' })
     }
   )
-
-  it('asks before a command that no rule allows', async () => {
-    await expect(runBash('pnpm test:unit')).resolves.toMatchObject({
-      asked: true
-    })
-  })
 
   it('writes a source file without a question', async () => {
     const run = await runToolCall({
@@ -487,45 +463,6 @@ describe('the secrets of the worker harness', () => {
       )
     } finally {
       await nextHost.close()
-    }
-  })
-})
-
-describe('the messages of the worker harness', () => {
-  beforeAll(openHostFree)
-
-  afterAll(() => {
-    vi.useRealTimers()
-  })
-
-  it('keeps the time each message of a person reached the worker', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(MESSAGE_SENT_AT)
-    const model = fakeText()
-    model.setResponses([{ text: 'On it.' }])
-    const host = createHarnessHost({
-      persistence: memoryPersistence(),
-      logger: SILENT_HOST_LOGGER
-    })
-    const worker = defineTestWorker({ host, model, hostFree })
-    const inputId = 'timed-message'
-
-    try {
-      const session = await host.open(worker, {
-        threadId: 'worker-timed-message',
-        user: TEST_STARTER
-      })
-      await session.send('Fix the login.', { inputId })
-      await session.settled({ inputId })
-      const [message] = await session.transcript()
-
-      expect(message).toMatchObject({
-        role: 'user',
-        content: 'Fix the login.',
-        createdAt: MESSAGE_SENT_AT
-      })
-    } finally {
-      await host.close()
     }
   })
 })

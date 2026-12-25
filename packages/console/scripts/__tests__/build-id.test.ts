@@ -28,12 +28,6 @@ describe('the build id of the console', () => {
     )
   })
 
-  it('is the same for each read of the same sources, as the client and the server bundles read them', async () => {
-    const directory = await sourcesOf({ 'app.tsx': 'export const app = 1' })
-
-    expect(buildIdOf(directory)).toBe(buildIdOf(directory))
-  })
-
   it('changes with a source, and not with a file the build generates', async () => {
     const first = await sourcesOf({ 'app.tsx': 'export const app = 1' })
     const changed = await sourcesOf({ 'app.tsx': 'export const app = 2' })

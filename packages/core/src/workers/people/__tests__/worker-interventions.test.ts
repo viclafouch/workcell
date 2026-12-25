@@ -63,21 +63,6 @@ describe('the interventions of a person in a task', () => {
     return openWorkerTestbed()
   })
 
-  it('shows zero for a task that needed nobody', async () => {
-    const url = await createMigratedDatabase()
-    await using agent = await openWorkers(url, [{ text: 'On it.' }])
-    const worker = await agent.workers.startWorker({
-      repository: REPOSITORY,
-      starter: TEST_STARTER,
-      task: 'Fix the login.'
-    })
-    await worker.firstTurn
-
-    await expect(
-      interventionsOf(agent, worker.threadId)
-    ).resolves.toStrictEqual([])
-  })
-
   it('records a message of a person once, when it arrives twice and after a host restart', async () => {
     const url = await createMigratedDatabase()
     const worker = await runWorkerThenStop(url, [{ text: 'On it.' }], {

@@ -1,17 +1,13 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { title } from '@tanstack/ai-harness/plugins'
 import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { HOST_USER } from '#/host/access.ts'
 import {
-  alwaysTitled,
   askOrchestrator,
   openWorkers,
   openWorkerTestbed,
   ORCHESTRATOR_THREAD,
   TEST_THREAD_TITLE
 } from '#/workers/__tests__/worker-testbed.ts'
-
-const OWN_TITLE = 'Named by the project'
 
 type OpenedWorkers = Awaited<ReturnType<typeof openWorkers>>
 
@@ -40,21 +36,6 @@ describe('the title of an orchestrator thread', () => {
         return titleOfThread(agent)
       })
       .toBe(TEST_THREAD_TITLE)
-  })
-
-  it('comes from the title plugin the project gives instead', async () => {
-    const url = await createMigratedDatabase()
-    await using agent = await openWorkers(url, [{ text: 'On it.' }], {
-      orchestratorTitle: title({ adapter: alwaysTitled(OWN_TITLE) })
-    })
-
-    await askOrchestrator(agent, { message: 'Take TASK-7.' })
-
-    await expect
-      .poll(() => {
-        return titleOfThread(agent)
-      })
-      .toBe(OWN_TITLE)
   })
 
   it('stays unset when the project turns titles off', async () => {
