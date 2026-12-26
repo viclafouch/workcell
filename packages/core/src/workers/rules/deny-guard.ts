@@ -149,7 +149,7 @@ export function denyGuard(denials: readonly CommandDenial[]) {
             : undefined
         },
         onAfterToolCall: async (_ctx, { toolName, toolCall, result }) => {
-          if (!ruleDenialSchema.safeParse(result).success) {
+          if (!ruleDenialSchema.validate(result)) {
             return
           }
 

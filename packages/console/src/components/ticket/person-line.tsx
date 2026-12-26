@@ -15,7 +15,7 @@ export const PersonLine = ({ name, avatarUrl }: PersonLineProps) => {
           <AvatarImage src={avatarUrl} alt="" loading="lazy" />
         )}
         <AvatarFallback>
-          <UserIcon aria-hidden className="size-3" />
+          <UserIcon className="size-3" />
         </AvatarFallback>
       </Avatar>
       <span dir="auto" className="truncate">

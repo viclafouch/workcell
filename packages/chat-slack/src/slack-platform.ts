@@ -1,4 +1,4 @@
-import type { FileUpload } from 'chat'
+import type { AgentSessionStatus, FileUpload } from 'chat'
 import {
   cardToBlockKit,
   cardToFallbackText,
@@ -12,8 +12,7 @@ import {
   type ChatIdentity,
   type ChatMessage,
   type IdentityPost,
-  type PlatformExtras,
-  type SessionStatus
+  type PlatformExtras
 } from '@workcell/chat'
 
 export const SLACK_SECRET_NAMES = [
@@ -270,7 +269,7 @@ export function slackPlatform(
 
   const setStatus = async (
     threadId: string,
-    status: SessionStatus,
+    status: AgentSessionStatus,
     identity?: ChatIdentity
   ) => {
     const { channel, threadTs } = adapter.decodeThreadId(threadId)

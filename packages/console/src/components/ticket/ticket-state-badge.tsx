@@ -16,7 +16,6 @@ export const TicketStateBadge = ({ state }: TicketStateBadgeProps) => {
       className="max-w-48 min-w-0 shrink"
     >
       <Icon
-        aria-hidden
         className="text-muted-foreground"
         style={state.color === undefined ? undefined : { color: state.color }}
       />

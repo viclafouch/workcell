@@ -13,7 +13,7 @@ export const DescriptionDisclosure = ({
   return (
     <details open className="disclosure">
       <summary>
-        <ChevronDownIcon aria-hidden />
+        <ChevronDownIcon />
         Description
       </summary>
       {text === '' ? (

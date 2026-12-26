@@ -78,6 +78,7 @@ function readAnswer({ method, body }: SlackCall) {
 export function useSlackApi() {
   const calls: SlackCall[] = []
   const overrides = new Map<string, SlackAnswer>()
+  const refusals = new Set<string>()
 
   const server = setupServer(
     http.post('https://slack.com/api/:method', async ({ request, params }) => {
@@ -85,6 +86,10 @@ export function useSlackApi() {
         Object.fromEntries(new URLSearchParams(await request.text()))
       )
       const call = { method: z.string().parse(params.method), body }
+
+      if (refusals.delete(call.method)) {
+        return HttpResponse.json({ ok: false, error: 'internal_error' })
+      }
 
       const override = overrides.get(call.method)
 
@@ -130,6 +135,7 @@ export function useSlackApi() {
     vi.useFakeTimers({ toFake: ['Date'], now: SIGNED_AT })
     calls.length = 0
     overrides.clear()
+    refusals.clear()
   })
 
   afterEach(() => {
@@ -140,6 +146,9 @@ export function useSlackApi() {
     calls,
     answer: (method: string, answer: SlackAnswer) => {
       overrides.set(method, answer)
+    },
+    refuseOnce: (method: string) => {
+      refusals.add(method)
     },
     writes: (method: string) => {
       return calls.filter((call) => {
@@ -193,6 +202,7 @@ export function openSlackChat(state = createMemoryState()) {
     botToken: BOT_TOKEN,
     signingSecret: SIGNING_SECRET,
     agentView: true,
+    unfurlWaitMs: 0,
     logger
   })
   const chat = new Chat({

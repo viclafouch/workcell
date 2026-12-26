@@ -1,10 +1,11 @@
 import { RuleTester } from 'oxlint/plugins-dev'
-import { describe, it } from 'vitest'
+import { describe } from 'vitest'
 import { noCoreRuntimeImport } from '../no-core-runtime-import.ts'
+import { ruleCase } from './rule-case.ts'
 
 // oxlint-disable-next-line typescript/strict-void-return -- the oxlint RuleTester docs assign the vitest describe as is
 RuleTester.describe = describe
-RuleTester.it = it
+RuleTester.it = ruleCase
 
 const ruleTester = new RuleTester({
   languageOptions: { parserOptions: { lang: 'tsx' } }

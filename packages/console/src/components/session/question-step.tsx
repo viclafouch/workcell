@@ -1,4 +1,4 @@
-import { MessageCircleQuestionIcon } from 'lucide-react'
+import { MessageCircleQuestionMarkIcon } from 'lucide-react'
 import type { ToolCallPart } from '@tanstack/ai-harness/view'
 import { ChatMarkdown } from '#/components/markdown/chat-markdown.tsx'
 import { TraceIcon, TraceLine, TraceTitle } from '#/components/ui/trace.tsx'
@@ -16,7 +16,7 @@ export const QuestionStep = ({ part }: QuestionStepProps) => {
     <div className="flex flex-col gap-2">
       <TraceLine status={isAnswered ? undefined : 'pending'}>
         <TraceIcon>
-          <MessageCircleQuestionIcon />
+          <MessageCircleQuestionMarkIcon />
         </TraceIcon>
         <TraceTitle>
           {isAnswered ? 'Asked a person' : 'Asks a person'}

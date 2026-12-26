@@ -1,11 +1,11 @@
 import { cn } from 'cn'
-import { Loader2Icon } from 'lucide-react'
+import { LoaderCircleIcon } from 'lucide-react'
 
 type SpinnerProps = React.ComponentProps<'svg'>
 
 const Spinner = ({ className, ...props }: SpinnerProps) => {
   return (
-    <Loader2Icon
+    <LoaderCircleIcon
       data-slot="spinner"
       role="status"
       aria-label="Loading"

@@ -42,9 +42,14 @@ describe('the schedules of a config', () => {
   it.each([
     ['a starter who may not start work', { starter: { id: 'stranger' } }],
     ['a repository no sandbox runs', { repository: 'acme/elsewhere' }],
-    ['a cron rule that does not parse', { cron: 'every monday' }]
+    ['a cron rule that does not parse', { cron: 'every monday' }],
+    ['a time zone that does not exist', { timeZone: 'Europe/Nowhere' }]
   ])('refuse to start with %s', (_case, change) => {
     expect(openWith([{ ...RETRO, ...change }])).toThrow(ScheduleConfigError)
+  })
+
+  it('name the wrong part of a cron rule when they refuse it', () => {
+    expect(openWith([{ ...RETRO, cron: '0 25 * * MON' }])).toThrow(/hour/iu)
   })
 
   it('refuse to start with two schedules of one name', () => {

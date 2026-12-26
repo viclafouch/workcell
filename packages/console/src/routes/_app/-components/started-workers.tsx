@@ -44,7 +44,7 @@ export const StartedWorkers = ({ workers }: StartedWorkersProps) => {
               }
             >
               <ItemMedia variant="icon">
-                <CpuIcon aria-hidden />
+                <CpuIcon />
               </ItemMedia>
               <ItemContent className="min-w-0">
                 <ItemTitle dir="auto">{worker.name}</ItemTitle>
@@ -54,7 +54,7 @@ export const StartedWorkers = ({ workers }: StartedWorkersProps) => {
               </ItemContent>
               <ItemActions>
                 <StatusPill status={statusOfWorker(worker)} />
-                <ChevronRightIcon aria-hidden className="size-4" />
+                <ChevronRightIcon className="size-4" />
               </ItemActions>
             </Item>
           </li>

@@ -27,7 +27,7 @@ type WorkcellAccessParams = AcceptAllowedSendersParams & {
 
 const BEARER = /^Bearer (?<token>\S+)$/u
 
-function personOfRequest(
+export function personOfRequest(
   request: Request,
   personOfToken: WorkcellAccessParams['personOfToken']
 ) {

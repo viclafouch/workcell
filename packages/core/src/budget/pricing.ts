@@ -1,11 +1,15 @@
 import type { TokenUsage } from '@tanstack/ai'
 import type { SessionUsage, UsageCounts } from '@tanstack/ai-harness'
 
-type ModelPrices = {
+type TokenPrices = {
   input: number
   output: number
   cacheRead?: number
   cacheWrite?: number
+}
+
+type ModelPrices = TokenPrices & {
+  longPrompt?: TokenPrices & { overTokens: number }
 }
 
 export type ModelPriceTable = Readonly<Record<string, ModelPrices>>
@@ -33,8 +37,15 @@ function pricesOf(table: ModelPriceTable, modelId: string) {
   return prices
 }
 
+function callPrices(prices: ModelPrices, promptTokens: number) {
+  return prices.longPrompt !== undefined &&
+    promptTokens > prices.longPrompt.overTokens
+    ? prices.longPrompt
+    : prices
+}
+
 function priceTokens(
-  prices: ModelPrices,
+  prices: TokenPrices,
   {
     promptTokens,
     completionTokens,
@@ -56,23 +67,38 @@ function modelIdOf(providerAndModel: string) {
   return providerAndModel.slice(providerAndModel.indexOf('/') + 1)
 }
 
+function billedTokensOf(usage: TokenUsage): BilledTokens {
+  return {
+    promptTokens: usage.promptTokens,
+    completionTokens: usage.completionTokens,
+    cachedTokens: usage.promptTokensDetails?.cachedTokens ?? 0,
+    cacheWriteTokens: usage.promptTokensDetails?.cacheWriteTokens ?? 0
+  }
+}
+
 export function createModelPricing(table: ModelPriceTable) {
+  const costOfCall = (modelId: string, usage: TokenUsage) => {
+    return (
+      usage.cost ??
+      priceTokens(
+        callPrices(pricesOf(table, modelId), usage.promptTokens),
+        billedTokensOf(usage)
+      )
+    )
+  }
+
   return {
     requirePrices: (modelIds: readonly string[]) => {
       for (const modelId of modelIds) {
         pricesOf(table, modelId)
       }
     },
-    costOfCall: (modelId: string, usage: TokenUsage) => {
-      return (
-        usage.cost ??
-        priceTokens(pricesOf(table, modelId), {
-          promptTokens: usage.promptTokens,
-          completionTokens: usage.completionTokens,
-          cachedTokens: usage.promptTokensDetails?.cachedTokens ?? 0,
-          cacheWriteTokens: usage.promptTokensDetails?.cacheWriteTokens ?? 0
-        })
-      )
+    costOfCall,
+    longPromptExtra: (modelId: string, usage: TokenUsage) => {
+      return usage.cost === undefined
+        ? costOfCall(modelId, usage) -
+            priceTokens(pricesOf(table, modelId), billedTokensOf(usage))
+        : 0
     },
     costOfUsage: (usage: SessionUsage) => {
       return Object.entries(usage.byModel).reduce((total, [model, counts]) => {

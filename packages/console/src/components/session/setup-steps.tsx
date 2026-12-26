@@ -142,7 +142,7 @@ const EarlierRun = ({ steps }: EarlierRunProps) => {
   return first === undefined ? null : (
     <details className="disclosure">
       <summary>
-        <ChevronDownIcon aria-hidden />
+        <ChevronDownIcon />
         <span>
           Earlier setup, at{' '}
           <time dateTime={new Date(first.startedAt).toISOString()}>

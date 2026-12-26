@@ -1,3 +1,4 @@
+import { http } from 'msw/http'
 import { setupServer } from 'msw/node'
 import {
   afterEach,
@@ -8,6 +9,9 @@ import {
   it,
   vi
 } from 'vitest'
+import { z } from 'zod'
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { SpanKind, trace } from '@opentelemetry/api'
 import {
   InMemorySpanExporter,
@@ -38,17 +42,51 @@ const TOKEN_SECRET = 'EVENTS_TOKEN'
 
 const NO_CONTENT = 204
 
-const eventsServer = createEventsServer()
+const SERVICE_UNAVAILABLE = 503
 
-const network = setupServer(...eventsServer.handlers)
+function useEventsNetwork() {
+  const eventsServer = createEventsServer()
+  const network = setupServer(...eventsServer.handlers)
+
+  beforeAll(() => {
+    network.listen({ onUnhandledFrame: 'error' })
+
+    return () => {
+      network.close()
+    }
+  })
+
+  beforeEach(() => {
+    eventsServer.reset()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(SENT_AT)
+  })
+
+  afterEach(() => {
+    network.resetHandlers()
+    vi.useRealTimers()
+  })
+
+  return { eventsServer, network }
+}
+
+const { eventsServer, network } = useEventsNetwork()
+
+type EventRoute = Awaited<ReturnType<typeof openMcpEventSubscriptions>>['route']
 
 type EventBedParams = {
   take: (event: TakenEvent) => Promise<void>
+  mount?: (route: EventRoute) => Promise<void>
   resync?: () => Promise<void>
   databaseUrl?: string
 }
 
-async function openEventBed({ take, resync, databaseUrl }: EventBedParams) {
+async function openEventBed({
+  take,
+  mount,
+  resync,
+  databaseUrl
+}: EventBedParams) {
   await using stack = new AsyncDisposableStack()
   const url = databaseUrl ?? (await createMigratedDatabase())
   const database = stack.use(openTestDatabase(url))
@@ -90,6 +128,8 @@ async function openEventBed({ take, resync, databaseUrl }: EventBedParams) {
       logger: SILENT_HOST_LOGGER
     })
   )
+  await mount?.(subscriptions.route)
+  await subscriptions.subscribe()
   await intake.resume()
   const opened = stack.move()
 
@@ -110,6 +150,46 @@ async function openEventBed({ take, resync, databaseUrl }: EventBedParams) {
   }
 }
 
+function createVerifyingServer() {
+  const mounted: EventRoute[] = []
+  const events = new EventsExtension({
+    webhookTtlMs: 3_600_000,
+    trustedOrigins: [CALLBACK_URL.origin],
+    getPrincipal: () => {
+      return 'host'
+    },
+    webhookSender: async ({ url, headers, body }) => {
+      const answer = await mounted[0]?.fetch(
+        new Request(url, { method: 'POST', headers, body })
+      )
+
+      return answer === undefined
+        ? { error: 'connection_refused' }
+        : { status: answer.status, body: await answer.text() }
+    }
+  })
+  const labelled = events.registerEvent(LABELLED_EVENT, {
+    emitOnly: true,
+    payloadSchema: z.object({ ticket: z.string() })
+  })
+  const { fetch: serve } = createMcpHandler(() => {
+    return new McpServer(
+      { name: 'test-verifying', version: '1.0.0' },
+      { extensions: [events] }
+    )
+  })
+
+  return {
+    labelled,
+    handler: http.all(EVENTS_SERVER_URL, ({ request }) => {
+      return serve(request)
+    }),
+    mount: async (route: EventRoute) => {
+      mounted.push(route)
+    }
+  }
+}
+
 async function deliverOnAHostThatStops(
   databaseUrl: string,
   event: Parameters<typeof eventsServer.eventDelivery>[0]
@@ -122,24 +202,6 @@ async function deliverOnAHostThatStops(
 }
 
 describe('the MCP events of a server that ships them', () => {
-  beforeAll(() => {
-    network.listen({ onUnhandledFrame: 'error' })
-
-    return () => {
-      network.close()
-    }
-  })
-
-  beforeEach(() => {
-    eventsServer.reset()
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(SENT_AT)
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
   it('subscribes with a callback on the host, and takes each event once by its id, with its data', async () => {
     const taken: TakenEvent[] = []
     await using bed = await openEventBed({
@@ -396,5 +458,63 @@ describe('the MCP events of a server that ships them', () => {
 
     expect(failed.status).toBe(NO_CONTENT)
     expect(taken).toStrictEqual(['event-2'])
+  })
+})
+
+describe('the MCP event subscriptions of a host that starts', () => {
+  it('answers a server that checks its callback before it takes the subscription, then takes its events', async () => {
+    const verifying = createVerifyingServer()
+    network.use(verifying.handler)
+    const taken: string[] = []
+    await using _bed = await openEventBed({
+      mount: verifying.mount,
+      take: async ({ eventId }) => {
+        taken.push(eventId)
+      }
+    })
+
+    await verifying.labelled.emit({
+      eventId: 'event-1',
+      data: { ticket: 'ENG-1' }
+    })
+
+    await expect
+      .poll(() => {
+        return taken
+      })
+      .toStrictEqual(['event-1'])
+  })
+
+  it('asks the server again for lost events it reports before a restarted host renews its subscription', async () => {
+    const databaseUrl = await createMigratedDatabase()
+    await deliverOnAHostThatStops(databaseUrl, {
+      eventId: 'event-1',
+      data: { ticket: 'ENG-1' }
+    })
+    let resyncs = 0
+    const statuses: number[] = []
+    const reportGap = async (route: EventRoute) => {
+      const { status } = await route.fetch(
+        await eventsServer.gapDelivery('cursor-after-gap')
+      )
+      statuses.push(status)
+    }
+    await using restarted = await openEventBed({
+      databaseUrl,
+      mount: reportGap,
+      take: async () => {},
+      resync: async () => {
+        resyncs += 1
+      }
+    })
+
+    await reportGap(restarted.route)
+
+    expect(statuses).toStrictEqual([SERVICE_UNAVAILABLE, NO_CONTENT])
+    await expect
+      .poll(() => {
+        return resyncs
+      })
+      .toBe(1)
   })
 })

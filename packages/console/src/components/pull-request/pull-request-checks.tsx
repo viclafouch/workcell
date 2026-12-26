@@ -50,13 +50,12 @@ export const PullRequestChecks = ({
                 className="flex min-w-0 items-start gap-2.5 border-b py-2 text-sm last:border-b-0"
               >
                 <Icon
-                  aria-hidden
                   data-signal={signal}
                   className="mt-0.5 size-4 shrink-0 text-signal"
                 />
                 <span className="flex min-w-0 flex-1 flex-col">
                   {url === undefined ? (
-                    <span dir="auto" className="break-words">
+                    <span dir="auto" className="wrap-break-word">
                       {name}
                     </span>
                   ) : (
@@ -65,13 +64,10 @@ export const PullRequestChecks = ({
                       target="_blank"
                       rel="noreferrer"
                       dir="auto"
-                      className="break-words underline-offset-4 hover:underline"
+                      className="wrap-break-word underline-offset-4 hover:underline"
                     >
                       {name}
-                      <ExternalLinkIcon
-                        aria-hidden
-                        className="ml-1 inline size-3 text-muted-foreground"
-                      />
+                      <ExternalLinkIcon className="ml-1 inline size-3 text-muted-foreground" />
                       <span className="sr-only"> (opens in a new tab)</span>
                     </a>
                   )}

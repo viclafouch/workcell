@@ -1,3 +1,4 @@
+import type { AgentSessionStatus } from 'chat'
 import { AsyncQueuer } from '@tanstack/pacer'
 import {
   isPastItsUsualLength,
@@ -7,11 +8,7 @@ import {
   type SandboxSetupStepState
 } from '@workcell/core'
 import type { LogLine } from '#/connection/chat-logger.ts'
-import type {
-  ChatIdentity,
-  ChatSurface,
-  SessionStatus
-} from '#/connection/chat-surface.ts'
+import type { ChatIdentity, ChatSurface } from '#/connection/chat-surface.ts'
 import type { ChatLines } from '#/prompts/chat.ts'
 
 const STATUS_LINE_RENEWAL_MS = 60_000
@@ -21,7 +18,7 @@ const SESSION_STATUS = {
   running: 'processing',
   waiting: 'suspended',
   idle: 'active'
-} as const satisfies Record<LiveWorker['liveStatus'], SessionStatus>
+} as const satisfies Record<LiveWorker['liveStatus'], AgentSessionStatus>
 
 const WAITING_SETUP_STEPS = new Set<SandboxSetupStepState['step']>([
   'prebuild',

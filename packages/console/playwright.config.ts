@@ -26,7 +26,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `pnpm exec vite dev --port ${E2E_PORT}`,
+      command: `pnpm exec vite dev --port ${E2E_PORT} --bypass-lock`,
       url: E2E_URL,
       reuseExistingServer: false,
       timeout: 120_000

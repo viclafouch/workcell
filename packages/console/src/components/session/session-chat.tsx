@@ -5,7 +5,7 @@ import {
   ChevronDownIcon,
   CopyIcon,
   InfoIcon,
-  TriangleAlertIcon
+  TriangleExclamationPointIcon
 } from 'lucide-react'
 import type { ViewMessage } from '@tanstack/ai-harness/view'
 import { ChatMarkdown } from '#/components/markdown/chat-markdown.tsx'
@@ -55,7 +55,7 @@ const CopyMessageButton = ({ text }: CopyMessageButtonProps) => {
         void copy(text)
       }}
     >
-      {hasCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+      {hasCopied ? <CheckIcon /> : <CopyIcon />}
     </Button>
   )
 }
@@ -75,7 +75,7 @@ const MessageTime = ({ value }: MessageTimeProps) => {
     <time
       dateTime={new Date(value).toISOString()}
       title={formatDateTime(value)}
-      className="text-xs text-muted-foreground tabular"
+      className="text-xs text-muted-foreground tabular-nums"
     >
       {formatMessageTime(value, now)}
     </time>
@@ -129,7 +129,7 @@ const HostLine = ({ text, time }: HostLineProps) => {
     <article className="flex min-w-0 items-start gap-3 ps-9 text-sm text-muted-foreground">
       <details className="disclosure min-w-0 flex-1">
         <summary className="max-w-full">
-          <ChevronDownIcon aria-hidden />
+          <ChevronDownIcon />
           <span dir="auto" className="truncate font-normal">
             {summary}
           </span>
@@ -196,7 +196,7 @@ const TurnView = ({
 
     return (
       <Alert variant={isError ? 'destructive' : 'default'}>
-        {isError ? <TriangleAlertIcon aria-hidden /> : <InfoIcon aria-hidden />}
+        {isError ? <TriangleExclamationPointIcon /> : <InfoIcon />}
         <AlertDescription>{turn.message.text}</AlertDescription>
       </Alert>
     )
@@ -254,7 +254,7 @@ export const SessionChat = ({
     <MessageScrollerProvider autoScroll>
       <MessageScroller className="h-full min-h-0 rounded-xl border bg-card">
         {header}
-        <MessageScrollerViewport className="rounded-b-xl focus-visible:[outline-offset:calc(var(--focus-width)*-1)]">
+        <MessageScrollerViewport className="rounded-b-xl focus-visible:outline-offset-[calc(var(--focus-width)*-1)]">
           <MessageScrollerContent
             aria-label="Transcript"
             aria-busy={isStreaming || !speakers.isSettled}

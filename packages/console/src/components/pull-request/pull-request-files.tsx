@@ -40,16 +40,13 @@ export const PullRequestFiles = ({
               key={path}
               className="flex min-w-0 items-center gap-2 py-1.5 text-sm"
             >
-              <Icon
-                aria-hidden
-                className="size-4 shrink-0 text-muted-foreground"
-              />
+              <Icon className="size-4 shrink-0 text-muted-foreground" />
               <span className="sr-only">{status}</span>
               <MiddleTruncate
                 text={path}
                 className="flex-1 font-mono text-label"
               />
-              <span className="shrink-0 tabular text-label">
+              <span className="shrink-0 tabular-nums text-label">
                 <span data-signal="success" className="text-signal">
                   +{formatCount(additions)}
                 </span>{' '}

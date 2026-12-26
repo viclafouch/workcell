@@ -3,16 +3,16 @@ type TicketLinksParams = {
   ticketUrlPrefix: string
 }
 
-function escaped(text: string) {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`)
-}
-
 export function ticketLinks({ teamKeys, ticketUrlPrefix }: TicketLinksParams) {
   if (teamKeys.length === 0) {
     return []
   }
 
-  const keys = teamKeys.map(escaped).join('|')
+  const keys = teamKeys
+    .map((key) => {
+      return RegExp.escape(key)
+    })
+    .join('|')
 
   return [
     {

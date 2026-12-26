@@ -1,5 +1,9 @@
 import { defineConfig } from 'oxlint'
-import { workcellLint } from '@workcell/oxlint-config'
+import {
+  importRestrictions,
+  modelProviderBans,
+  workcellLint
+} from '@workcell/oxlint-config'
 
 const ROOT_LOGGER_PATH = {
   name: 'pino',
@@ -7,46 +11,14 @@ const ROOT_LOGGER_PATH = {
     'Take the logger as a parameter, typed by the methods that the module calls. The distribution passes a child of the root logger that createLogger() of src/logger.ts makes.'
 }
 
-const MODEL_PROVIDER_MESSAGE =
+const MODEL_PROVIDERS = modelProviderBans(
   'Take a text adapter from createModels() of src/models/models.ts.'
+)
 
-const MODEL_PROVIDER_PATHS = [
-  '@tanstack/ai-anthropic',
-  '@tanstack/ai-openai'
-].map((name) => {
-  return { name, message: MODEL_PROVIDER_MESSAGE }
-})
-
-const MODEL_PROVIDER_PATTERN = {
-  group: ['@tanstack/ai-anthropic/*', '@tanstack/ai-openai/*'],
-  message: MODEL_PROVIDER_MESSAGE
-}
-
-const RESTRICTED_IMPORT_PATHS = [ROOT_LOGGER_PATH, ...MODEL_PROVIDER_PATHS]
-
-type RestrictedImportsRule = [
-  'error',
-  {
-    paths: typeof RESTRICTED_IMPORT_PATHS
-    patterns: (typeof MODEL_PROVIDER_PATTERN)[]
-  }
-]
-
-function restrictImportsExcept(
-  ...allowed: readonly object[]
-): RestrictedImportsRule {
-  return [
-    'error',
-    {
-      paths: RESTRICTED_IMPORT_PATHS.filter((path) => {
-        return !allowed.includes(path)
-      }),
-      patterns: allowed.includes(MODEL_PROVIDER_PATTERN)
-        ? []
-        : [MODEL_PROVIDER_PATTERN]
-    }
-  ]
-}
+const restrictImportsExcept = importRestrictions([
+  ROOT_LOGGER_PATH,
+  ...MODEL_PROVIDERS
+])
 
 export default defineConfig({
   extends: [workcellLint],
@@ -66,10 +38,7 @@ export default defineConfig({
       // The module that makes the model adapters
       files: ['src/models/models.ts'],
       rules: {
-        'no-restricted-imports': restrictImportsExcept(
-          ...MODEL_PROVIDER_PATHS,
-          MODEL_PROVIDER_PATTERN
-        )
+        'no-restricted-imports': restrictImportsExcept(...MODEL_PROVIDERS)
       }
     }
   ]

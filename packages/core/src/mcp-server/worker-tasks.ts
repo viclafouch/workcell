@@ -1,21 +1,21 @@
 import { z } from 'zod'
 import {
-  CallToolResultV2Schema,
-  CancelTaskRequestV2Schema,
-  GetTaskRequestV2Schema,
-  hasTaskClientCapabilityV2,
-  InputRequestsV2Schema,
-  TASKS_EXTENSION_ID_V2,
-  UpdateTaskRequestV2Schema,
-  type DetailedTaskV2
-} from '@modelcontextprotocol/ext-tasks/core/v2'
-import {
-  MissingRequiredClientCapabilityError,
   ProtocolError,
   ProtocolErrorCode,
+  type CallToolResult,
+  type InputResponse,
   type ServerContext,
-  type ServerExtension
+  type ServerExtension,
+  type ServerExtensionContext
 } from '@modelcontextprotocol/server'
+import {
+  declaresTasksExtension,
+  TasksExtension,
+  type DetailedTask,
+  type TaskAccess,
+  type TaskInputRequests,
+  type TaskStore
+} from '@modelcontextprotocol/server/ext/tasks'
 import type { HarnessUser } from '@tanstack/ai-harness'
 import type { HarnessMcpCaller } from '@tanstack/ai-mcp/harness'
 import {
@@ -35,21 +35,20 @@ import type { Workers } from '#/workers/workers.ts'
 
 const POLL_INTERVAL_MS = 5000
 
-const TASK_NOT_FOUND = 'Failed to retrieve task: Task not found'
-
 const startedWorkerSchema = z.object({
-  isError: z.literal(true).optional(),
-  structuredContent: z
-    .object({ worker: z.object({ name: z.string() }) })
-    .optional()
+  isError: z.literal(false).optional(),
+  structuredContent: z.object({ worker: z.object({ name: z.string() }) })
 })
 
-const elicitedAnswerSchema = z.object({
-  action: z.literal('accept'),
-  content: z.object({ answer: z.string() })
-})
+const elicitedAnswerSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('accept'),
+    content: z.object({ answer: z.string() })
+  }),
+  z.object({ action: z.enum(['decline', 'cancel']) })
+])
 
-type WorkerTasksParams = {
+type WorkerTaskStoreParams = {
   workers: Pick<
     Workers,
     | 'readWorkers'
@@ -60,57 +59,44 @@ type WorkerTasksParams = {
     | 'cancelWorker'
   >
   viewWorkers: ViewWorkers
-  personOf: (request: Request) => Promise<HarnessUser | null>
+}
+
+type RequestMiddleware = Parameters<ServerExtensionContext['use']>[1]
+
+type WorkerTasksParams = WorkerTaskStoreParams & {
+  personOf: (request: Request) => HarnessUser | null
   lists: (caller: HarnessMcpCaller, tool: string) => boolean
 }
 
-function speaksTasks(params: unknown, context: ServerContext) {
-  return (
-    hasTaskClientCapabilityV2(params) ||
-    hasTaskClientCapabilityV2({ _meta: context.mcpReq.envelope })
-  )
-}
-
-function requireTasks(params: unknown, context: ServerContext) {
-  if (!speaksTasks(params, context)) {
-    throw new MissingRequiredClientCapabilityError({
-      requiredCapabilities: { extensions: { [TASKS_EXTENSION_ID_V2]: {} } }
-    })
-  }
-}
-
-function inputRequestsOf(waits: WorkerView['waits']) {
-  return InputRequestsV2Schema.parse(
-    Object.fromEntries(
-      waits.map(({ waitId, kind, message }) => {
-        return [
-          waitId,
-          {
-            method: 'elicitation/create',
-            params: {
-              mode: 'form',
-              message: message ?? 'The worker waits for a person.',
-              requestedSchema: {
-                type: 'object',
-                properties: {
-                  answer:
-                    kind === 'approval'
-                      ? { type: 'string', enum: ['approve', 'reject'] }
-                      : { type: 'string' }
-                },
-                required: ['answer']
-              }
+function inputRequestsOf(waits: WorkerView['waits']): TaskInputRequests {
+  return Object.fromEntries(
+    waits.map(({ waitId, kind, message }) => {
+      return [
+        waitId,
+        {
+          method: 'elicitation/create',
+          params: {
+            mode: 'form',
+            message: message ?? 'The worker waits for a person.',
+            requestedSchema: {
+              type: 'object',
+              properties: {
+                answer:
+                  kind === 'approval'
+                    ? { type: 'string', enum: ['approve', 'reject'] }
+                    : { type: 'string' }
+              },
+              required: ['answer']
             }
           }
-        ]
-      })
-    )
+        }
+      ]
+    })
   )
 }
 
-function resultOf({ name, outcome, report }: ListedWorker) {
-  return CallToolResultV2Schema.parse({
-    resultType: 'complete',
+function resultOf({ name, outcome, report }: ListedWorker): CallToolResult {
+  return {
     content: [
       {
         type: 'text',
@@ -124,13 +110,13 @@ function resultOf({ name, outcome, report }: ListedWorker) {
       ...(report === undefined ? {} : { report })
     },
     isError: outcome?.value === 'blocked'
-  })
+  }
 }
 
 function detailedTaskOf(
   worker: ListedWorker,
   waits: WorkerView['waits']
-): DetailedTaskV2 {
+): DetailedTask {
   const task = {
     taskId: worker.threadId,
     createdAt: new Date(worker.createdAt).toISOString(),
@@ -157,160 +143,171 @@ function detailedTaskOf(
       }
 }
 
+function answerIn([waitId, response]: [string, InputResponse]) {
+  const answered = elicitedAnswerSchema.safeParse(response)
+
+  if (!answered.success) {
+    throw new ProtocolError(
+      ProtocolErrorCode.InvalidParams,
+      `The answer to ${waitId} does not fit the question of the worker.`
+    )
+  }
+
+  return answered.data.action === 'accept'
+    ? [{ waitId, answer: answered.data.content.answer }]
+    : []
+}
+
+function workerTaskStore({
+  workers,
+  viewWorkers
+}: WorkerTaskStoreParams): TaskStore {
+  const workerOf = async (taskId: string, { principal }: TaskAccess = {}) => {
+    const all = await workers.readWorkers(true)
+
+    return all.find(({ threadId, starterId }) => {
+      return threadId === taskId && starterId === principal
+    })
+  }
+
+  const taskOf = async (worker: ListedWorker) => {
+    const views = await viewWorkers()
+    const view = views.find(({ threadId }) => {
+      return threadId === worker.threadId
+    })
+
+    return detailedTaskOf(
+      worker,
+      view === undefined ? [] : await openWaitsOf(view, workers.lastReply)
+    )
+  }
+
+  const get = async (taskId: string, access?: TaskAccess) => {
+    const worker = await workerOf(taskId, access)
+
+    return worker && taskOf(worker)
+  }
+
+  return {
+    get,
+    create: async ({ context, principal }) => {
+      const taskId = String(context?.threadId)
+      const task = await get(taskId, { principal })
+
+      if (task === undefined) {
+        throw new Error(`No worker has the thread ${taskId}.`)
+      }
+
+      return task
+    },
+    update: async (taskId, inputResponses, access) => {
+      const worker = await workerOf(taskId, access)
+
+      if (worker?.starterId === undefined) {
+        return false
+      }
+
+      const { threadId, starterId } = worker
+      await Promise.all(
+        Object.entries(inputResponses)
+          .flatMap(answerIn)
+          .map(({ waitId, answer }) => {
+            return answerReplyOrWait({
+              workers,
+              threadId,
+              waitId,
+              person: { id: starterId },
+              answer,
+              inputId: `task:${waitId}`
+            })
+          })
+      )
+
+      return true
+    },
+    cancel: async (taskId, access) => {
+      const worker = await workerOf(taskId, access)
+
+      if (worker?.starterId === undefined) {
+        return false
+      }
+
+      const { threadId, starterId } = worker
+      await workers.cancelWorker({ threadId, person: { id: starterId } })
+
+      return true
+    }
+  }
+}
+
 export function workerTasks({
   workers,
   viewWorkers,
   personOf,
   lists
 }: WorkerTasksParams): ServerExtension {
-  const callerOf = async (context: ServerContext) => {
-    const request = context.http?.req
-    const person = request === undefined ? null : await personOf(request)
+  const callerOf = ({ http }: ServerContext) => {
+    const person = http?.req && personOf(http.req)
 
-    if (person === null) {
+    if (!person) {
       throw new ProtocolError(
         ProtocolErrorCode.InvalidRequest,
         'This server serves people only.'
       )
     }
 
-    return person
+    return { user: person, request: http.req }
   }
-  const workerOfCaller = async (taskId: string, context: ServerContext) => {
-    const [person, all] = await Promise.all([
-      callerOf(context),
-      workers.readWorkers(true)
-    ])
-    const worker = all.find(({ threadId }) => {
-      return threadId === taskId
-    })
+  const refuseUnlessListed = (tool: string): RequestMiddleware => {
+    return (request, context, next) => {
+      if (!lists(callerOf(context), tool)) {
+        throw new ProtocolError(
+          ProtocolErrorCode.InvalidRequest,
+          'This connection reads only: it changes no worker.'
+        )
+      }
 
-    if (worker === undefined || worker.starterId !== person.id) {
-      throw new ProtocolError(ProtocolErrorCode.InvalidParams, TASK_NOT_FOUND)
+      return next(request, context)
     }
-
-    return { person, worker }
   }
-  const workerToChange = async (
-    taskId: string,
-    context: ServerContext,
-    tool: string
-  ) => {
-    const changed = await workerOfCaller(taskId, context)
-
-    if (!lists({ user: changed.person, request: context.http?.req }, tool)) {
-      throw new ProtocolError(
-        ProtocolErrorCode.InvalidRequest,
-        'This connection reads only: it changes no worker.'
-      )
+  const tasks = new TasksExtension(workerTaskStore({ workers, viewWorkers }), {
+    defaultTtlMs: null,
+    principal: (context) => {
+      return callerOf(context).user.id
     }
-
-    return changed
-  }
-  const waitsOf = async (worker: ListedWorker) => {
-    const views = await viewWorkers()
-    const view = views.find(({ threadId }) => {
-      return threadId === worker.threadId
-    })
-
-    return view === undefined ? [] : openWaitsOf(view, workers.lastReply)
-  }
-  const taskOf = async (worker: ListedWorker) => {
-    return detailedTaskOf(worker, await waitsOf(worker))
-  }
+  })
 
   return {
-    id: TASKS_EXTENSION_ID_V2,
+    id: tasks.id,
     setup: (extension) => {
+      extension.use('tasks/update', refuseUnlessListed(ANSWER_WORKER))
+      extension.use('tasks/cancel', refuseUnlessListed(STOP_WORKER))
+      tasks.setup(extension)
       extension.use('tools/call', async (request, context, next) => {
         const result = await next(request, context)
         const started = startedWorkerSchema.safeParse(result)
 
         if (
           request.params?.name !== START_WORKER ||
-          !speaksTasks(request.params, context) ||
-          !started.success ||
-          started.data.isError === true ||
-          started.data.structuredContent === undefined
+          !declaresTasksExtension(context) ||
+          !started.success
         ) {
           return result
         }
 
         const { name } = started.data.structuredContent.worker
-        const [person, live] = await Promise.all([
-          callerOf(context),
-          workers.listWorkers()
-        ])
+        const live = await workers.listWorkers()
         const worker = live.find((candidate) => {
-          return candidate.name === name && candidate.starterId === person.id
+          return (
+            candidate.name === name &&
+            candidate.starterId === callerOf(context).user.id
+          )
         })
 
         return worker === undefined
           ? result
-          : { resultType: 'task', ...(await taskOf(worker)) }
+          : tasks.create(context, { context: { threadId: worker.threadId } })
       })
-      extension.setRequestHandler(
-        'tasks/get',
-        { params: GetTaskRequestV2Schema.shape.params },
-        async (params, context) => {
-          requireTasks(params, context)
-          const { worker } = await workerOfCaller(params.taskId, context)
-
-          return { resultType: 'complete', ...(await taskOf(worker)) }
-        }
-      )
-      extension.setRequestHandler(
-        'tasks/update',
-        {
-          params: UpdateTaskRequestV2Schema.shape.params.pick({ taskId: true })
-        },
-        async (params, context) => {
-          requireTasks(params, context)
-          const { person, worker } = await workerToChange(
-            params.taskId,
-            context,
-            ANSWER_WORKER
-          )
-
-          await Promise.all(
-            Object.entries(context.mcpReq.inputResponses ?? {}).map(
-              async ([waitId, response]) => {
-                const accepted = elicitedAnswerSchema.safeParse(response)
-
-                if (!accepted.success) {
-                  return false
-                }
-
-                return answerReplyOrWait({
-                  workers,
-                  threadId: worker.threadId,
-                  waitId,
-                  person,
-                  answer: accepted.data.content.answer,
-                  inputId: `task:${waitId}`
-                })
-              }
-            )
-          )
-
-          return { resultType: 'complete' }
-        }
-      )
-      extension.setRequestHandler(
-        'tasks/cancel',
-        { params: CancelTaskRequestV2Schema.shape.params },
-        async (params, context) => {
-          requireTasks(params, context)
-          const { person, worker } = await workerToChange(
-            params.taskId,
-            context,
-            STOP_WORKER
-          )
-          await workers.cancelWorker({ threadId: worker.threadId, person })
-
-          return { resultType: 'complete' }
-        }
-      )
     }
   }
 }

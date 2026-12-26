@@ -9,6 +9,11 @@ import {
   type GithubOctokit
 } from '#/api/github-octokit.ts'
 import {
+  pullRequestRefOf,
+  type PullRequestRef
+} from '#/api/pull-request-ref.ts'
+import { latestRunsOf } from '#/api/workflow-runs.ts'
+import {
   checkCountsOf,
   closedAtOf,
   FILE_STATUSES,
@@ -24,12 +29,7 @@ import {
 } from './details-mapping.ts'
 import { PULL_REQUEST_QUERY, type DetailsData } from './details-query.ts'
 import { GITHUB_MARK } from './github-mark.ts'
-import {
-  githubBranchUrl,
-  githubRepositoryUrl,
-  pullRequestRefOf,
-  type PullRequestRef
-} from './pull-request-url.ts'
+import { githubBranchUrl, githubRepositoryUrl } from './pull-request-url.ts'
 
 const ACTIONS_PAGE_SIZE = 100
 
@@ -68,42 +68,34 @@ export function githubPullRequests(octokit: GithubOctokit): PullRequests {
       return []
     }
 
-    const newestFirst = workflowRuns.toSorted((first, second) => {
-      return Number(second.id) - Number(first.id)
-    })
-    const runs = await Promise.all(
-      newestFirst.map(async (run, index) => {
-        const jobs = await octokit.paginate(
-          'GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs',
-          {
-            owner,
-            repo,
-            run_id: Number(run.id),
-            filter: 'all',
-            per_page: ACTIONS_PAGE_SIZE
-          }
-        )
-        const isLatestOfItsWorkflow =
-          newestFirst.findIndex(({ workflow_id, event }) => {
-            return workflow_id === run.workflow_id && event === run.event
-          }) === index
-        const shown = isLatestOfItsWorkflow
-          ? jobs.filter(({ run_attempt }) => {
-              return run_attempt === run.run_attempt
-            })
-          : []
+    const jobsOfRuns = await Promise.all(
+      latestRunsOf(workflowRuns)
+        .toReversed()
+        .map(async ({ id, run_attempt }) => {
+          const jobs = await octokit.paginate(
+            'GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs',
+            {
+              owner,
+              repo,
+              run_id: Number(id),
+              filter: 'all',
+              per_page: ACTIONS_PAGE_SIZE
+            }
+          )
 
-        return shown.map(({ name, status, conclusion, html_url }) => {
-          return {
-            name,
-            state: jobStateOf(status, conclusion),
-            url: html_url ?? undefined
-          }
+          return jobs.filter((job) => {
+            return job.run_attempt === run_attempt
+          })
         })
-      })
     )
 
-    return runs.toReversed().flat()
+    return jobsOfRuns.flat().map(({ name, status, conclusion, html_url }) => {
+      return {
+        name,
+        state: jobStateOf(status, conclusion),
+        url: html_url ?? undefined
+      }
+    })
   }
 
   const read = async (url: string): Promise<PullRequestDetails | null> => {

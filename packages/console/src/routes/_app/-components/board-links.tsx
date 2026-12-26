@@ -16,7 +16,7 @@ const ColumnAnchor = ({ className, children, ...props }: ColumnAnchorProps) => {
       )}
     >
       {children}
-      <ChevronRightIcon aria-hidden className="size-3.5" />
+      <ChevronRightIcon className="size-3.5" />
     </a>
   )
 }

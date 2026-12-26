@@ -3,7 +3,7 @@
   "ui": "tui",
   "agentGuidance": true,
   "globalDependencies": [".nvmrc"],
-  "globalPassThroughEnv": ["CI", "DOCKER_*", "TESTCONTAINERS_*"],
+  "globalPassThroughEnv": ["AI_AGENT", "CI", "TESTCONTAINERS_*"],
   "cacheMaxAge": "7d",
   "futureFlags": {
     "affectedUsingTaskInputs": true,

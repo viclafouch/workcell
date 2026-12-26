@@ -52,14 +52,6 @@ export function redRoundsOf({ redRounds }: WatchedWorker) {
   return redRoundsSchema.safeParse(redRounds).data ?? []
 }
 
-const PULL_REQUEST_PATH = /\/pull\/(?<number>\d+)$/u
-
-export function recordedNumberOf(pullRequest: string | undefined) {
-  const number = pullRequest?.match(PULL_REQUEST_PATH)?.groups?.number
-
-  return number === undefined ? undefined : Number(number)
-}
-
 export function isMergePending(worker: WatchedWorker) {
   return (
     mergeMetadataSchema.safeParse(worker).data?.hostMerge?.uuid !== undefined

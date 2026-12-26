@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { cn } from 'cn/vite'
-import { defineConfig, searchForWorkspaceRoot } from 'vite'
+import { defineConfig } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
@@ -57,17 +57,6 @@ const DEVELOPMENT_ALIASES = [
   }
 ]
 
-const FONT_PACKAGES = [
-  '@fontsource-variable/atkinson-hyperlegible-next',
-  '@fontsource-variable/atkinson-hyperlegible-mono'
-]
-
-const fontPackageDirectories = FONT_PACKAGES.map((name) => {
-  return fileURLToPath(
-    new URL('.', import.meta.resolve(`${name}/package.json`))
-  )
-})
-
 export default defineConfig(({ command }) => {
   return {
     resolve: {
@@ -92,10 +81,7 @@ export default defineConfig(({ command }) => {
         clientFiles: ['./src/routes/**/*.tsx', './src/components/session/*.tsx']
       },
       fs: {
-        allow: [
-          searchForWorkspaceRoot(process.cwd()),
-          ...fontPackageDirectories
-        ]
+        strict: 'extended'
       }
     },
     plugins: [
@@ -109,10 +95,6 @@ export default defineConfig(({ command }) => {
           client: {
             specifiers: SERVER_ONLY_SPECIFIERS
           }
-        },
-        router: {
-          quoteStyle: 'single',
-          semicolons: false
         }
       }),
       react({ compiler: { reportDiagnostics: true } })

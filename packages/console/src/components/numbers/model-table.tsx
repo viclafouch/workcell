@@ -28,7 +28,7 @@ const columns = helper.columns([
       const model = getValue()
 
       return (
-        <span className="font-medium [overflow-wrap:anywhere]">
+        <span className="font-medium wrap-anywhere">
           {model === undefined ? 'Not recorded' : modelName(model)}
         </span>
       )
@@ -37,19 +37,21 @@ const columns = helper.columns([
   helper.accessor('tasks', {
     header: 'Tasks',
     cell: ({ getValue }) => {
-      return <span className="tabular">{getValue()}</span>
+      return <span className="tabular-nums">{getValue()}</span>
     }
   }),
   helper.accessor('costPerTask', {
     header: 'Per task',
     cell: ({ getValue }) => {
-      return <span className="tabular">{formatUsd(getValue() ?? 0)}</span>
+      return <span className="tabular-nums">{formatUsd(getValue() ?? 0)}</span>
     }
   }),
   helper.accessor('interventionsPerTask', {
     header: 'Interventions',
     cell: ({ getValue }) => {
-      return <span className="tabular">{formatRatio(getValue() ?? 0)}</span>
+      return (
+        <span className="tabular-nums">{formatRatio(getValue() ?? 0)}</span>
+      )
     }
   })
 ])

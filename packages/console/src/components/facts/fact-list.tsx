@@ -31,7 +31,7 @@ export const Fact = ({
   return (
     <div className="col-span-2 grid grid-cols-subgrid items-start gap-x-4">
       <dt className="flex items-center gap-1.5 py-0.5 text-sm text-muted-foreground">
-        <Icon aria-hidden className="size-4" />
+        <Icon className="size-4" />
         {title}
       </dt>
       <dd className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 py-0.5 text-sm">

@@ -10,6 +10,14 @@ export type WorkerThreadLink = { id: string; label: string; url: string }
 
 const MAX_PLAN_TASKS = 50
 
+const MAX_PEOPLE_A_BUTTON_NAMES = 10
+
+function visibleToOf(approvers: readonly string[]) {
+  return approvers.length > MAX_PEOPLE_A_BUTTON_NAMES
+    ? undefined
+    : [...approvers]
+}
+
 function card(children: CardChild[], title?: string): CardElement {
   return { type: 'card', title, children }
 }
@@ -58,7 +66,7 @@ function openingCard({
             id: STOP_ACTION,
             label: lines.stop,
             style: 'danger' as const,
-            visibleTo: [...approvers]
+            visibleTo: visibleToOf(approvers)
           }
         ]
       : [])
@@ -139,7 +147,7 @@ export function approvalCard({
     })
     .join('\n')
   const asked = `${lines.approvalQuestion}\n\`\`\`\n${calls}\n\`\`\``
-  const visibleTo = [...approvers]
+  const visibleTo = visibleToOf(approvers)
 
   return {
     fallbackText: asked,

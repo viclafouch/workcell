@@ -110,7 +110,7 @@
   --container-measure: 72ch;
   --container-panel: 88rem;
   --container-panel-aside: 28rem;
-  --spacing-gutter: calc(var(--spacing) * 6);
+  --spacing-gutter: --spacing(6);
   --height-code: 18rem;
 
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
@@ -284,10 +284,6 @@
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
-}
-
-@utility tabular {
-  font-variant-numeric: tabular-nums;
 }
 
 @utility pt-topbar {

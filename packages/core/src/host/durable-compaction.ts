@@ -19,6 +19,10 @@ export const SummaryMiddleware = createExtensionPoint<ChatMiddleware>(
   'workcell/summary-middleware'
 )
 
+export const HeldCompaction = createExtensionPoint<() => Promise<boolean>>(
+  'workcell/held-compaction'
+)
+
 function textOf({ content }: ModelMessage) {
   if (typeof content === 'string') {
     return content
@@ -57,22 +61,36 @@ export function durableCompaction(compactionAdapter: AnyTextAdapter) {
   return definePlugin({
     name: COMPACTION_PLUGIN,
     setup: (setupContext) => {
+      const summarize = summarizeOldest({
+        keepRecentTokens: KEPT_RECENT_TOKENS,
+        summarize: (messages, input) => {
+          return conversationSummarizer({
+            adapter: compactionAdapter,
+            details: keepFirstUserMessage,
+            middleware: setupContext.collect(SummaryMiddleware)
+          })(messages, input)
+        }
+      })
+
+      const isHeld = async () => {
+        const holds = await Promise.all(
+          setupContext.collect(HeldCompaction).map((hold) => {
+            return hold()
+          })
+        )
+
+        return holds.includes(true)
+      }
+
       return {
         middleware: [
           withCompaction({
             maxTokens: COMPACT_AT_TOKENS,
             countTokens: 'usage',
             durable: true,
-            strategy: summarizeOldest({
-              keepRecentTokens: KEPT_RECENT_TOKENS,
-              summarize: (messages, input) => {
-                return conversationSummarizer({
-                  adapter: compactionAdapter,
-                  details: keepFirstUserMessage,
-                  middleware: setupContext.collect(SummaryMiddleware)
-                })(messages, input)
-              }
-            })
+            strategy: async (messages, input) => {
+              return (await isHeld()) ? null : summarize(messages, input)
+            }
           })
         ]
       }

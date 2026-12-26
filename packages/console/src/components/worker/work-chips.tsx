@@ -29,10 +29,7 @@ const ChipLink = ({ href, label, mark, children }: ChipLinkProps) => {
       )}
       <span className="shrink-0 font-semibold">{label}</span>
       {children}
-      <ExternalLinkIcon
-        aria-hidden
-        className="size-3 shrink-0 text-muted-foreground"
-      />
+      <ExternalLinkIcon className="size-3 shrink-0 text-muted-foreground" />
       <span className="sr-only">(opens in a new tab)</span>
     </a>
   )

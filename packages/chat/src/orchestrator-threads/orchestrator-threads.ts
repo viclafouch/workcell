@@ -1,5 +1,6 @@
 import {
   StreamingPlan,
+  type AgentSessionStatus,
   type CardElement,
   type Chat,
   type StreamChunk,
@@ -7,7 +8,6 @@ import {
 } from 'chat'
 import { EventType, type StreamChunk as TurnEvent } from '@tanstack/ai'
 import {
-  budgetEndOfChunk,
   sentFileOfChunk,
   type Orchestrator,
   type SentFile
@@ -18,7 +18,7 @@ import type {
   OrchestratorRoute
 } from '#/connection/chat-connection.ts'
 import type { LogLine } from '#/connection/chat-logger.ts'
-import type { ChatSurface, SessionStatus } from '#/connection/chat-surface.ts'
+import type { ChatSurface } from '#/connection/chat-surface.ts'
 import { splitAtSafeSpace } from '#/connection/text-links.ts'
 import { takeUploads, type SentFileSource } from '#/files/sent-file-uploads.ts'
 import { CHAT_LINES, type ChatLines } from '#/prompts/chat.ts'
@@ -42,7 +42,7 @@ type CreateOrchestratorThreadsParams = {
 
 type Outcome = Awaited<ReturnType<Orchestrator['ask']>>['outcome']
 
-const END_STATUS: Record<Outcome, SessionStatus> = {
+const END_STATUS: Record<Outcome, AgentSessionStatus> = {
   completed: 'active',
   aborted: 'active',
   failed: 'active',
@@ -65,20 +65,10 @@ export function isOrchestratorThreadIn(
 type ClosingLinesParams = {
   outcome: Outcome
   waits: readonly string[]
-  budgetEnd: string | undefined
   lines: ChatLines
 }
 
-function closingLines({
-  outcome,
-  waits,
-  budgetEnd,
-  lines
-}: ClosingLinesParams) {
-  if (budgetEnd !== undefined) {
-    return [budgetEnd]
-  }
-
+function closingLines({ outcome, waits, lines }: ClosingLinesParams) {
   if (outcome === 'aborted') {
     return [lines.stoppedTurn]
   }
@@ -89,8 +79,6 @@ function closingLines({
 
   return outcome === 'interrupted' ? waits : []
 }
-
-type TurnEnding = { budgetEnd?: string }
 
 type ReplyState = {
   controller?: ReadableStreamDefaultController<StreamChunk>
@@ -122,6 +110,9 @@ function createReplyStream(
         new ReadableStream<StreamChunk>({
           start: (controller) => {
             state.controller = controller
+          },
+          cancel: () => {
+            state.controller = undefined
           }
         }),
         { groupTasks: 'plan' }
@@ -214,7 +205,6 @@ export function createOrchestratorThreads({
     const plan = createTurnPlan(reply)
     const cards: CardElement[] = []
     const filesOfTurn: SentFile[] = []
-    const ending: TurnEnding = {}
     let textMessageId = ''
 
     const onEvent = (event: TurnEvent) => {
@@ -229,8 +219,6 @@ export function createOrchestratorThreads({
       }
 
       plan.onEvent(event)
-
-      ending.budgetEnd ??= budgetEndOfChunk(event)
 
       const card = cardOfChunk(event)
 
@@ -265,12 +253,7 @@ export function createOrchestratorThreads({
       turnLog.error({ error }, 'orchestrator turn failed')
     }
 
-    const closing = closingLines({
-      outcome,
-      waits,
-      budgetEnd: ending.budgetEnd,
-      lines
-    }).join('\n\n')
+    const closing = closingLines({ outcome, waits, lines }).join('\n\n')
 
     if (closing !== '') {
       reply.push({

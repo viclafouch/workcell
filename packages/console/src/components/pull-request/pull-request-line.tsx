@@ -39,7 +39,7 @@ const Verdict = ({ pullRequestKey, verdict }: VerdictProps) => {
         data-size="sm"
         className="state-label"
       >
-        <Icon aria-hidden />
+        <Icon />
         {label}
       </span>
       {verdict.detail === undefined ? null : (

@@ -22,7 +22,7 @@ export const EmptySection = ({
     <Empty className="border">
       <EmptyHeader>
         <EmptyMedia variant="icon">
-          <Icon aria-hidden />
+          <Icon />
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>{description}</EmptyDescription>

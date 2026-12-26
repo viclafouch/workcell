@@ -37,7 +37,8 @@ export function decideJudgeHarness(adapter: AnyEvaluateAdapter): JudgeHarness {
         questions: {
           [VERDICT]: boolean({ instructions: system ?? MERGED_CHANGE_RUBRIC })
         },
-        abortSignal: signal
+        abortSignal: signal,
+        debug: false
       }).catch((error: unknown) => {
         throw new InfrastructureError('The judge did not answer.', {
           cause: error

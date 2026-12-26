@@ -20,9 +20,6 @@ const PLAIN_MARKDOWN = {
 
 export default defineConfig({
   root: import.meta.dirname,
-  optimizeDeps: {
-    entries: [fileURLToPath(new URL('../src/console-app.tsx', import.meta.url))]
-  },
   resolve: {
     alias: [THEME_AWARE_CLASS_MERGE, PLAIN_MARKDOWN]
   },

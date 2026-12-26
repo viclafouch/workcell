@@ -21,11 +21,11 @@ const panelShapeSchema = z.object({
 })
 
 const matchIsBoard = (value: unknown): value is Board => {
-  return boardShapeSchema.safeParse(value).success
+  return boardShapeSchema.validate(value)
 }
 
 const matchIsWorkerPanel = (value: unknown): value is WorkerPanel => {
-  return panelShapeSchema.safeParse(value).success
+  return panelShapeSchema.validate(value)
 }
 
 export const boardOf = ({ isError, structuredContent }: ToolResult) => {

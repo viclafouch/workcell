@@ -84,8 +84,7 @@ function labelEventOf(eventId: string, payload: unknown) {
 function isPullRequestEvent(event: string, payload: unknown) {
   return (
     PULL_REQUEST_EVENTS.has(event) ||
-    (event === 'issue_comment' &&
-      pullRequestCommentSchema.safeParse(payload).success)
+    (event === 'issue_comment' && pullRequestCommentSchema.validate(payload))
   )
 }
 

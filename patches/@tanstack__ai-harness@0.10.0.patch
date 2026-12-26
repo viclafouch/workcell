@@ -97,6 +97,61 @@ index 50a24db..e4e0212 100644
  	}
  	/**
  	* A store notification can be a new offer. The owner applies it. A host
+diff --git a/dist/esm/session/inputs.js b/dist/esm/session/inputs.js
+index 400dfa3..508c3c5 100644
+--- a/dist/esm/session/inputs.js
++++ b/dist/esm/session/inputs.js
+@@ -405,7 +405,11 @@ var SessionInputs = class extends SessionBase {
+ 	* resolve them, so a new turn would fail with `pending_interrupts`.
+ 	*/
+ 	waitsForInterrupts() {
+-		return this.interrupted !== void 0 && this.activeTurn === void 0 && this.queue.length === 0;
++		return this.interrupted !== void 0 && this.activeTurn === void 0 && !this.resumeQueued();
++	}
++	/** A queued turn answers the interrupts the thread waits for. */
++	resumeQueued() {
++		return this.queue.some((turn) => turn.resume !== void 0);
+ 	}
+ 	/**
+ 	* Mark a `cancelInput` or `setDelivery` input applied. `change` lands in
+diff --git a/dist/esm/session/requests.js b/dist/esm/session/requests.js
+index 411e5ce..fa35ea8 100644
+--- a/dist/esm/session/requests.js
++++ b/dist/esm/session/requests.js
+@@ -553,6 +553,7 @@ var SessionRequests = class extends SessionState {
+ 			await this.refreshTurnInterrupts(target);
+ 			target.fail("cancelled", /* @__PURE__ */ new Error("Cancelled before it started."));
+ 			this.publishFinished(target);
++			this.drain();
+ 		} else {
+ 			for (const [questionId, question] of [...this.questions]) {
+ 				if (question.operationId !== target.id) continue;
+@@ -715,21 +716,23 @@ var SessionRequests = class extends SessionState {
+ 	*/
+ 	async expireInterrupted() {
+ 		const stopped = this.interrupted;
+-		if (!stopped || this.activeTurn || this.queue.length > 0) return;
++		if (!stopped || this.activeTurn || this.resumeQueued()) return;
+ 		const now = Date.now();
+ 		const isDue = (at) => at !== void 0 && at <= now;
+ 		const { interrupts } = stopped;
+ 		if (!interrupts.some((item) => isDue(this.interruptExpiry(item)))) return;
+ 		if (!await this.writer.own() || this.interrupted !== stopped) return;
++		if (this.activeTurn || this.resumeQueued()) return;
+ 		const resume = interrupts.map((interrupt) => ({
+ 			interruptId: interrupt.id,
+ 			status: "cancelled"
+ 		}));
+ 		if (interrupts.some((interrupt) => isDue(timeOf(interrupt.expiresAt)))) {
+ 			await this.consumeResume(resume);
++			if (this.activeTurn || this.resumeQueued()) return;
+ 			this.interrupted = void 0;
+ 			await this.saveInterrupted(void 0);
+-			this.checkIdle();
++			this.drain();
+ 			return;
+ 		}
+ 		const user = stopped.user;
 diff --git a/dist/esm/session/turn-parts.js b/dist/esm/session/turn-parts.js
 index 5941c42..2fa3710 100644
 --- a/dist/esm/session/turn-parts.js
@@ -110,10 +165,24 @@ index 5941c42..2fa3710 100644
  				...media.length > 0 ? { media } : {},
  				...wake ? { wake: true } : {}
 diff --git a/dist/esm/session/turn.js b/dist/esm/session/turn.js
-index 25a3d84..6cd2501 100644
+index 25a3d84..15cd48a 100644
 --- a/dist/esm/session/turn.js
 +++ b/dist/esm/session/turn.js
-@@ -806,6 +806,7 @@ var SessionTurn = class extends SessionAgents {
+@@ -212,7 +212,12 @@ var SessionTurn = class extends SessionAgents {
+ 			return;
+ 		}
+ 		if (this.activeTurn || this.holdTurns > 0) return;
+-		const next = this.queue.shift();
++		let at = 0;
++		if (this.interrupted !== void 0) {
++			at = this.queue.findIndex((turn) => turn.resume !== void 0);
++			if (at < 0) return this.checkIdle();
++		}
++		const [next] = this.queue.splice(at, 1);
+ 		if (!next) return this.checkIdle();
+ 		this.activeTurn = next.operation;
+ 		this.activeResume = next.resume !== void 0;
+@@ -806,6 +811,7 @@ var SessionTurn = class extends SessionAgents {
  						} } : {},
  						agentLoopStrategy: this.loopStrategy(),
  						...this.harness.toolExecution !== void 0 ? { toolExecution: this.harness.toolExecution } : {},

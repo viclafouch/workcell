@@ -1,4 +1,4 @@
-import { describe, expect, vi } from 'vitest'
+import { describe, expect } from 'vitest'
 import { createHarness, describeEval } from 'vitest-evals'
 import type { EvaluateAdapter } from '@tanstack/ai'
 import { verifierScript, type EvalCase } from '#/cases/eval-case.ts'
@@ -122,7 +122,6 @@ describe('the merged change judge', () => {
       it('fails as infrastructure noise, apart from a model failure', async ({
         run
       }) => {
-        vi.spyOn(console, 'error').mockImplementation(() => {})
         const result = await run(SAY_HI)
 
         await expect(

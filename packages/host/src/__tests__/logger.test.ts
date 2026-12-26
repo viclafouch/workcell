@@ -1,7 +1,7 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtempDisposable, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { toTanStackLogger } from '@workcell/core'
 import { createLogger } from '#/logger.ts'
@@ -58,18 +58,15 @@ describe('createLogger', () => {
   })
 
   it('writes to the current log file of its folder', async () => {
-    const folder = await mkdtemp(join(tmpdir(), 'host-logs-'))
-    onTestFinished(async () => {
-      await rm(folder, { recursive: true, force: true })
-    })
+    await using folder = await mkdtempDisposable(join(tmpdir(), 'host-logs-'))
 
-    createLogger({ file: join(folder, 'host.log') }).info(
+    createLogger({ file: join(folder.path, 'host.log') }).info(
       { token: SECRET },
       'The host is ready.'
     )
 
     await vi.waitFor(async () => {
-      const written = await readFile(join(folder, 'current.log'), 'utf8')
+      const written = await readFile(join(folder.path, 'current.log'), 'utf8')
 
       expect(written).toContain('The host is ready.')
       expect(written).not.toContain(SECRET)

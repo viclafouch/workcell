@@ -1,4 +1,8 @@
-import { InboxIcon, TicketIcon, TriangleAlertIcon } from 'lucide-react'
+import {
+  InboxIcon,
+  TicketIcon,
+  TriangleExclamationPointIcon
+} from 'lucide-react'
 import { createFileRoute } from '@tanstack/react-router'
 import type { QueuedTicket } from '@workcell/core'
 import { QueueList } from '#/components/queue/queue-list.tsx'
@@ -75,7 +79,7 @@ const QueuePage = () => {
     return (
       <div className="page">
         <EmptySection
-          icon={TriangleAlertIcon}
+          icon={TriangleExclamationPointIcon}
           title={`${queue.tracker} gave no queue`}
           description={queue.failure}
         />

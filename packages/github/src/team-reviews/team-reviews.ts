@@ -6,8 +6,8 @@ import type {
   TeamReviewState
 } from '@workcell/core'
 import { dataOnNotFound, type GithubOctokit } from '#/api/github-octokit.ts'
+import { pullRequestRefOf } from '#/api/pull-request-ref.ts'
 import { stateOf } from '#/pull-requests/details-mapping.ts'
-import { pullRequestRefOf } from '#/pull-requests/pull-request-url.ts'
 import {
   SAME_AUTHOR_QUERY,
   TEAM_REVIEW_QUERY,

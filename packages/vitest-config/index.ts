@@ -11,7 +11,7 @@ export const workcellVitest = {
     testTimeout: TEST_TIMEOUT_MS,
     env: { LOG_LEVEL: 'info' },
     isolate: false,
-    silent: 'passed-only',
+    silent: false,
     expect: {
       requireAssertions: true,
       poll: { timeout: POLL_TIMEOUT_UNDER_THE_TEST_TIMEOUT_MS }
@@ -21,6 +21,7 @@ export const workcellVitest = {
     unstubGlobals: true,
     unstubEnvs: true,
     sequence: { shuffle: { files: true, tests: true } },
-    setupFiles: ['@workcell/vitest-config/fail-on-console']
+    setupFiles: ['@workcell/vitest-config/fail-on-console'],
+    experimental: { traceTimeline: true }
   }
 } satisfies ViteUserConfig

@@ -48,9 +48,9 @@ export const ChangedFiles = ({ changes }: ChangedFilesProps) => {
                   setSelectedPath(change.path)
                 }}
               >
-                <Icon aria-hidden />
+                <Icon />
                 <PathLabel path={change.path} className="font-mono" />
-                <span className="ml-auto tabular text-label">
+                <span className="ml-auto tabular-nums text-label">
                   <span className="text-status-success">
                     +{change.additions}
                   </span>{' '}
@@ -67,7 +67,10 @@ export const ChangedFiles = ({ changes }: ChangedFilesProps) => {
           secret file.
         </p>
       ) : (
-        <LazyDiffCode patch={selected.patch} path={selected.path} />
+        <LazyDiffCode
+          patch={selected.patch}
+          label={`Changes to ${selected.path}`}
+        />
       )}
     </div>
   )

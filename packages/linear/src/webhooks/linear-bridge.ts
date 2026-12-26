@@ -95,7 +95,7 @@ function labelsChangedOf(
   const updatedFrom: unknown = payload.updatedFrom
   const isLabelChange =
     action === 'create' ||
-    (action === 'update' && labelsBeforeSchema.safeParse(updatedFrom).success)
+    (action === 'update' && labelsBeforeSchema.validate(updatedFrom))
 
   if (!isLabelChange) {
     return

@@ -45,11 +45,11 @@ export const QueuedTicketItem = ({ ticket, rank }: QueuedTicketItemProps) => {
       >
         {rank === null ? (
           <>
-            <CircleSlashIcon aria-hidden className="size-5 text-status" />
+            <CircleSlashIcon className="size-5 text-status" />
             <span className="sr-only">Cannot start</span>
           </>
         ) : (
-          <span className="text-2xl leading-none font-semibold tabular">
+          <span className="text-2xl leading-none font-semibold tabular-nums">
             <span className="sr-only">Number </span>
             {rank}
             <span className="sr-only"> in line</span>
@@ -66,7 +66,7 @@ export const QueuedTicketItem = ({ ticket, rank }: QueuedTicketItemProps) => {
             target="_blank"
             rel="noreferrer"
             dir="auto"
-            className="min-w-0 break-words outline-none after:absolute after:inset-0 after:rounded-md"
+            className="min-w-0 wrap-break-word outline-none after:absolute after:inset-0 after:rounded-md"
           >
             {title}
           </a>
@@ -96,7 +96,7 @@ export const QueuedTicketItem = ({ ticket, rank }: QueuedTicketItemProps) => {
         />
       </ItemContent>
       <ItemActions className="self-start pt-0.5 text-muted-foreground">
-        <ExternalLinkIcon aria-hidden className="size-4" />
+        <ExternalLinkIcon className="size-4" />
         <span className="sr-only">Opens in a new tab</span>
       </ItemActions>
     </Item>

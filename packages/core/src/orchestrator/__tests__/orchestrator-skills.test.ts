@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtempDisposable, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -47,10 +47,12 @@ describe('the skills of the orchestrator', () => {
 
   it('lists the skills of its skill folders, and loads one', async () => {
     const systemPrompts: string[] = []
-    const skillDir = await mkdtemp(join(tmpdir(), 'orchestrator-skills-'))
-    await mkdir(join(skillDir, 'write-release-notes'))
+    await using skillDir = await mkdtempDisposable(
+      join(tmpdir(), 'orchestrator-skills-')
+    )
+    await mkdir(join(skillDir.path, 'write-release-notes'))
     await writeFile(
-      join(skillDir, 'write-release-notes', 'SKILL.md'),
+      join(skillDir.path, 'write-release-notes', 'SKILL.md'),
       TEAM_SKILL
     )
     const url = await createMigratedDatabase()
@@ -63,11 +65,10 @@ describe('the skills of the orchestrator', () => {
         ),
         { text: 'Loaded.' }
       ]),
-      { orchestratorSkillDirs: [skillDir] }
+      { orchestratorSkillDirs: [skillDir.path] }
     )
 
     const answer = await askOrchestrator(agent, { message: 'Write the notes.' })
-    await rm(skillDir, { recursive: true, force: true })
 
     expect(systemPrompts.join('\n')).toContain('write-release-notes')
     expect(toolResultsOf(answer.events).join('\n')).toContain(

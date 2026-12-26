@@ -17,7 +17,7 @@ const ScoreTile = ({ label, value, detail, className }: ScoreTileProps) => {
   return (
     <Card size="sm" className={cn('gap-1 px-4', className)}>
       <span className="text-label text-muted-foreground">{label}</span>
-      <span className="text-2xl font-semibold tabular">{value}</span>
+      <span className="text-2xl font-semibold tabular-nums">{value}</span>
       <span className="text-label text-muted-foreground">{detail}</span>
     </Card>
   )
@@ -38,7 +38,7 @@ export const ScoreTiles = ({ summary }: ScoreTilesProps) => {
         <span className="text-label text-muted-foreground">
           Interventions per task, the number to drive to zero
         </span>
-        <span className="text-5xl font-semibold text-status tabular">
+        <span className="text-5xl font-semibold text-status tabular-nums">
           {formatRatio(summary.interventionsPerTask ?? 0)}
         </span>
         <span className="text-label text-muted-foreground">

@@ -56,7 +56,7 @@ export const DoneCard = ({
             />
           </span>
         )}
-        <span className="tabular">{formatUsd(worker.spentUsd)}</span>
+        <span className="tabular-nums">{formatUsd(worker.spentUsd)}</span>
         {worker.outcome === undefined ? null : (
           <TimeAgo value={worker.outcome.changedAt} className="ml-auto" />
         )}

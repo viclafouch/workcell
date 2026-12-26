@@ -2,6 +2,7 @@ import { setTimeout } from 'node:timers/promises'
 import { z } from 'zod'
 import { startLoop, type TakeEvent } from '@workcell/core'
 import type { FailedJob } from '#/api/github-api.ts'
+import { pullRequestRefOf } from '#/api/pull-request-ref.ts'
 import type {
   PullRequestHead,
   PullRequestRead,
@@ -17,7 +18,6 @@ import { failedCheckRunCount } from './red-checks.ts'
 import {
   isMergePending,
   matchIsOnABranch,
-  recordedNumberOf,
   redRoundsOf,
   type PullRequestWatcherParams,
   type WatchedWorker,
@@ -163,7 +163,9 @@ export function createPullRequestWatcher({
     return {
       repository,
       branch,
-      number: pullRequestNumbers.get(threadId) ?? recordedNumberOf(pullRequest)
+      number:
+        pullRequestNumbers.get(threadId) ??
+        pullRequestRefOf(pullRequest ?? '')?.number
     }
   }
 

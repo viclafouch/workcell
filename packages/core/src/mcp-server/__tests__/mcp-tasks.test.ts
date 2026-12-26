@@ -1,5 +1,4 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { CreateTaskResultV2Schema } from '@modelcontextprotocol/ext-tasks/core/v2'
 import { createMigratedDatabase } from '@workcell/postgres/testing'
 import {
   bash,
@@ -15,11 +14,14 @@ import {
   answerTask,
   COLLEAGUE_TOKEN,
   readTask,
+  startedTask,
   STARTER_TOKEN,
   taskRequest,
   taskStatusOf,
   wireClient
 } from './mcp-client.ts'
+
+const INVALID_PARAMS = -32_602
 
 const START_WORKER = {
   method: 'tools/call',
@@ -35,8 +37,7 @@ const START_WORKER = {
 }
 
 async function startTask(call: ReturnType<typeof wireClient>) {
-  const { result } = await call(START_WORKER)
-  const created = CreateTaskResultV2Schema.parse(result)
+  const created = await startedTask(call, START_WORKER)
 
   await expect
     .poll(() => {
@@ -134,6 +135,23 @@ describe('a worker as an MCP task', () => {
         return taskStatusOf(starter, taskId)
       })
       .toBe('completed')
+  })
+
+  it('refuses an answer that does not fit its question, and keeps the wait open', async () => {
+    const url = await createMigratedDatabase()
+    await using agent = await openWorkers(url, [bash('git init --quiet')], {
+      limits: SPENT_AFTER_ONE_CALL
+    })
+    const starter = wireClient(agent, STARTER_TOKEN)
+    const { taskId } = await startTask(starter)
+
+    const update = await answerTask(starter, taskId, {
+      action: 'accept',
+      content: { reply: 'Go on.' }
+    })
+
+    expect(update.error?.code).toBe(INVALID_PARAMS)
+    await expect(taskStatusOf(starter, taskId)).resolves.toBe('input_required')
   })
 
   it('cancels the task of a waiting worker on tasks/cancel, and frees its place', async () => {
