@@ -83,10 +83,12 @@ function restrictImportsExcept(
 export default defineConfig({
   extends: [workcellLint],
   rules: {
+    // The core takes these from its distribution or its own wrappers. The message of each ban says what to use
     'no-restricted-imports': restrictImportsExcept()
   },
   overrides: [
     {
+      // A test loses its threads at the end, which is what it wants
       files: ['src/**/*.test.ts'],
       plugins: ['vitest'],
       rules: {
@@ -94,12 +96,14 @@ export default defineConfig({
       }
     },
     {
+      // This module makes the local sandbox safe for the others
       files: ['src/testing/host-free-sandbox.ts'],
       rules: {
         'no-restricted-imports': restrictImportsExcept(LOCAL_SANDBOX_PATH)
       }
     },
     {
+      // These helpers serve the tests, and keep nothing after them
       files: ['src/testing/tool-call.ts', 'src/testing/library-question.ts'],
       rules: {
         'no-restricted-imports': restrictImportsExcept(MEMORY_PERSISTENCE_PATH)

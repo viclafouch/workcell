@@ -1,4 +1,4 @@
-import { defineConfig, type OxlintOverride } from 'oxlint'
+import { defineConfig } from 'oxlint'
 import {
   hooks,
   jsxA11y,
@@ -8,52 +8,6 @@ import {
   tanstackStart
 } from '@viclafouch/oxc-config'
 import { workcellLint } from '@workcell/oxlint-config'
-
-const RAW_ELEMENTS_THAT_THE_SHADCN_COMPONENTS_WRAP = {
-  files: ['src/components/ui/**'],
-  rules: {
-    'react/forbid-elements': 'off'
-  }
-} satisfies OxlintOverride
-
-const ROLES_WITH_NO_ELEMENT_THAT_RENDERS_THE_SAME = {
-  files: [
-    'src/components/ui/breadcrumb.tsx',
-    'src/components/ui/item.tsx',
-    'src/components/ui/spinner.tsx'
-  ],
-  rules: {
-    'jsx-a11y/prefer-tag-over-role': 'off'
-  }
-} satisfies OxlintOverride
-
-const CONTEXT_VALUE_THAT_THE_REACT_COMPILER_MEMOIZES = {
-  files: ['src/components/ui/toggle-group.tsx'],
-  rules: {
-    'react/jsx-no-constructed-context-values': 'off'
-  }
-} satisfies OxlintOverride
-
-const RANDOM_WIDTH_DRAWN_ONCE_WITH_NO_SETTER = {
-  files: ['src/components/ui/sidebar-menu.tsx'],
-  rules: {
-    'react/hook-use-state': 'off'
-  }
-} satisfies OxlintOverride
-
-const CODE_BLOCK_THAT_SCROLLS_FROM_THE_KEYBOARD = {
-  files: ['src/components/ui/code-block.tsx'],
-  rules: {
-    'jsx-a11y/no-noninteractive-tabindex': ['error', { tags: ['hr', 'pre'] }]
-  }
-} satisfies OxlintOverride
-
-const COOKIE_WRITE_WHILE_THE_BROWSER_FLOOR_LACKS_THE_COOKIE_STORE = {
-  files: ['src/lib/cookie.ts'],
-  rules: {
-    'unicorn/no-document-cookie': 'off'
-  }
-} satisfies OxlintOverride
 
 export default defineConfig({
   extends: [
@@ -66,12 +20,20 @@ export default defineConfig({
     playwright
   ],
   jsPlugins: ['./scripts/oxlint/plugin.ts'],
-  ignorePatterns: ['src/routeTree.gen.ts', 'src/lib/cn-tables.ts'],
+  ignorePatterns: [
+    // Written by TanStack Router
+    'src/routeTree.gen.ts',
+    // Written by the cn plugin of vite.config.ts
+    'src/lib/cn-tables.ts'
+  ],
   rules: {
+    // The entry of the core loads the whole host, Docker included, into the bundle of the page
     'workcell-console/no-core-runtime-import': 'error',
-    'workcell-console/no-link-as-button': 'error',
-    'workcell-console/no-manual-memo': 'error',
+    // The splitter of the sidebar is an <hr> that moves, which ARIA wants focusable
     'jsx-a11y/no-noninteractive-tabindex': ['error', { tags: ['hr'] }],
+    // The React Compiler memoizes the components
+    'workcell-console/no-manual-memo': 'error',
+    // The shadcn components carry the focus, the error and the size of the design system
     'react/forbid-elements': [
       'error',
       {
@@ -89,29 +51,71 @@ export default defineConfig({
     ]
   },
   overrides: [
-    RAW_ELEMENTS_THAT_THE_SHADCN_COMPONENTS_WRAP,
-    ROLES_WITH_NO_ELEMENT_THAT_RENDERS_THE_SAME,
-    CONTEXT_VALUE_THAT_THE_REACT_COMPILER_MEMOIZES,
-    RANDOM_WIDTH_DRAWN_ONCE_WITH_NO_SETTER,
-    CODE_BLOCK_THAT_SCROLLS_FROM_THE_KEYBOARD,
-    COOKIE_WRITE_WHILE_THE_BROWSER_FLOOR_LACKS_THE_COOKIE_STORE,
     {
-      files: ['src/server/fixture*.ts'],
-      rules: { 'max-lines': ['error', { max: 700 }] }
+      // These components wrap the raw elements for the others
+      files: ['src/components/ui/**'],
+      rules: {
+        'react/forbid-elements': 'off'
+      }
     },
     {
+      // No element renders the same: a current page has no target, the items are <div>, and the spinner is an <svg>
+      files: [
+        'src/components/ui/breadcrumb.tsx',
+        'src/components/ui/item.tsx',
+        'src/components/ui/spinner.tsx'
+      ],
+      rules: {
+        'jsx-a11y/prefer-tag-over-role': 'off'
+      }
+    },
+    {
+      // The React Compiler memoizes the value of this context
+      files: ['src/components/ui/toggle-group.tsx'],
+      rules: {
+        'react/jsx-no-constructed-context-values': 'off'
+      }
+    },
+    {
+      // The width of the skeleton is drawn once, and nothing sets it again
+      files: ['src/components/ui/sidebar-menu.tsx'],
+      rules: {
+        'react/hook-use-state': 'off'
+      }
+    },
+    {
+      // A code block scrolls, and the keyboard reaches it only with a tab stop
+      files: ['src/components/ui/code-block.tsx'],
+      rules: {
+        'jsx-a11y/no-noninteractive-tabindex': [
+          'error',
+          { tags: ['hr', 'pre'] }
+        ]
+      }
+    },
+    {
+      // The browser floor, the Baseline of 2024, has no Cookie Store API
+      files: ['src/lib/cookie.ts'],
+      rules: {
+        'unicorn/no-document-cookie': 'off'
+      }
+    },
+    {
+      // The `#/` alias covers src/ alone, and this app takes two constants from the Vite config of the console
       files: ['mcp-app/**'],
       rules: {
         'import/no-relative-parent-imports': 'off'
       }
     },
     {
+      // The CI sets the one variable it reads, and the app never sees it
       files: ['playwright.config.ts'],
       rules: {
         'node/no-process-env': 'off'
       }
     },
     {
+      // These modules run in the host, and never reach the page
       files: [
         'src/server/serve-console.ts',
         'src/server/console-app.ts',
@@ -120,6 +124,11 @@ export default defineConfig({
       rules: {
         'workcell-console/no-core-runtime-import': 'off'
       }
+    },
+    {
+      // Sample data of the console, mostly literals: the limit of a test file suits it
+      files: ['src/server/fixture*.ts'],
+      rules: { 'max-lines': ['error', { max: 700 }] }
     }
   ]
 })

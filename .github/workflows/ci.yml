@@ -80,10 +80,7 @@ jobs:
       - name: Audit the change for weakened tests, rules and suppressions
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
-        run: |
-          if grep -qxE '\.fallowrc\.jsonc?' <<< "$(git ls-tree --name-only "$BASE")"; then
-            pnpm exec fallow audit --base "$BASE"
-          fi
+        run: pnpm exec fallow audit --base "$BASE"
 
   boundaries:
     name: Package boundaries (turbo)

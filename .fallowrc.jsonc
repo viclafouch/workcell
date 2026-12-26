@@ -3,6 +3,8 @@
   "extends": "npm:@viclafouch/fallow-config",
   // The projects that run Workcell import the entries of its packages.
   "publicPackages": ["@workcell/*"],
+  // Fallow does not see that these entries give their types to those projects.
+  "testOnlyExports": { "includeTypes": false },
   "production": {
     // The testing entries serve the tests of Workcell and of each distribution only.
     "ignore": [
@@ -11,9 +13,6 @@
     ]
   },
   "ignoreDependencies": [
-    // pino loads its transports by name.
-    "pino-pretty",
-    "pino-roll",
     // oxlint loads the JS plugins of @viclafouch/oxc-config by name, from the package that runs it.
     "eslint-plugin-turbo",
     "eslint-plugin-playwright",
