@@ -1,5 +1,5 @@
 import type { ListedWorker, MessageWorkerParams } from '@workcell/core'
-import { TEST_STARTER } from '@workcell/core/testing'
+import { recordIntakeLines, TEST_STARTER } from '@workcell/core/testing'
 import {
   APP_CREDENTIALS,
   fakeLinear,
@@ -35,14 +35,7 @@ export function openDelegation({
   messaged = [],
   ...workers
 }: OpenDelegationParams) {
-  const lines: string[] = []
-  const record = (
-    { error, ...details }: Record<string, unknown>,
-    message: string
-  ) => {
-    const reason = Error.isError(error) ? ` ${error.message}` : ''
-    lines.push(`${message} ${JSON.stringify(details)}${reason}`)
-  }
+  const { lines, logger } = recordIntakeLines()
   const delegation = createDelegationIntake({
     linear: createLinearAppApi(APP_CREDENTIALS),
     workers: {
@@ -57,7 +50,7 @@ export function openDelegation({
     allowedStarters: [TEST_STARTER.id],
     repositoryLabels: INTAKE.repositoryLabels,
     pollIntervalMs: INTAKE.pollIntervalMs,
-    logger: { info: record, error: record }
+    logger
   })
 
   return { delegation, lines }

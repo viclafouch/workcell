@@ -5,6 +5,7 @@ export default defineConfig({
   extends: [workcellLint],
   overrides: [
     {
+      // Vitest Evals declares a suite and its tests with describeEval()
       files: ['src/**/*.test.ts'],
       plugins: ['vitest'],
       rules: {

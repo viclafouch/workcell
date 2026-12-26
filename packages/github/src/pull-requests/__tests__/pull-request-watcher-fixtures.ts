@@ -11,6 +11,7 @@ import type {
   WakeWorkerParams,
   WorkerFinish
 } from '@workcell/core'
+import { recordIntakeLines } from '@workcell/core/testing'
 import {
   notFoundError,
   refuseInvalidQuery,
@@ -498,14 +499,7 @@ export function openWatcher({
   const posts: ThreadLine[] = []
   const finishes: WorkerFinish[] = []
   const interventions: RecordInterventionParams[] = []
-  const lines: string[] = []
-  const record = (
-    { error, ...details }: Record<string, unknown>,
-    message: string
-  ) => {
-    const reason = Error.isError(error) ? ` ${error.message}` : ''
-    lines.push(`${message} ${JSON.stringify(details)}${reason}`)
-  }
+  const { lines, logger } = recordIntakeLines()
   const watcher = createPullRequestWatcher({
     github: createGithubApi(testOctokit(GITHUB_TOKEN)),
     liveWorkers: () => {
@@ -556,7 +550,7 @@ export function openWatcher({
     maxRedRounds,
     mergeAfterAGo,
     ...(!onEvents && { pollIntervalMs: 60_000 }),
-    logger: { info: record, error: record }
+    logger
   })
 
   return {

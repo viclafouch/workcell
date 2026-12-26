@@ -51,16 +51,19 @@ function restrictImportsExcept(
 export default defineConfig({
   extends: [workcellLint],
   rules: {
+    // One module makes the root logger, and one makes the model adapters
     'no-restricted-imports': restrictImportsExcept()
   },
   overrides: [
     {
+      // The module that makes the root logger
       files: ['src/logger.ts'],
       rules: {
         'no-restricted-imports': restrictImportsExcept(ROOT_LOGGER_PATH)
       }
     },
     {
+      // The module that makes the model adapters
       files: ['src/models/models.ts'],
       rules: {
         'no-restricted-imports': restrictImportsExcept(
