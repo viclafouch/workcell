@@ -1,6 +1,6 @@
 # Writing the docs
 
-Every page in `docs/` explains what Workcell can do with one tool: GitHub, Linear, Slack, the trace viewer. One tool, one page.
+Every page in `docs/` explains what Workcell can do in one place: a tool such as GitHub, Linear, Slack or the trace viewer, or its own console. One place, one page.
 
 The docs are open source. They describe what Workcell can do for any team that runs Workcell.
 
