@@ -97,7 +97,7 @@ export function workerHarness({
 }: WorkerHarnessParams) {
   return createHarness<EvalCase, TrialOutput>({
     name,
-    run: async ({ input, setArtifact }) => {
+    run: async ({ input, signal, setArtifact }) => {
       setArtifact(CASE_ARTIFACT, input.name)
       const startedAt = performance.now()
       const sandbox = trialSandbox(sandboxAt(input), input)
@@ -108,15 +108,20 @@ export function workerHarness({
       })
 
       try {
+        signal?.throwIfAborted()
         const { threadId, firstTurn } = await workcell.workers.startWorker({
           starter,
           repository: input.repository,
           task: input.instruction
         })
+        signal?.addEventListener('abort', () => {
+          void workcell.workers.stopWorker({ threadId, user: starter })
+        })
         setArtifact('threadId', threadId)
 
         try {
           await firstTurn
+          signal?.throwIfAborted()
 
           return {
             ...(await trialResultOf(workcell, sandbox, {

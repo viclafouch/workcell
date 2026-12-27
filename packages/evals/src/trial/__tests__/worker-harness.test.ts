@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect } from 'vitest'
+import { beforeAll, describe, expect, vi } from 'vitest'
 import { describeEval, type TranscriptEvent } from 'vitest-evals'
 import type { FakeResponseStep } from '@tanstack/ai/testing'
 import { TEST_STARTER } from '@workcell/core/testing'
@@ -149,6 +149,32 @@ describe('a trial of the eval set', () => {
       }) => {
         await expect(
           run(greetingCase(origin.baseCommit, '#!/bin/bash\ntrue\n'))
+        ).rejects.toMatchObject({ name: 'InfrastructureError' })
+      })
+    }
+  )
+
+  const endlessHarness = harnessAnswering([bash('sleep 60'), REPORT])
+
+  describeEval(
+    'a trial that outlives its test',
+    { harness: endlessHarness },
+    (it) => {
+      it('stops its worker', async () => {
+        const timeout = new AbortController()
+        const stopOnceStarted = vi
+          .fn<() => void>()
+          .mockImplementationOnce(() => {})
+          .mockImplementationOnce(() => {
+            timeout.abort()
+          })
+
+        await expect(
+          endlessHarness.run(greetingCase(origin.baseCommit, SAY_HI_VERIFIER), {
+            signal: timeout.signal,
+            artifacts: {},
+            setArtifact: stopOnceStarted
+          })
         ).rejects.toMatchObject({ name: 'InfrastructureError' })
       })
     }
