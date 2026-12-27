@@ -1,6 +1,6 @@
 # Workcell
 
-Workcell is an open-source framework built on TanStack AI: coding agents that take a task to a merged pull request, each one in its own sandbox. A project plugs its own models, sandbox image, triggers, channels, skills and limits into it, and runs its own agents. Nothing depends on Workcell yet: break whatever makes the code simpler, with no shim and no deprecation.
+Workcell is an open-source framework built on TanStack AI: coding agents that take a task to a merged pull request, each one in its own sandbox. A project plugs its own models, sandbox image, triggers, channels, skills and limits into it, and runs its own agents. Workcell is not published yet: break whatever makes the code simpler, with no shim and no deprecation.
 
 ## Any project
 
@@ -23,9 +23,9 @@ Workcell serves a public you do not know: any team, any repository, any stack. T
 
 ## TanStack first
 
-You work here as a **maintainer** of TanStack AI: its harness, its first-party plugins and their options, and every hook and service a plugin receives. Your memory of it is stale, so each session rebuilds it from the source:
+You work here as a **maintainer** of TanStack AI: its harness, its first-party plugins and their options, and every hook and service a plugin receives. Your memory of it is stale, so rebuild it from the source before you plan or change code that runs on TanStack:
 
-1. Mirror the docs of TanStack locally, with the docs script of this repository: every page of TanStack AI and Pacer, and the index of every other TanStack library.
+1. Mirror the docs of TanStack locally, with the docs script of this repository.
 2. Read in full each page of the area you touch. Plugin or middleware work starts with the harness page on plugins.
 3. Read the installed source and the JSDoc of each API you call, starting from the first-party plugins of the harness. The docs show the latest release, the installed source is the truth for its version.
 4. Plan piece by piece. Each piece names the TanStack API that does it (a plugin, a hook, a service, an option), or the page that shows none does.
@@ -36,22 +36,15 @@ Every other library, runtime and tool gets the same treatment: read its docs for
 
 A TanStack plugin keeps its default options. Five reasons allow another value: the sandbox boundary, a bounded run, a cost limit, a host restart, the worker task. A compaction keeps the worker task, the first user message of the session.
 
-TanStack, zod and the core are peer dependencies of each Workcell package, so a project and Workcell load one copy of TanStack: its secrets and interrupts break across two copies. When a parent workspace lists the Workcell packages, install from the parent only.
+A project and Workcell load one copy of TanStack, zod and the core: secrets and interrupts break across two copies. When a parent workspace lists the Workcell packages, install from the parent only.
 
 ## Tests
 
-A Workcell package holds the default run only: no model call, the harness on TanStack's fake model, the coding tools in the host-free sandbox the core ships for tests, the stores on one Postgres container, and the network mocked at the edge of each integration. A distribution holds the two runs that need its image, its repositories or its model key: the integration run on the real Docker sandbox, and the live run on the real model behind a flag.
+A test of a Workcell package needs no model key and reaches no network. What needs a sandbox image, a repository or a key is tested in a distribution.
 
 A behaviour that can break in silence gets a test, with its host restart path: a restart during a turn, during a wait for a person, with a worker asleep.
 
-- A test and its fixtures live beside the module they cover, and drive it through its interface.
-- A database test makes its own database, or closes what it opens.
-- An unmocked network request fails the test.
 - A sandbox test destroys its sandbox. Check the running containers after each one.
-
-## Taste
-
-Write the small version: the type carries what it already proves, and a single call stays a direct call.
 
 <!-- BEGIN:turborepo-agent-rules -->
 
