@@ -12,6 +12,7 @@
   "exports": {
     ".": "./index.ts",
     "./fail-on-console": "./fail-on-console.ts",
+    "./unstub": "./unstub.ts",
     "./package.json": "./package.json"
   },
   "peerDependencies": {

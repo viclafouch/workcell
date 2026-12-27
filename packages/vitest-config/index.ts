@@ -18,10 +18,11 @@ export const workcellVitest = {
     },
     mockReset: true,
     restoreMocks: true,
-    unstubGlobals: true,
-    unstubEnvs: true,
     sequence: { shuffle: { files: true, tests: true } },
-    setupFiles: ['@workcell/vitest-config/fail-on-console'],
+    setupFiles: [
+      '@workcell/vitest-config/fail-on-console',
+      '@workcell/vitest-config/unstub'
+    ],
     experimental: { traceTimeline: true }
   }
 } satisfies ViteUserConfig

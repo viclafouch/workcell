@@ -6,12 +6,14 @@ test.describe('the panel of one worker', () => {
   test('a worker panel shows its plan, its tool calls and its file diffs as they happen', async ({
     page
   }) => {
+    const work = page.getByRole('button', { name: /^Work(?:ing|ed)/u })
     await page.goto('/workers/worker-alpha-login-redirect')
 
+    await expect(work).toBeVisible()
     await expect(
       page.getByText('Keep the requested path through sign-in')
     ).toBeVisible()
-    await page.getByRole('button', { name: /^Work(?:ing|ed)/u }).click()
+    await work.click()
     await expect(
       page.getByRole('button', {
         name: 'Wrote src/auth/redirect.ts write_file'
