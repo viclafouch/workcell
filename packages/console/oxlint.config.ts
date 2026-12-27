@@ -94,6 +94,26 @@ export default defineConfig({
       }
     },
     {
+      // The rule knows no focusable separator, the widget ARIA gives a splitter
+      files: ['src/components/shell/sidebar-resizer.tsx'],
+      rules: {
+        'jsx-a11y/no-noninteractive-element-interactions': [
+          'error',
+          {
+            hr: [
+              'onPointerDown',
+              'onPointerMove',
+              'onPointerUp',
+              'onPointerCancel',
+              'onLostPointerCapture',
+              'onKeyDown',
+              'onDoubleClick'
+            ]
+          }
+        ]
+      }
+    },
+    {
       // The browser floor, the Baseline of 2024, has no Cookie Store API
       files: ['src/lib/cookie.ts'],
       rules: {

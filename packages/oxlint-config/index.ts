@@ -1,7 +1,7 @@
 import { defineConfig } from 'oxlint'
 import {
-  createNodeFilesOverride,
   imports,
+  node,
   turbo,
   typescript,
   vitest,
@@ -9,8 +9,7 @@ import {
 } from '@viclafouch/oxc-config'
 
 export const workcellLint = defineConfig({
-  extends: [typescript, turbo, vitest, vitestSharedGraph, imports],
-  overrides: [createNodeFilesOverride(['**/*.{ts,tsx}'])]
+  extends: [typescript, turbo, vitest, vitestSharedGraph, imports, node]
 })
 
 type ImportBan = { message: string } & (
