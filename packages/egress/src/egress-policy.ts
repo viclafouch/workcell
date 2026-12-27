@@ -78,8 +78,32 @@ export function decideEgressConnection(
   return 'refuse'
 }
 
+const ANY_ORIGIN = 'https://placeholder.invalid'
+
+const ENCODED_DOT = /%(?:25)*2e/giu
+
+const ANY_SEGMENT_SEPARATOR = /%(?:25)*(?:2f|5c|3b)|[\\;]/giu
+
+const DOT_SEGMENT = /\/\.{1,2}(?:\/|$)/u
+
+function hidesDotSegment(pathname: string) {
+  return DOT_SEGMENT.test(
+    pathname.replaceAll(ENCODED_DOT, '.').replaceAll(ANY_SEGMENT_SEPARATOR, '/')
+  )
+}
+
+export function resolvedTarget(target: string) {
+  const url = target.startsWith('/')
+    ? URL.parse(`${ANY_ORIGIN}${target}`)
+    : null
+
+  return url === null || hidesDotSegment(url.pathname)
+    ? null
+    : `${url.pathname}${url.search}`
+}
+
 function matchesRule(rule: CredentialRule, request: EgressRequest) {
-  const { pathname } = new URL(request.url, 'https://placeholder.invalid')
+  const { pathname } = new URL(`${ANY_ORIGIN}${request.url}`)
 
   return (
     matchesHostname(rule.hostname, request.serverName) &&

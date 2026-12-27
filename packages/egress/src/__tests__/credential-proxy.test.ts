@@ -277,6 +277,30 @@ async function stopProxy() {
   }
 }
 
+const TARGETS_UNDER_A_PATH_RULE = [
+  {
+    target: '/other/%2e%2e/allowed/notes?page=2',
+    status: 200,
+    sent: ['/allowed/notes?page=2']
+  },
+  {
+    target: '/allowed/@scope%2fname?ref=a%2f..%2fb',
+    status: 200,
+    sent: ['/allowed/@scope%2fname?ref=a%2f..%2fb']
+  },
+  { target: '//other/allowed/notes', status: 403, sent: [] },
+  { target: '/allowed/..%2fadmin', status: 403, sent: [] },
+  { target: '/allowed/%2e%2e%2fadmin', status: 403, sent: [] },
+  { target: '/allowed/%5c..%5cadmin', status: 403, sent: [] },
+  { target: '/allowed/..;/admin', status: 403, sent: [] },
+  { target: '/allowed/%252e%252e/admin', status: 403, sent: [] },
+  {
+    target: 'https://objects.cdn.example/allowed/notes',
+    status: 403,
+    sent: []
+  }
+]
+
 describe('the credential proxy on a request', () => {
   beforeAll(createUpstreamAuthority)
 
@@ -336,6 +360,33 @@ describe('the credential proxy on a request', () => {
       ]
     })
   })
+
+  it.each(TARGETS_UNDER_A_PATH_RULE)(
+    'sends upstream the path that it judged, for the target $target',
+    async ({ target, status, sent }) => {
+      const registration = await proxy.registerSandbox({
+        id: SANDBOX_ID,
+        egress: {
+          ...EGRESS,
+          credentials: EGRESS.credentials.map((rule) => {
+            return { ...rule, pathname: '/allowed/*' }
+          })
+        }
+      })
+
+      const answer = await sandboxRequest(registration, {
+        serverName: 'api.forge.example',
+        head: `GET ${target} HTTP/1.1\r\nHost: api.forge.example\r\nAuthorization: token ${FORGE_PLACEHOLDER}`
+      })
+
+      expect(answer).toMatchObject({ status })
+      expect(
+        upstreamRequests.map(({ url }) => {
+          return url
+        })
+      ).toStrictEqual(sent)
+    }
+  )
 
   it('passes an allowed host outside the credential map through, without decrypting it', async () => {
     const registration = await proxy.registerSandbox({

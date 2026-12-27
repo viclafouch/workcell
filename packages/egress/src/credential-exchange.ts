@@ -5,7 +5,11 @@ import type {
 } from 'node:http'
 import { PassThrough, type Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { decideEgressRequest, type CredentialRule } from './egress-policy.ts'
+import {
+  decideEgressRequest,
+  resolvedTarget,
+  type CredentialRule
+} from './egress-policy.ts'
 import type { ProxyState, TerminatedConnection } from './proxy-state.ts'
 import { relayBody } from './request-body.ts'
 
@@ -119,6 +123,7 @@ async function filledHeaders(
 
 type UpstreamRequest = {
   details: RequestDetails
+  path: string
   headers: IncomingHttpHeaders
   body: Buffer | Readable | null
 }
@@ -126,13 +131,13 @@ type UpstreamRequest = {
 async function sendUpstream(
   state: ProxyState,
   { request, response }: Exchange,
-  { details, headers, body }: UpstreamRequest
+  { details, path, headers, body }: UpstreamRequest
 ) {
   try {
     return await state.upstream.send({
       serverName: details.host,
       method: request.method ?? 'GET',
-      path: request.url ?? '/',
+      path,
       headers,
       body,
       signal: request.signal
@@ -189,10 +194,21 @@ async function forward(
   }
 
   const details = { sandboxId, host: serverName, method: request.method }
+  const path = resolvedTarget(request.url ?? '/')
+
+  if (path === null) {
+    refuse(state, response, {
+      details,
+      reason: 'The request target is not a plain path of its host.'
+    })
+
+    return
+  }
+
   const decision = decideEgressRequest(sandbox.egress, {
     method: request.method ?? '',
     serverName,
-    url: request.url ?? '/',
+    url: path,
     headers: request.headers
   })
 
@@ -218,6 +234,7 @@ async function forward(
       const streamed = new PassThrough()
       void answerFromUpstream(state, exchange, {
         details,
+        path,
         headers,
         body: streamed
       })
@@ -227,6 +244,7 @@ async function forward(
     sendWhole: (whole) => {
       void answerFromUpstream(state, exchange, {
         details,
+        path,
         headers,
         body: whole.length === 0 ? null : whole
       })
