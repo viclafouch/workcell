@@ -57,7 +57,7 @@ const blockToneOf = (
 
 const DiffStat = ({ additions, deletions }: DiffStatProps) => {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 tabular text-label">
+    <span className="inline-flex shrink-0 items-center gap-1.5 tabular-nums text-label">
       <span data-signal="success" className="text-signal">
         +{formatCount(additions)}
       </span>
@@ -96,7 +96,7 @@ const MergedLine = ({ merge, base }: MergedLineProps) => {
       data-signal="done"
       className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm"
     >
-      <GitMergeIcon aria-hidden className="size-4 shrink-0 text-signal" />
+      <GitMergeIcon className="size-4 shrink-0 text-signal" />
       <span>
         Merged into {base}{' '}
         <TimeAgo
@@ -215,14 +215,16 @@ export const PullRequestArticle = ({
             <span className="shrink-0 font-semibold text-foreground">
               {key}
             </span>
-            <ExternalLinkIcon aria-hidden className="size-3.5 shrink-0" />
+            <ExternalLinkIcon className="size-3.5 shrink-0" />
             <span className="sr-only">(opens in a new tab)</span>
           </a>
           <span className="flex shrink-0 items-center gap-2.5">
             {commentCount === 0 ? null : (
               <span className="inline-flex items-center gap-1 text-label text-muted-foreground">
-                <MessageSquareIcon aria-hidden className="size-3.5" />
-                <span className="tabular">{formatCount(commentCount)}</span>
+                <MessageSquareIcon className="size-3.5" />
+                <span className="tabular-nums">
+                  {formatCount(commentCount)}
+                </span>
                 <span className="sr-only">
                   {commentCount === 1 ? 'comment' : 'comments'}
                 </span>
@@ -233,7 +235,7 @@ export const PullRequestArticle = ({
         </div>
         <h2
           dir="auto"
-          className="text-lg leading-snug font-semibold text-pretty break-words"
+          className="text-lg leading-snug font-semibold text-pretty wrap-break-word"
         >
           {title}
         </h2>
@@ -253,7 +255,7 @@ export const PullRequestArticle = ({
             {countOf(pullRequest.commitCount, 'commit', 'commits')}
           </span>
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <FileDiffIcon aria-hidden className="size-3.5" />
+            <FileDiffIcon className="size-3.5" />
             {countOf(fileCount, 'file', 'files')}
           </span>
           <DiffStat
@@ -262,7 +264,7 @@ export const PullRequestArticle = ({
           />
         </p>
         <p className="flex min-w-0 items-center gap-1.5 font-mono text-label text-muted-foreground">
-          <GitBranchIcon aria-hidden className="size-3.5 shrink-0" />
+          <GitBranchIcon className="size-3.5 shrink-0" />
           <MiddleTruncate
             text={base}
             tail={BRANCH_TAIL}

@@ -1,4 +1,4 @@
-import { MessageSquareWarningIcon } from 'lucide-react'
+import { MessageSquareExclamationPointIcon } from 'lucide-react'
 import type { FeedbackReport } from '@workcell/core'
 import {
   Empty,
@@ -27,7 +27,7 @@ export const FeedbackList = ({
       <Empty className="border">
         <EmptyHeader>
           <EmptyMedia variant="icon">
-            <MessageSquareWarningIcon aria-hidden />
+            <MessageSquareExclamationPointIcon />
           </EmptyMedia>
           <EmptyTitle>No feedback yet</EmptyTitle>
           <EmptyDescription>

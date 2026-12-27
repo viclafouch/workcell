@@ -128,7 +128,7 @@ const RULES = new Map<Rule, (tool: Tool) => boolean>([
     'describedArguments',
     ({ inputSchema }) => {
       return Object.values(inputSchema.properties ?? {}).every((property) => {
-        return describedSchema.safeParse(property).success
+        return describedSchema.validate(property)
       })
     }
   ],

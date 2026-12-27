@@ -20,7 +20,7 @@ export const PullRequestStatePill = ({
   return (
     <Hint label={hint}>
       <span data-state={key} data-size={size} className="state-label">
-        <Icon aria-hidden />
+        <Icon />
         {label}
       </span>
     </Hint>

@@ -1,35 +1,23 @@
 import { z } from 'zod'
 import {
   createCapability,
-  defineActivityType,
   defineInterrupt,
   type AgentLoopStrategy,
-  type ChatMiddleware,
-  type ChatMiddlewareContext,
-  type StreamChunk
+  type ChatMiddleware
 } from '@tanstack/ai'
 import { definePlugin, type HarnessRunContext } from '@tanstack/ai-harness'
 import { formatTodos, type usage } from '@tanstack/ai-harness/plugins'
-import { SummaryMiddleware } from '#/host/durable-compaction.ts'
+import { HeldCompaction, SummaryMiddleware } from '#/host/durable-compaction.ts'
 import { budgetAnswerPrompt } from '#/prompts/worker.ts'
-import { activityContentOf } from '#/session/activities.ts'
 import { agentMetadataSchema, type AgentMetadata } from '#/session/metadata.ts'
 import { todosOf } from '#/session/todo-list.ts'
 import { EntrySkillLimits, type BudgetLimits } from './limits.ts'
-import { BUDGET_PLUGIN, NOTHING_SPENT, type ModelPricing } from './spending.ts'
-
-const budgetEndSchema = z.object({ message: z.string() })
-
-export const budgetEndActivity = defineActivityType({
-  activityType: 'workcell.budget-end',
-  contentSchema: budgetEndSchema
-})
-
-export function budgetEndOfChunk(chunk: StreamChunk) {
-  return budgetEndSchema.safeParse(
-    activityContentOf(budgetEndActivity.activityType, chunk)
-  ).data?.message
-}
+import {
+  BUDGET_PLUGIN,
+  NOTHING_SPENT,
+  savedUsdOf,
+  type ModelPricing
+} from './spending.ts'
 
 export type UsagePluginOptions = NonNullable<Parameters<typeof usage>[0]>
 
@@ -104,14 +92,14 @@ export function workerBudget({
       let limits: BudgetLimits = defaultLimits
       let loggedUsd = 0
       let loggedCalls = 0
-      let summaryUsd = 0
+      let savedUsd = 0
       let summaryCalls = 0
       let turnUsd = 0
       let turnCalls = 0
       let turnTokens = 0
 
       const spentUsd = () => {
-        return loggedUsd + summaryUsd + turnUsd
+        return loggedUsd + savedUsd + turnUsd
       }
 
       const modelCalls = () => {
@@ -139,9 +127,14 @@ export function workerBudget({
         }
       }
 
-      const reachedBudget = async () => {
+      const currentCapUsd = async () => {
         const { spentAtLastAnswerUsd } = await saved.get()
-        const capUsd = spentAtLastAnswerUsd + limits.maxCostUsd
+
+        return spentAtLastAnswerUsd + limits.maxCostUsd
+      }
+
+      const reachedBudget = async () => {
+        const capUsd = await currentCapUsd()
 
         if (spentUsd() < capUsd) {
           return
@@ -162,33 +155,23 @@ export function workerBudget({
         }
       }
 
-      const endsTurn = async (
-        chat: ChatMiddlewareContext<HarnessRunContext>
-      ) => {
-        if (onLimit !== 'end' || chat.context.run.source !== 'turn') {
-          return false
-        }
-
-        const facts = await reachedBudget()
-
-        if (facts === undefined) {
-          return false
-        }
-
-        chat.emitActivity(budgetEndActivity, `budget-end-${chat.runId}`, {
-          message: BUDGET_STOP.end(facts)
-        })
-
-        return true
-      }
-
-      const countTurnCall: NonNullable<ChatMiddleware['onUsage']> = (
+      const countTurnCall: NonNullable<ChatMiddleware['onUsage']> = async (
         { model },
         callUsage
       ) => {
         turnUsd += pricing.costOfCall(model, callUsage)
         turnCalls += 1
         turnTokens += callUsage.totalTokens
+        const longPromptUsd = pricing.longPromptExtra(model, callUsage)
+
+        if (longPromptUsd > 0) {
+          await saved.update((current) => {
+            return {
+              ...current,
+              longPromptUsd: (current.longPromptUsd ?? 0) + longPromptUsd
+            }
+          })
+        }
       }
 
       const budget: ChatMiddleware<HarnessRunContext, typeof budgetStop> = {
@@ -203,26 +186,28 @@ export function workerBudget({
           }
 
           const { usage: loggedUsage } = setupContext.session.snapshot()
-          const {
-            summaryUsd: savedSummaryUsd,
-            summaryCalls: savedSummaryCalls
-          } = await saved.get()
+          const spending = await saved.get()
+          const { summaryCalls: savedSummaryCalls } = spending
           loggedUsd = pricing.costOfUsage(loggedUsage)
           loggedCalls = loggedUsage.total.calls
-          summaryUsd = savedSummaryUsd
+          savedUsd = savedUsdOf(spending)
           summaryCalls = savedSummaryCalls
           turnUsd = 0
           turnCalls = 0
           turnTokens = 0
-
-          if (await endsTurn(chat)) {
-            chat.abort(budgetEndActivity.activityType)
+        },
+        onBeforeModelCall: async (chat) => {
+          if (onLimit !== 'end' || chat.context.run.source !== 'turn') {
+            return
           }
+
+          const facts = await reachedBudget()
+
+          return facts === undefined
+            ? undefined
+            : { text: BUDGET_STOP.end(facts) }
         },
         onUsage: countTurnCall,
-        onShouldContinue: async (chat) => {
-          return !(await endsTurn(chat))
-        },
         onInterruptBoundary: async ({ phase, context, iteration, runId }) => {
           if (
             onLimit !== 'ask' ||
@@ -269,10 +254,12 @@ export function workerBudget({
               answer.request.message,
               answer.response
             )
-            const spentAtLastAnswerUsd =
-              pricing.costOfUsage(setupContext.session.snapshot().usage) +
-              summaryUsd
+            const answeredUsd = pricing.costOfUsage(
+              setupContext.session.snapshot().usage
+            )
             await saved.update((current) => {
+              const spentAtLastAnswerUsd = answeredUsd + savedUsdOf(current)
+
               return {
                 ...current,
                 spentAtLastAnswerUsd,
@@ -301,7 +288,7 @@ export function workerBudget({
         name: `${BUDGET_PLUGIN}/summary`,
         onUsage: async ({ model }, callUsage) => {
           const costUsd = pricing.costOfCall(model, callUsage)
-          summaryUsd += costUsd
+          savedUsd += costUsd
           summaryCalls += 1
           await saved.update((current) => {
             return {
@@ -337,7 +324,12 @@ export function workerBudget({
             }
           }
         ],
-        contribute: [SummaryMiddleware.item(countSummary)]
+        contribute: [
+          SummaryMiddleware.item(countSummary),
+          HeldCompaction.item(async () => {
+            return spentUsd() >= (await currentCapUsd())
+          })
+        ]
       }
     }
   })

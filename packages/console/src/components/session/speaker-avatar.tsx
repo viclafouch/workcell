@@ -15,11 +15,7 @@ const FallbackIcon = ({ fallback }: FallbackIconProps) => {
     return <BrandLogo brand={brandQuery.data} />
   }
 
-  return fallback === 'worker' ? (
-    <CpuIcon aria-hidden />
-  ) : (
-    <UserIcon aria-hidden />
-  )
+  return fallback === 'worker' ? <CpuIcon /> : <UserIcon />
 }
 
 type SpeakerAvatarProps = {

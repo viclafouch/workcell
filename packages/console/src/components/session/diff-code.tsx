@@ -1,7 +1,9 @@
-import type { FileDiffOptions } from '@pierre/diffs'
-import { PatchDiff } from '@pierre/diffs/react'
+import { parsePatchFiles, type FileDiffOptions } from '@pierre/diffs'
+import { FileDiff } from '@pierre/diffs/react'
 import { useColorScheme } from '#/hooks/use-color-scheme.ts'
 import type { ColorScheme } from '#/lib/color-scheme.ts'
+
+const FILES_IN_FIRST_VIEW = 2
 
 const THEME_SURFACES = `:host {
   --diffs-light-bg: var(--card);
@@ -27,16 +29,31 @@ const DIFF_OPTIONS = {
 
 type DiffCodeProps = {
   patch: string
-  path: string
-  className?: string
+  label: string
 }
 
-export const DiffCode = ({ patch, path, className }: DiffCodeProps) => {
+export const DiffCode = ({ patch, label }: DiffCodeProps) => {
   const { scheme } = useColorScheme()
+  const files = parsePatchFiles(patch).flatMap((parsed) => {
+    return parsed.files
+  })
 
   return (
-    <section aria-label={`Changes to ${path}`} className={className}>
-      <PatchDiff patch={patch} options={DIFF_OPTIONS[scheme]} />
-    </section>
+    <ul aria-label={label} className="flex flex-col gap-3">
+      {files.map((file, index) => {
+        return (
+          <li key={file.name}>
+            <section
+              aria-label={`Changes to ${file.name}`}
+              className={
+                index < FILES_IN_FIRST_VIEW ? undefined : 'defer-render'
+              }
+            >
+              <FileDiff fileDiff={file} options={DIFF_OPTIONS[scheme]} />
+            </section>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

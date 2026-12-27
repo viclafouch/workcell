@@ -169,16 +169,17 @@ export const formatDuration = (ms: number) => {
     : durationFormat.format({ minutes: Math.max(1, minutes) })
 }
 
-const stepDurationFormat = new Intl.DurationFormat('en', { style: 'narrow' })
+const stepDurationFormat = new Intl.DurationFormat('en', {
+  style: 'narrow',
+  secondsDisplay: 'always'
+})
 
 export const formatStepDuration = (ms: number) => {
   const totalSeconds = Math.max(0, Math.floor(ms / SECOND_MS))
   const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE)
   const seconds = totalSeconds % SECONDS_PER_MINUTE
 
-  return minutes === 0
-    ? stepDurationFormat.format({ seconds })
-    : stepDurationFormat.format({ minutes, seconds })
+  return stepDurationFormat.format({ minutes, seconds })
 }
 
 export const modelName = (model: string) => {

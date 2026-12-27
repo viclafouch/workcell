@@ -1,4 +1,4 @@
-import type { ActionsElement } from 'chat'
+import type { ActionsElement, AgentSessionStatus } from 'chat'
 import { z } from 'zod'
 import {
   defineInterrupt,
@@ -35,8 +35,7 @@ import type {
   ChatEditParams,
   ChatMessage,
   ChatPost,
-  ChatSurface,
-  SessionStatus
+  ChatSurface
 } from '#/connection/chat-surface.ts'
 import type { WorkerThreadLink } from '#/worker-threads/worker-thread-cards.ts'
 import { createWorkerThreads } from '#/worker-threads/worker-threads.ts'
@@ -353,7 +352,7 @@ export function watchSurface(surface: ChatSurface) {
   }
 }
 
-export function delayStatus(surface: ChatSurface, delayed: SessionStatus) {
+export function delayStatus(surface: ChatSurface, delayed: AgentSessionStatus) {
   const reached = Promise.withResolvers<null>()
   const released = Promise.withResolvers<null>()
   const delay = { isArmed: false }

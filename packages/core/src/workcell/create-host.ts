@@ -3,7 +3,7 @@ import {
   type HarnessHostOptions
 } from '@tanstack/ai-harness'
 import { createHarnessPersistence } from '@workcell/postgres'
-import { workcellAccess } from '#/host/access.ts'
+import { personOfRequest, workcellAccess } from '#/host/access.ts'
 import { acceptAllowedSenders } from '#/host/allowed-senders.ts'
 import { readOnlyCredentials } from '#/host/read-only-credentials.ts'
 import { toTanStackLogger } from '#/host/tanstack-logger.ts'
@@ -30,11 +30,9 @@ export function createWorkcellHost({
     database,
     logger: logger.child({ module: 'store' })
   })
+  const personOfToken = mcp === undefined ? undefined : mcpPeople(mcp, secrets)
   const host = createHarnessHost({
-    access: workcellAccess({
-      ...senders,
-      personOfToken: mcp === undefined ? undefined : mcpPeople(mcp, secrets)
-    }),
+    access: workcellAccess({ ...senders, personOfToken }),
     acceptInput: acceptAllowedSenders(senders),
     observability,
     persistence,
@@ -42,5 +40,11 @@ export function createWorkcellHost({
     logger: toTanStackLogger(logger.child({ module: 'harness' }))
   })
 
-  return { host, metadata: persistence.stores.metadata }
+  return {
+    host,
+    metadata: persistence.stores.metadata,
+    personOf: (request: Request) => {
+      return personOfRequest(request, personOfToken)
+    }
+  }
 }

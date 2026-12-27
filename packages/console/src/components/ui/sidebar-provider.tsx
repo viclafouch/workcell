@@ -1,5 +1,6 @@
 import React from 'react'
 import { cn } from 'cn'
+import { useHotkey } from '@tanstack/react-hotkeys'
 import { SidebarContext } from '#/components/ui/sidebar-context.ts'
 import { SIDEBAR_STATE_COOKIE } from '#/constants/navigation.ts'
 import { useIsMobile } from '#/hooks/use-mobile.ts'
@@ -7,7 +8,6 @@ import { writeCookie } from '#/lib/cookie.ts'
 import type { StyleWithVariables } from '#/lib/css-variables.ts'
 
 const ONE_WEEK_IN_SECONDS = 604_800
-const SIDEBAR_KEYBOARD_SHORTCUT = 'b'
 
 const WIDTH_STYLE: StyleWithVariables = {
   '--sidebar-width': '16rem',
@@ -56,23 +56,7 @@ export const SidebarProvider = ({
     }
   }
 
-  React.useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
-        (event.metaKey || event.ctrlKey)
-      ) {
-        event.preventDefault()
-        toggleSidebar()
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [toggleSidebar])
+  useHotkey('Mod+B', toggleSidebar, { requireReset: true })
 
   return (
     <SidebarContext

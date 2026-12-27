@@ -16,7 +16,7 @@ export const Elapsed = ({ since, until, unit = 'minute' }: ElapsedProps) => {
   const now = useNow(unit)
 
   return (
-    <span className="tabular whitespace-nowrap">
+    <span className="tabular-nums whitespace-nowrap">
       {FORMAT_OF_UNIT[unit]((until ?? now) - since)}
     </span>
   )

@@ -2,6 +2,7 @@ import { once } from 'node:events'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createServer as createHttpsServer, type Server } from 'node:https'
 import { connect as netConnect } from 'node:net'
+import { duplexPair, type Duplex } from 'node:stream'
 import { buffer, text } from 'node:stream/consumers'
 import { connect, type TLSSocket } from 'node:tls'
 import {
@@ -79,6 +80,7 @@ type SandboxRequestParams = {
   head: string
   body?: string
   trusted?: string
+  wire?: (relay: TLSSocket) => Duplex
 }
 
 const forgeToken: TokenSource = { value: FIRST_TOKEN }
@@ -162,17 +164,54 @@ function connectAsRelay(registration: SandboxRegistration) {
   })
 }
 
+const TLS_RECORD_HEADER_BYTES = 5
+
+const TLS_RECORD_LENGTH_OFFSET = 3
+
+function inTwoRecords(clientHello: Buffer) {
+  const header = clientHello.subarray(0, TLS_RECORD_HEADER_BYTES)
+  const content = clientHello.subarray(TLS_RECORD_HEADER_BYTES)
+  const middle = Math.floor(content.length / 2)
+
+  return Buffer.concat(
+    [content.subarray(0, middle), content.subarray(middle)].flatMap((part) => {
+      const partHeader = Buffer.from(header)
+      partHeader.writeUInt16BE(part.length, TLS_RECORD_LENGTH_OFFSET)
+
+      return [partHeader, part]
+    })
+  )
+}
+
+function splitClientHello(relay: TLSSocket) {
+  const [client, wire] = duplexPair()
+  wire.once('data', (clientHello: Buffer) => {
+    relay.write(inTwoRecords(clientHello))
+    wire.pipe(relay)
+  })
+  relay.pipe(wire)
+
+  return client
+}
+
 async function sandboxRequest(
   registration: SandboxRegistration,
   {
     serverName,
     head,
     body = '',
-    trusted = registration.certificateAuthority
+    trusted = registration.certificateAuthority,
+    wire = (relay) => {
+      return relay
+    }
   }: SandboxRequestParams
 ) {
   const relay = await connectAsRelay(registration)
-  const socket = connect({ socket: relay, servername: serverName, ca: trusted })
+  const socket = connect({
+    socket: wire(relay),
+    servername: serverName,
+    ca: trusted
+  })
   socket.write(`${head}\r\nConnection: close\r\n\r\n${body}`)
   const answer = await text(socket)
 
@@ -320,6 +359,21 @@ describe('the credential proxy on a request', () => {
         }
       ]
     })
+  })
+
+  it('reads the server name of a client hello split over two TLS records', async () => {
+    const registration = await proxy.registerSandbox({
+      id: SANDBOX_ID,
+      egress: EGRESS
+    })
+
+    const answer = await sandboxRequest(registration, {
+      serverName: 'api.forge.example',
+      head: `GET /user HTTP/1.1\r\nHost: api.forge.example\r\nAuthorization: token ${FORGE_PLACEHOLDER}`,
+      wire: splitClientHello
+    })
+
+    expect(answer).toStrictEqual({ status: 200, body: '{"login":"worker"}' })
   })
 
   it('reads the secret again for each request, so a refreshed token applies at once', async () => {

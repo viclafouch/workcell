@@ -1,7 +1,6 @@
-import { setInterval } from 'node:timers/promises'
 import type { Chat, Message } from 'chat'
 import {
-  startLoop,
+  startPasses,
   type ReviewMessage,
   type ReviewSorter,
   type ReviewVerdict,
@@ -278,22 +277,6 @@ export function createReviewRelay({
     }
   }
 
-  const keepCatchingUp = async (signal: AbortSignal) => {
-    await catchUp()
-
-    try {
-      for await (const pass of setInterval(CATCH_UP_INTERVAL_MS, catchUp, {
-        signal
-      })) {
-        await pass()
-      }
-    } catch (error) {
-      if (!signal.aborted) {
-        throw error
-      }
-    }
-  }
-
   return {
     watchedChannel,
     take,
@@ -307,7 +290,7 @@ export function createReviewRelay({
       log
     }),
     start: () => {
-      return startLoop(keepCatchingUp)
+      return startPasses(CATCH_UP_INTERVAL_MS, catchUp)
     }
   }
 }

@@ -99,7 +99,7 @@ function openWaitOf(client: McpClient) {
 }
 
 function isAlpha(structuredContent: unknown) {
-  return alphaSchema.safeParse(structuredContent).success
+  return alphaSchema.validate(structuredContent)
 }
 
 export const CASES = new Map<string, (params: CaseParams) => Promise<boolean>>([
@@ -167,7 +167,7 @@ export const CASES = new Map<string, (params: CaseParams) => Promise<boolean>>([
 
       return z
         .object({ liveCount: z.literal(0), freePlaces: z.literal(1) })
-        .safeParse(result.structuredContent).success
+        .validate(result.structuredContent)
     }
   ],
   [
@@ -178,8 +178,7 @@ export const CASES = new Map<string, (params: CaseParams) => Promise<boolean>>([
 
       return (
         board.reads === reads + 1 &&
-        z.object({ capacity: z.literal(2) }).safeParse(result.structuredContent)
-          .success
+        z.object({ capacity: z.literal(2) }).validate(result.structuredContent)
       )
     }
   ],
@@ -193,7 +192,7 @@ export const CASES = new Map<string, (params: CaseParams) => Promise<boolean>>([
 
       return z
         .object({ name: z.literal('Alpha') })
-        .safeParse(result.structuredContent).success
+        .validate(result.structuredContent)
     }
   ],
   [
@@ -228,7 +227,7 @@ export const CASES = new Map<string, (params: CaseParams) => Promise<boolean>>([
         wait.kind === 'question' &&
         z
           .object({ answered: z.literal(true) })
-          .safeParse(result.structuredContent).success
+          .validate(result.structuredContent)
       )
     }
   ],

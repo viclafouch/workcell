@@ -1,33 +1,25 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtempDisposable, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import { buildIdOf } from '../build-id.ts'
 
-const sourceDirectories: string[] = []
-
 const sourcesOf = async (files: Record<string, string>) => {
-  const directory = await mkdtemp(join(tmpdir(), 'console-sources-'))
-  sourceDirectories.push(directory)
+  const directory = await mkdtempDisposable(join(tmpdir(), 'console-sources-'))
+  onTestFinished(async () => {
+    await directory.remove()
+  })
 
   await Promise.all(
     Object.entries(files).map(([path, content]) => {
-      return writeFile(join(directory, path), content)
+      return writeFile(join(directory.path, path), content)
     })
   )
 
-  return directory
+  return directory.path
 }
 
 describe('the build id of the console', () => {
-  afterEach(async () => {
-    await Promise.all(
-      sourceDirectories.splice(0).map((directory) => {
-        return rm(directory, { recursive: true, force: true })
-      })
-    )
-  })
-
   it('changes with a source, and not with a file the build generates', async () => {
     const first = await sourcesOf({ 'app.tsx': 'export const app = 1' })
     const changed = await sourcesOf({ 'app.tsx': 'export const app = 2' })

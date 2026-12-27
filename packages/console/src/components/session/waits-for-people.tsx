@@ -1,4 +1,4 @@
-import { CircleHelpIcon, HandIcon } from 'lucide-react'
+import { CircleQuestionMarkIcon, HandIcon } from 'lucide-react'
 import type { SessionViewState } from '@tanstack/ai-harness/view'
 import { Badge } from '#/components/ui/badge.tsx'
 import {
@@ -35,7 +35,7 @@ export const WaitsForPeople = ({
     ...questions.map(({ id, message }) => {
       return {
         id,
-        Icon: CircleHelpIcon,
+        Icon: CircleQuestionMarkIcon,
         title: message,
         description: 'Answer it in the chat.'
       }
@@ -58,7 +58,7 @@ export const WaitsForPeople = ({
             data-status="waiting"
           >
             <ItemMedia variant="icon">
-              <Icon aria-hidden />
+              <Icon />
             </ItemMedia>
             <ItemContent>
               <ItemTitle>{title}</ItemTitle>

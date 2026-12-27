@@ -36,9 +36,13 @@ test.describe('the panel of one worker', () => {
     await page.getByRole('tab', { name: /Files/u }).click()
     await page.getByRole('button', { name: 'Read the whole diff' }).click()
 
-    await expect(
-      page.getByRole('list', { name: 'Changed files of the branch' })
-    ).toContainText('export const afterSignIn')
+    const files = page.getByRole('list', {
+      name: 'Changed files of the branch'
+    })
+    await expect(files).toContainText('export const afterSignIn')
+    await expect(files.getByLabel('Changes to docs/login.md')).toBeVisible()
+    await expect(files.getByLabel('Changes to docs/café.md')).toBeVisible()
+    await expect(files.getByLabel('Changes to public/logo.png')).toBeVisible()
   })
 
   test('the panel fits the window: the page never scrolls, each pane scrolls on its own', async ({

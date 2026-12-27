@@ -48,7 +48,7 @@ const OrchestratorThreadLink = ({ worker }: OrchestratorThreadLinkProps) => {
       params={{ threadId: worker.originThreadId }}
       className={META_LINK_CLASS}
     >
-      <BotIcon aria-hidden className="size-4 shrink-0" />
+      <BotIcon className="size-4 shrink-0" />
       Started in an orchestrator thread
     </Link>
   )

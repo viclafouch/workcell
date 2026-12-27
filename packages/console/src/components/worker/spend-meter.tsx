@@ -24,7 +24,7 @@ export const SpendMeter = ({ spentUsd, budgetUsd }: SpendMeterProps) => {
   if (budgetUsd === undefined) {
     return (
       <Hint label="What its model calls cost.">
-        <span className="tabular text-sm whitespace-nowrap">
+        <span className="tabular-nums text-sm whitespace-nowrap">
           {formatUsd(spentUsd)}
           <span className="text-muted-foreground"> spent</span>
         </span>
@@ -46,7 +46,7 @@ export const SpendMeter = ({ spentUsd, budgetUsd }: SpendMeterProps) => {
         }}
         className="cell-meter"
       >
-        <ProgressLabel className="tabular text-sm font-normal whitespace-nowrap">
+        <ProgressLabel className="tabular-nums text-sm font-normal whitespace-nowrap">
           {formatUsd(spentUsd)}
           <span className="text-muted-foreground">
             {' '}
@@ -67,7 +67,7 @@ export const SpendLabel = ({ spentUsd, budgetUsd }: SpendLabelProps) => {
   return (
     <span
       data-status={tone === 'running' ? 'idle' : tone}
-      className="tabular text-sm whitespace-nowrap"
+      className="tabular-nums text-sm whitespace-nowrap"
     >
       <span
         className={

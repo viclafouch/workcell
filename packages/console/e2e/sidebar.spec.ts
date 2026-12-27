@@ -83,6 +83,23 @@ test.describe('the sidebar', () => {
     await expect(resizerOf(page)).toHaveAttribute('aria-valuetext', 'Folded')
   })
 
+  test('its shortcut folds it once, however long a person holds the keys', async ({
+    page
+  }) => {
+    await page.goto('/')
+    await expect(resizerOf(page)).toHaveAttribute('aria-valuetext', 'Open')
+    await page.keyboard.down('ControlOrMeta')
+    await page.keyboard.down('b')
+
+    await expect(resizerOf(page)).toHaveAttribute('aria-valuetext', 'Folded')
+
+    await page.keyboard.down('b')
+    await page.keyboard.up('b')
+    await page.keyboard.up('ControlOrMeta')
+
+    await expect(resizerOf(page)).toHaveAttribute('aria-valuetext', 'Folded')
+  })
+
   test('the arrow keys resize it, one step at a time', async ({ page }) => {
     await page.goto('/')
     const before = await sidebarWidthOf(page)

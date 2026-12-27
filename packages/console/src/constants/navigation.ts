@@ -3,7 +3,7 @@ import {
   FlaskConicalIcon,
   LayoutDashboardIcon,
   ListOrderedIcon,
-  MessageSquareWarningIcon,
+  MessageSquareExclamationPointIcon,
   type LucideIcon
 } from 'lucide-react'
 
@@ -22,7 +22,11 @@ export const OVERVIEW_ITEMS = [
   { to: '/', label: 'Board', icon: LayoutDashboardIcon },
   { to: '/queue', label: 'Queue', icon: ListOrderedIcon },
   { to: '/numbers', label: 'Numbers', icon: ChartLineIcon },
-  { to: '/feedback', label: 'Feedback', icon: MessageSquareWarningIcon }
+  {
+    to: '/feedback',
+    label: 'Feedback',
+    icon: MessageSquareExclamationPointIcon
+  }
 ] as const satisfies readonly NavigationItem[]
 
 export const UPCOMING_ITEMS = [

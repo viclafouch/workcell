@@ -13,7 +13,7 @@ export const ColorSchemeToggle = () => {
       onClick={toggle}
       aria-label={`Switch to the ${target} theme`}
     >
-      {scheme === 'dark' ? <SunIcon aria-hidden /> : <MoonIcon aria-hidden />}
+      {scheme === 'dark' ? <SunIcon /> : <MoonIcon />}
     </Button>
   )
 }

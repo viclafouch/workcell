@@ -3,11 +3,7 @@ import {
   Client,
   StreamableHTTPClientTransport
 } from '@modelcontextprotocol/client'
-import {
-  GetTaskResultV2Schema,
-  InputRequiredTaskV2Schema,
-  TASKS_EXTENSION_ID_V2
-} from '@modelcontextprotocol/ext-tasks/core/v2'
+import { TASKS_EXTENSION_ID } from '@modelcontextprotocol/server/ext/tasks'
 import type { OpenMcpServerOptions } from '#/mcp-server/mcp-server.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import { COLLEAGUE } from '#/workers/__tests__/worker-fixtures.ts'
@@ -114,7 +110,7 @@ export function wireClient(
                 version: '1.0.0'
               },
               'io.modelcontextprotocol/clientCapabilities': {
-                extensions: { [TASKS_EXTENSION_ID_V2]: {} }
+                extensions: { [TASKS_EXTENSION_ID]: {} }
               }
             }
           }
@@ -142,10 +138,23 @@ export function wireClient(
   }
 }
 
+const taskSchema = z.looseObject({
+  resultType: z.string(),
+  taskId: z.string(),
+  status: z.string(),
+  inputRequests: z.record(z.string(), z.unknown()).optional()
+})
+
 type WireCall = ReturnType<typeof wireClient>
 
 export function taskRequest(method: string, taskId: string, more = {}) {
   return { method, name: taskId, params: { taskId, ...more } }
+}
+
+export async function startedTask(call: WireCall, request: WireRequestParams) {
+  const { result } = await call(request)
+
+  return taskSchema.parse(result)
 }
 
 export async function readTask(call: WireCall, taskId: string) {
@@ -155,7 +164,7 @@ export async function readTask(call: WireCall, taskId: string) {
     throw new Error(error.message)
   }
 
-  return GetTaskResultV2Schema.parse(result)
+  return taskSchema.parse(result)
 }
 
 export async function taskStatusOf(call: WireCall, taskId: string) {
@@ -165,20 +174,24 @@ export async function taskStatusOf(call: WireCall, taskId: string) {
 }
 
 async function openWaitIdOf(call: WireCall, taskId: string) {
-  const task = InputRequiredTaskV2Schema.parse(await readTask(call, taskId))
-  const [waitId] = Object.keys(task.inputRequests)
+  const { inputRequests = {} } = await readTask(call, taskId)
+  const [waitId] = Object.keys(inputRequests)
 
   return z.string().parse(waitId)
 }
 
-export async function answerTask(call: WireCall, taskId: string) {
+const GO_ON = { action: 'accept', content: { answer: 'Go on.' } }
+
+export async function answerTask(
+  call: WireCall,
+  taskId: string,
+  response: object = GO_ON
+) {
   const waitId = await openWaitIdOf(call, taskId)
 
   return call(
     taskRequest('tasks/update', taskId, {
-      inputResponses: {
-        [waitId]: { action: 'accept', content: { answer: 'Go on.' } }
-      }
+      inputResponses: { [waitId]: response }
     })
   )
 }

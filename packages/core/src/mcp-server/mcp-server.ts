@@ -58,6 +58,7 @@ type McpServerSources = {
   mcp: McpServerOptions | undefined
   orchestrator: { harness: AnyHarness } | undefined
   host: HarnessHost
+  personOf: Parameters<typeof workerTasks>[0]['personOf']
   isStarter: IsStarter
   workers: Parameters<typeof workerTasks>[0]['workers']
   viewWorkers: ViewWorkers
@@ -69,6 +70,7 @@ async function openMcpServer({
   mcp,
   orchestrator,
   host,
+  personOf,
   isStarter,
   workers,
   viewWorkers,
@@ -110,9 +112,7 @@ async function openMcpServer({
       workerTasks({
         workers,
         viewWorkers,
-        personOf: async (request) => {
-          return (await host.getUserOfRequest({ request })) ?? null
-        },
+        personOf,
         lists: (caller, tool) => {
           return listedFor(caller).includes(tool)
         }

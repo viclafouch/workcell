@@ -174,7 +174,7 @@ export async function openMcpEventSubscriptions({
     timers.add(timer)
   }
 
-  const subscribe = async (subscribed: Subscribed) => {
+  const subscriptionOf = async (subscribed: Subscribed) => {
     const events = eventsOf(subscribed.server)
     const stored = await storedSubscriptionOf(store, subscribed)
 
@@ -199,23 +199,6 @@ export async function openMcpEventSubscriptions({
     })
   }
 
-  await Promise.all(
-    Object.entries(servers).flatMap(([server, { events }]) => {
-      return events.map(async (subscriber) => {
-        const subscribed = {
-          server,
-          callback: callbackOf(callbackUrl, server, subscriber.name),
-          subscriber
-        }
-        keep(subscribed, await subscribe(subscribed))
-        logger.info(
-          { server, event: subscriber.name },
-          'subscribed to MCP events'
-        )
-      })
-    })
-  )
-
   const webhook = createMCPEventWebhook({
     store,
     onEvent: async ({ event }) => {
@@ -224,9 +207,11 @@ export async function openMcpEventSubscriptions({
     onGap: async ({ subscription }) => {
       const subscribed = byKey.get(subscription.key)
 
-      if (subscribed !== undefined) {
-        void resyncOf(subscribed)
+      if (subscribed === undefined) {
+        throw new Error('The host has not renewed this subscription yet.')
       }
+
+      void resyncOf(subscribed)
     },
     onError: (error) => {
       logger.error(
@@ -235,10 +220,30 @@ export async function openMcpEventSubscriptions({
       )
     }
   })
+  const subscribe = async () => {
+    await Promise.all(
+      Object.entries(servers).flatMap(([server, { events }]) => {
+        return events.map(async (subscriber) => {
+          const subscribed = {
+            server,
+            callback: callbackOf(callbackUrl, server, subscriber.name),
+            subscriber
+          }
+          keep(subscribed, await subscriptionOf(subscribed))
+          logger.info(
+            { server, event: subscriber.name },
+            'subscribed to MCP events'
+          )
+        })
+      })
+    )
+  }
+
   const opened = stack.move()
 
   return {
     route: { path: MCP_EVENTS_PATH, fetch: webhook },
+    subscribe,
     [Symbol.asyncDispose]: async () => {
       await opened.disposeAsync()
     }

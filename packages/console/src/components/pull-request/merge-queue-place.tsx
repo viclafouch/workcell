@@ -18,7 +18,7 @@ export const MergeQueuePlace = ({
       <time dateTime={enqueuedAt} title={formatDateTime(enqueuedAt)}>
         {formatMessageTime(Date.parse(enqueuedAt), now)}
       </time>
-      , <span className="tabular">{formatOrdinal(position)}</span> in line
+      , <span className="tabular-nums">{formatOrdinal(position)}</span> in line
     </>
   )
 }

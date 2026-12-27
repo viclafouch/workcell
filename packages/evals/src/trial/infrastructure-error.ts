@@ -14,5 +14,5 @@ const infrastructureErrorSchema = z.object({
 export function matchIsInfrastructureError(
   error: unknown
 ): error is InfrastructureError {
-  return infrastructureErrorSchema.safeParse(error).success
+  return infrastructureErrorSchema.validate(error)
 }

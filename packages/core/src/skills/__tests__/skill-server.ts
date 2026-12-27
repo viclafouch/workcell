@@ -38,10 +38,10 @@ export function skillFiles() {
 }
 
 export function testMcpServer(skills?: SkillsExtension) {
-  const server = new McpServer({ name: 'test-skills', version: '1.0.0' })
-  skills?.attach(server)
-
-  return server
+  return new McpServer(
+    { name: 'test-skills', version: '1.0.0' },
+    { extensions: skills === undefined ? [] : [skills] }
+  )
 }
 
 export function loadSkillCatalog() {

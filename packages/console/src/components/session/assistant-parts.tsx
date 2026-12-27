@@ -1,4 +1,9 @@
-import { BotIcon, BrainIcon, CircleAlertIcon, FileIcon } from 'lucide-react'
+import {
+  BotIcon,
+  BrainIcon,
+  CircleExclamationPointIcon,
+  FileIcon
+} from 'lucide-react'
 import type { MediaPart, ViewPart } from '@tanstack/ai-harness/view'
 import { ChatMarkdown } from '#/components/markdown/chat-markdown.tsx'
 import {
@@ -63,7 +68,7 @@ const MediaAttachment = ({ part }: MediaAttachmentProps) => {
         {part.kind === 'image' && part.url !== undefined ? (
           <img src={part.url} alt="" />
         ) : (
-          <FileIcon aria-hidden />
+          <FileIcon />
         )}
       </AttachmentMedia>
       <AttachmentContent>
@@ -121,7 +126,11 @@ const SubagentStep = ({ part }: SubagentStepProps) => {
       <TraceCollapsibleTrigger>
         <TraceLine status={AGENT_STATUS[status]}>
           <TraceIcon>
-            {part.status === 'failed' ? <CircleAlertIcon /> : <BotIcon />}
+            {part.status === 'failed' ? (
+              <CircleExclamationPointIcon />
+            ) : (
+              <BotIcon />
+            )}
           </TraceIcon>
           <TraceTitle>
             {AGENT_VERBS[status]} the {part.name} agent

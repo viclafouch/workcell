@@ -19,6 +19,7 @@ import {
   type PullRequestHead,
   type WatchData
 } from './watch-query.ts'
+import { latestRunsOf } from './workflow-runs.ts'
 
 const ACTIONS_PAGE_SIZE = 100
 
@@ -65,17 +66,7 @@ export function createGithubApi(octokit: GithubOctokit) {
         per_page: ACTIONS_PAGE_SIZE
       }
     )
-    const newestFirst = workflowRuns.toSorted((first, second) => {
-      return Number(second.id) - Number(first.id)
-    })
-    const latestRuns = newestFirst.filter((run, index) => {
-      return (
-        newestFirst.findIndex(({ workflow_id, event }) => {
-          return workflow_id === run.workflow_id && event === run.event
-        }) === index
-      )
-    })
-    const runsToRead = latestRuns.filter(({ conclusion }) => {
+    const runsToRead = latestRunsOf(workflowRuns).filter(({ conclusion }) => {
       return !RUN_CONCLUSIONS_WITHOUT_FAILURE.has(conclusion ?? '')
     })
     const jobsOfRuns = await Promise.all(

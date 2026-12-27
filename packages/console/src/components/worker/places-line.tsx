@@ -41,7 +41,7 @@ export const PlacesLine = ({ workers }: PlacesLineProps) => {
           )
         })}
       </span>
-      <span className="tabular">
+      <span className="tabular-nums">
         {placesSentence(taken, capacityQuery.data)}
       </span>
     </p>

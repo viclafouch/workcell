@@ -9,6 +9,7 @@ export const BUDGET_PLUGIN = 'workcell/worker-budget'
 export type ModelPricing = {
   requirePrices: (modelIds: readonly string[]) => void
   costOfCall: (modelId: string, usage: TokenUsage) => number
+  longPromptExtra: (modelId: string, usage: TokenUsage) => number
   costOfUsage: (usage: SessionUsage) => number
   modelCost: NonNullable<UsagePluginOptions['model']>
 }
@@ -27,6 +28,7 @@ const budgetStateSchema = z.object({
   spentAtLastAnswerUsd: z.number(),
   summaryUsd: z.number(),
   summaryCalls: z.number(),
+  longPromptUsd: z.number().optional(),
   capUsd: z.number().optional()
 })
 
@@ -51,9 +53,16 @@ export function capUsdOf(
   return state?.capUsd ?? (state?.spentAtLastAnswerUsd ?? 0) + limits.maxCostUsd
 }
 
+export function savedUsdOf({ summaryUsd, longPromptUsd = 0 }: BudgetState) {
+  return summaryUsd + longPromptUsd
+}
+
 export function spentUsdOf(
   pricing: Pick<ModelPricing, 'costOfUsage'>,
   { usage, plugins }: TaskSpending
 ) {
-  return pricing.costOfUsage(usage) + (budgetStateOf(plugins)?.summaryUsd ?? 0)
+  return (
+    pricing.costOfUsage(usage) +
+    savedUsdOf(budgetStateOf(plugins) ?? NOTHING_SPENT)
+  )
 }

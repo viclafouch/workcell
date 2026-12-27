@@ -35,7 +35,7 @@ const OutLink = ({ href, icon, children }: OutLinkProps) => {
     <a href={href} target="_blank" rel="noreferrer" className={META_LINK_CLASS}>
       {icon}
       {children}
-      <ExternalLinkIcon aria-hidden className="size-3 shrink-0" />
+      <ExternalLinkIcon className="size-3 shrink-0" />
       <span className="sr-only">(opens in a new tab)</span>
     </a>
   )
@@ -92,7 +92,7 @@ export const WorkerHeader = ({
           <span className="inline-flex min-w-0">
             <OutLink
               href={worker.repositoryUrl}
-              icon={<FolderGit2Icon aria-hidden className="size-4 shrink-0" />}
+              icon={<FolderGit2Icon className="size-4 shrink-0" />}
             >
               <span dir="auto" className="truncate">
                 {worker.repository}
@@ -105,7 +105,7 @@ export const WorkerHeader = ({
             <span className="inline-flex min-w-0">
               <OutLink
                 href={worker.branchUrl}
-                icon={<GitBranchIcon aria-hidden className="size-4 shrink-0" />}
+                icon={<GitBranchIcon className="size-4 shrink-0" />}
               >
                 <code className="max-w-64 truncate">{worker.branch}</code>
               </OutLink>
@@ -116,7 +116,7 @@ export const WorkerHeader = ({
         {worker.traceUrl === undefined ? null : (
           <OutLink
             href={worker.traceUrl}
-            icon={<ActivityIcon aria-hidden className="size-4 shrink-0" />}
+            icon={<ActivityIcon className="size-4 shrink-0" />}
           >
             Trace of its turns
           </OutLink>

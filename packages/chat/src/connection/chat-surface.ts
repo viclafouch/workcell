@@ -1,4 +1,9 @@
-import type { Chat, PostableCard, PostableMarkdown } from 'chat'
+import type {
+  AgentSessionStatus,
+  Chat,
+  PostableCard,
+  PostableMarkdown
+} from 'chat'
 import { AsyncQueuer } from '@tanstack/pacer'
 import { linkText, type TextLink } from './text-links.ts'
 
@@ -11,8 +16,6 @@ export type ChatMessage = PostableMarkdown | PostableCard
 export type ChatTarget = { threadId: string } | { channelId: string }
 
 export type PostedMessage = { threadId: string; messageId: string }
-
-export type SessionStatus = 'processing' | 'active' | 'suspended' | 'closed'
 
 export type ChatPost = {
   target: ChatTarget
@@ -32,7 +35,7 @@ export type PlatformExtras = {
   postAs?: (post: IdentityPost) => Promise<PostedMessage>
   setStatus?: (
     threadId: string,
-    status: SessionStatus,
+    status: AgentSessionStatus,
     identity?: ChatIdentity
   ) => Promise<void>
   setStatusLine?: (
@@ -143,7 +146,7 @@ export function createChatSurface({
 
   const setStatus = async (
     threadId: string,
-    status: SessionStatus,
+    status: AgentSessionStatus,
     identity?: ChatIdentity
   ) => {
     await extras.setStatus?.(threadId, status, identity)

@@ -32,11 +32,11 @@ const QueueCard = ({ ticket, rank }: QueueCardProps) => {
       <span className="flex items-center gap-2 text-label text-muted-foreground">
         {rank === null ? (
           <span data-status="failed" className="inline-flex">
-            <CircleSlashIcon aria-hidden className="size-3.5 text-status" />
+            <CircleSlashIcon className="size-3.5 text-status" />
             <span className="sr-only">Cannot start</span>
           </span>
         ) : (
-          <span className="font-semibold tabular">
+          <span className="font-semibold tabular-nums">
             <span className="sr-only">Number </span>
             {rank}
           </span>

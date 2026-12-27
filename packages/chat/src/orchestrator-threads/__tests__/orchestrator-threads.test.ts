@@ -1,8 +1,7 @@
 import type { CardElement } from 'chat'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { EventType, type StreamChunk } from '@tanstack/ai'
 import {
-  budgetEndActivity,
   sentFileActivity,
   type AskOrchestratorParams,
   type Orchestrator
@@ -116,6 +115,18 @@ const ANSWER_EVENTS = LIST_WORKERS_TURN.filter(({ type }) => {
   return type === EventType.TEXT_MESSAGE_CONTENT
 })
 
+const TEXT_SLACK_BUFFERS = 256
+
+const LONG_ANSWER = `${'Alpha works. '.padEnd(TEXT_SLACK_BUFFERS, 'It goes on. ')}\n\n`
+
+function textEvent(delta: string): StreamChunk {
+  return {
+    type: EventType.TEXT_MESSAGE_CONTENT,
+    messageId: 'message-2',
+    delta
+  }
+}
+
 function sent() {
   return streamLinesOf(slackApi.calls)
 }
@@ -129,13 +140,17 @@ type FakeOrchestratorParams = {
   answer?: Answer | Error
   heldThreads?: string[]
   isRunning?: boolean
+  beforeLastEvent?: () => Promise<void>
+  lastEvent?: StreamChunk
 }
 
 function fakeOrchestrator({
   events = [],
   answer = answered(),
   heldThreads = [],
-  isRunning = true
+  isRunning = true,
+  beforeLastEvent,
+  lastEvent
 }: FakeOrchestratorParams = {}) {
   const asked: Omit<AskOrchestratorParams, 'onEvent'>[] = []
   const stops: string[] = []
@@ -147,6 +162,12 @@ function fakeOrchestrator({
       for (const event of events) {
         // oxlint-disable-next-line no-await-in-loop -- the events of a turn reach the thread in order
         await onEvent(event)
+      }
+
+      await beforeLastEvent?.()
+
+      if (lastEvent !== undefined) {
+        await onEvent(lastEvent)
       }
 
       if (Error.isError(answer)) {
@@ -474,25 +495,33 @@ describe('the end of an orchestrator turn', () => {
     ])
   })
 
-  it('ends a turn that its budget stopped with the budget line only', async () => {
-    const budgetEnd = budgetEndActivity.snapshot('budget-end-1', {
-      message: 'The orchestrator used its budget.'
-    })
+  it('posts the whole answer when Slack refuses the reply in the middle of the turn', async () => {
+    const logError = vi.spyOn(SILENT_CHAT_LOGGER, 'error')
+    slackApi.answer('chat.startStream', { ok: false, error: 'internal_error' })
+    slackApi.refuseOnce('chat.postMessage')
     const fake = fakeOrchestrator({
-      events: [...LIST_WORKERS_TURN.slice(-1), budgetEnd],
-      answer: answered({ outcome: 'aborted' })
+      events: [textEvent(LONG_ANSWER)],
+      lastEvent: textEvent('That is all.'),
+      beforeLastEvent: async () => {
+        await vi.waitFor(() => {
+          expect(logError).toHaveBeenCalledWith(
+            expect.anything(),
+            'orchestrator stream failed'
+          )
+        })
+      }
     })
     await using chat = await openOrchestratorChat(fake.orchestrator)
 
     await chat.ask('What runs?')
 
     expect(sent().slice(-LAST_TWO_CALLS)).toStrictEqual([
-      'text on TASK-7.\n\nThe orchestrator used its budget.',
-      'stop active'
+      'status 100.0001 active',
+      `post 100.0001: ${LONG_ANSWER}That is all.`
     ])
   })
 
-  it('posts the whole answer when the stream breaks', async () => {
+  it('posts the whole answer when the stream breaks at its end', async () => {
     slackApi.answer('chat.stopStream', { ok: false, error: 'internal_error' })
     const fake = fakeOrchestrator({ events: LIST_WORKERS_TURN })
     await using chat = await openOrchestratorChat(fake.orchestrator)

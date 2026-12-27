@@ -22,13 +22,13 @@ type PlaceIconProps = {
 
 const PlaceIcon = ({ place }: PlaceIconProps) => {
   if (place.isDM) {
-    return <MessageCircleIcon aria-hidden className={PLACE_ICON} />
+    return <MessageCircleIcon className={PLACE_ICON} />
   }
 
   return place.isPrivate ? (
-    <LockIcon aria-hidden className={PLACE_ICON} />
+    <LockIcon className={PLACE_ICON} />
   ) : (
-    <HashIcon aria-hidden className={PLACE_ICON} />
+    <HashIcon className={PLACE_ICON} />
   )
 }
 
@@ -100,7 +100,7 @@ export const ChatPlaceHeader = ({
           className={`ml-auto flex shrink-0 items-center gap-1 text-muted-foreground hover:text-foreground ${EXTERNAL_LINK}`}
         >
           Open in {chatMark.name}
-          <ExternalLinkIcon aria-hidden className="size-3.5" />
+          <ExternalLinkIcon className="size-3.5" />
         </a>
       )}
     </header>

@@ -30,7 +30,6 @@
   },
   "dependencies": {
     "@modelcontextprotocol/client": "catalog:",
-    "@modelcontextprotocol/ext-tasks": "catalog:",
     "@modelcontextprotocol/server": "catalog:",
     "@tanstack/pacer": "catalog:",
     "croner": "catalog:",

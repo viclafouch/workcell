@@ -8,6 +8,9 @@ export const FREE_MODEL_PRICING: ModelPricing = {
   costOfCall: () => {
     return 0
   },
+  longPromptExtra: () => {
+    return 0
+  },
   costOfUsage: () => {
     return 0
   },

@@ -5,7 +5,6 @@ export {
 } from '#/workcell/start-checks.ts'
 export { openWorkcell } from '#/workcell/open-workcell.ts'
 export { createModelPricing, type ModelPriceTable } from '#/budget/pricing.ts'
-export { budgetEndActivity, budgetEndOfChunk } from '#/budget/budget.ts'
 export { activityContentOf } from '#/session/activities.ts'
 export { subagentRunsOf, type SubagentRun } from '#/workers/subagent.ts'
 export { EntrySkillLimits, type BudgetLimits } from '#/budget/limits.ts'
@@ -35,7 +34,7 @@ export {
   type McpServers
 } from '#/mcp/mcp-servers.ts'
 export { joinCutOffAnswer, WORKER_DURABILITY } from '#/host/agent-durability.ts'
-export { startLoop } from '#/host/loop.ts'
+export { startLoop, startPasses } from '#/host/loop.ts'
 export { FEEDBACK_RECORD, SUBMIT_FEEDBACK } from '#/feedback/feedback.ts'
 export {
   type DeliverFeedback,

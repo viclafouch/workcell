@@ -262,6 +262,8 @@ const graphqlSchema = z.object({
 
 const fakeActions = { isRefused: false }
 
+const jobReads: string[] = []
+
 const refusedActions = () => {
   return HttpResponse.json(
     { message: 'Resource not accessible by personal access token' },
@@ -308,6 +310,7 @@ const network = setupServer(
   http.get(
     'https://api.github.com/repos/acme/app/actions/runs/:runId/jobs',
     ({ params, request }) => {
+      jobReads.push(String(params.runId))
       const jobs = JOBS.get(String(params.runId)) ?? []
 
       return new URL(request.url).searchParams.get('filter') === 'all'
@@ -410,6 +413,14 @@ describe('the pull request of a worker', () => {
       merge: undefined,
       closedAt: undefined
     })
+  })
+
+  it('asks GitHub for the jobs of the latest run of each workflow, and no other', async () => {
+    jobReads.length = 0
+
+    await pullRequests().read('https://github.com/acme/app/pull/7')
+
+    expect(jobReads.toSorted()).toStrictEqual(['2', '3'])
   })
 
   it('counts every check run by state even when its token cannot read the Actions jobs', async () => {

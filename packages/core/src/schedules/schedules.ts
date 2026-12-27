@@ -67,10 +67,6 @@ function cronOf({ cron, timeZone }: Schedule) {
   return new Cron(cron, { timezone: timeZone, paused: true })
 }
 
-export function requireCron(schedule: Schedule) {
-  cronOf(schedule)
-}
-
 function nextSlotOf(schedule: Schedule, after: Date) {
   return cronOf(schedule).nextRun(after) ?? undefined
 }

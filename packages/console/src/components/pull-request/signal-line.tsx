@@ -28,8 +28,8 @@ export const SignalLine = ({ signal, children }: SignalLineProps) => {
       data-signal={signal}
       className="inline-flex min-w-0 items-start gap-1.5 text-sm text-signal"
     >
-      <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
-      <span className="min-w-0 break-words">{children}</span>
+      <Icon className="mt-0.5 size-4 shrink-0" />
+      <span className="min-w-0 wrap-break-word">{children}</span>
     </span>
   )
 }

@@ -25,12 +25,12 @@ export {
   type ChatTarget,
   type IdentityPost,
   type PlatformExtras,
-  type PostedMessage,
-  type SessionStatus
+  type PostedMessage
 } from './connection/chat-surface.ts'
 export type { TextLink } from './connection/text-links.ts'
 export { clipText } from './connection/clip-text.ts'
 export { chatInputId } from './connection/chat-input-id.ts'
+export { createStateCleanup } from './connection/state-cleanup.ts'
 export {
   createThreadCleaner,
   type ThreadCleaner

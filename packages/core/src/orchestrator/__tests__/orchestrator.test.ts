@@ -13,10 +13,12 @@ import {
   TEST_STARTER
 } from '#/testing/test-doubles.ts'
 import {
-  budgetEndsOf,
   callTool,
   COLLEAGUE,
   holdUntilStopped,
+  LONG_PROMPT_PRICING,
+  LONG_PROMPT_USD,
+  LongPromptFake,
   ORCHESTRATOR_NAME,
   REPOSITORY,
   routedResponses,
@@ -276,7 +278,7 @@ describe('the orchestrator', () => {
     ).resolves.toBe(false)
   })
 
-  it('ends its turn at its budget with no question, and stops each next turn before a model call', async () => {
+  it('answers with the end of its budget and no question, then answers each next message without a model call', async () => {
     const url = await createMigratedDatabase()
     await using agent = await openWorkers(
       url,
@@ -290,14 +292,54 @@ describe('the orchestrator', () => {
       message: 'And now?'
     })
 
-    expect(answer.waits).toStrictEqual([])
-    expect(budgetEndsOf(answer.events)).toStrictEqual([
-      expect.stringContaining(
-        `${ORCHESTRATOR_NAME} used its budget for this conversation`
-      )
-    ])
-    expect(budgetEndsOf(next.events)).toHaveLength(1)
+    expect(answer).toMatchObject({ outcome: 'completed', waits: [] })
+    expect(textOf(answer.events)).toContain(
+      `${ORCHESTRATOR_NAME} used its budget for this conversation`
+    )
+    expect(next.outcome).toBe('completed')
+    expect(textOf(next.events)).toContain(
+      `${ORCHESTRATOR_NAME} used its budget for this conversation`
+    )
     expect(agent.model.state.callCount).toBe(1)
+  })
+
+  it('keeps the end of its budget after a long prompt, on the next message and after a host restart', async () => {
+    const url = await createMigratedDatabase()
+    const limits = { maxCostUsd: LONG_PROMPT_USD / 2 }
+    const budgetEnd = `${ORCHESTRATOR_NAME} used its budget for this conversation: $1.00 of $0.50`
+
+    {
+      await using agent = await openWorkers(
+        url,
+        routedResponses([{ text: 'Nothing runs.' }]),
+        {
+          model: new LongPromptFake('fake-model', {}),
+          pricing: LONG_PROMPT_PRICING,
+          orchestratorLimits: limits
+        }
+      )
+      await askOrchestrator(agent)
+      const next = await askOrchestrator(agent, {
+        inputId: 'slack:CTEST:1.0002',
+        message: 'And now?'
+      })
+
+      expect(textOf(next.events)).toContain(budgetEnd)
+      expect(agent.model.state.callCount).toBe(1)
+    }
+
+    await using restarted = await openWorkers(url, routedResponses([]), {
+      model: new LongPromptFake('fake-model', {}),
+      pricing: LONG_PROMPT_PRICING,
+      orchestratorLimits: limits
+    })
+    const last = await askOrchestrator(restarted, {
+      inputId: 'slack:CTEST:1.0003',
+      message: 'And after the restart?'
+    })
+
+    expect(textOf(last.events)).toContain(budgetEnd)
+    expect(restarted.model.state.callCount).toBe(0)
   })
 
   it('holds a thread once a message opened it, also after a host restart', async () => {

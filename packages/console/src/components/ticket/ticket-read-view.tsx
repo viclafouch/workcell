@@ -27,17 +27,14 @@ const TicketArticle = ({ ticket }: TicketArticleProps) => {
             className="inline-flex min-w-0 items-center gap-1 text-sm font-semibold underline-offset-4 hover:underline"
           >
             {key}
-            <ExternalLinkIcon
-              aria-hidden
-              className="size-3.5 shrink-0 text-muted-foreground"
-            />
+            <ExternalLinkIcon className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="sr-only">(opens in a new tab)</span>
           </a>
           <TicketStateBadge state={state} />
         </div>
         <h2
           dir="auto"
-          className="text-lg leading-snug font-semibold text-pretty break-words"
+          className="text-lg leading-snug font-semibold text-pretty wrap-break-word"
         >
           {title}
         </h2>

@@ -1,14 +1,11 @@
+import { Cron } from 'croner'
 import type { AnyTextAdapter } from '@tanstack/ai'
 import type { AnyHarness, HarnessHost } from '@tanstack/ai-harness'
 import { StartRefusalError } from '#/host/start-refusal.ts'
 import type { LeveledLog } from '#/host/tanstack-logger.ts'
 import { retro, RETRO_SKILL, WORKCELL_SKILLS_DIR } from '#/retro/retro.ts'
 import { readWeekSignals } from '#/retro/week-signals.ts'
-import {
-  createSchedules,
-  requireCron,
-  type Schedule
-} from '#/schedules/schedules.ts'
+import { createSchedules, type Schedule } from '#/schedules/schedules.ts'
 import type { WorkcellSkills } from '#/skills/workcell-skills.ts'
 import type { Workers } from '#/workers/workers.ts'
 
@@ -52,7 +49,7 @@ function requireRunnableSchedules(
   }: Pick<ScheduledWorkParams, 'isStarter' | 'repositories'>
 ) {
   for (const [index, schedule] of schedules.entries()) {
-    const { name, starter, repository } = schedule
+    const { name, starter, repository, cron, timeZone } = schedule
 
     if (
       schedules.slice(0, index).some((earlier) => {
@@ -76,12 +73,12 @@ function requireRunnableSchedules(
       )
     }
 
-    try {
-      requireCron(schedule)
-    } catch {
+    const rule = Cron.validate(cron, { timezone: timeZone })
+
+    if (!rule.valid) {
       throw new ScheduleConfigError(
         name,
-        `its cron rule ${schedule.cron} does not parse.`
+        `its cron rule ${cron} does not hold: ${rule.message}`
       )
     }
   }

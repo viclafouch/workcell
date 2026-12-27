@@ -98,11 +98,11 @@ export const AppSidebar = ({ brand }: AppSidebarProps) => {
                       isActive={Boolean(matchRoute({ to }))}
                       render={<Link to={to} onClick={closeOnPhone} />}
                     >
-                      <Icon aria-hidden />
+                      <Icon />
                       <span>{label}</span>
                     </SidebarMenuButton>
                     {hasBadge ? (
-                      <SidebarMenuBadge className="tabular">
+                      <SidebarMenuBadge className="tabular-nums">
                         <span className="sr-only">{meaning}: </span>
                         {count}
                       </SidebarMenuBadge>
@@ -127,7 +127,7 @@ export const AppSidebar = ({ brand }: AppSidebarProps) => {
                       render={<span />}
                       className="text-muted-foreground hover:bg-transparent hover:text-muted-foreground"
                     >
-                      <Icon aria-hidden />
+                      <Icon />
                       <span>{label}</span>
                     </SidebarMenuButton>
                     <SidebarMenuBadge className="text-muted-foreground">

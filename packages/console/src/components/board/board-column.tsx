@@ -25,11 +25,11 @@ export const BoardColumn = ({
       className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-muted/40"
     >
       <header className="flex h-11 shrink-0 items-center gap-2 border-b bg-card px-4">
-        <Icon aria-hidden className="size-4 text-muted-foreground" />
+        <Icon className="size-4 text-muted-foreground" />
         <h2 id={id} className="text-sm font-semibold">
           {title}
         </h2>
-        <span className="ml-auto text-label text-muted-foreground tabular">
+        <span className="ml-auto text-label text-muted-foreground tabular-nums">
           {count}
         </span>
       </header>

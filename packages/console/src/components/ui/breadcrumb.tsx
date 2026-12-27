@@ -1,6 +1,6 @@
 import React from 'react'
 import { cn } from 'cn'
-import { ChevronRightIcon, MoreHorizontalIcon } from 'lucide-react'
+import { ChevronRightIcon, EllipsisIcon } from 'lucide-react'
 import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
 
@@ -118,7 +118,7 @@ const BreadcrumbEllipsis = ({
       )}
       {...props}
     >
-      <MoreHorizontalIcon />
+      <EllipsisIcon />
       <span className="sr-only">More</span>
     </span>
   )

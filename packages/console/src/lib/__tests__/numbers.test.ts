@@ -22,6 +22,7 @@ const NINETEEN_DAYS_TWO_HOURS = 1_648_800_000
 
 const FORTY_TWO_MINUTES = 2_520_000
 
+const UNDER_A_SECOND = 700
 const FORTY_SECONDS = 40_400
 
 const THREE_MINUTES_TWELVE = 192_000
@@ -199,6 +200,7 @@ describe('the numbers of the finished tasks', () => {
   })
 
   it('writes the time of a setup step to the second', () => {
+    expect(formatStepDuration(UNDER_A_SECOND)).toBe('0s')
     expect(formatStepDuration(FORTY_SECONDS)).toBe('40s')
     expect(formatStepDuration(THREE_MINUTES_TWELVE)).toBe('3m 12s')
   })

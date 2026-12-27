@@ -1,15 +1,9 @@
-import { defineConfig } from 'vitest/config'
+import { defineConfig, mergeConfig } from 'vitest/config'
+import { workcellVitest } from '@workcell/vitest-config'
 
-export default defineConfig({
-  test: {
-    name: 'default',
-    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
-    isolate: false,
-    silent: 'passed-only',
-    mockReset: true,
-    restoreMocks: true,
-    unstubGlobals: true,
-    unstubEnvs: true,
-    sequence: { shuffle: { files: true, tests: true } }
-  }
-})
+export default mergeConfig(
+  workcellVitest,
+  defineConfig({
+    test: { include: ['scripts/**/*.test.ts'] }
+  })
+)

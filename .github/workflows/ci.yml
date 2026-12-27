@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.head_ref || github.run_id }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -22,7 +22,7 @@ env:
 jobs:
   lint:
     name: Lint (oxlint)
-    runs-on: &runner ubuntu-24.04-arm
+    runs-on: &runner ubuntu-26.04-arm
     timeout-minutes: 10
     steps:
       - &full-checkout
@@ -31,12 +31,15 @@ jobs:
         with:
           filter: blob:none
           fetch-depth: 0
+          persist-credentials: false
       - name: Install Node, pnpm and the dependencies
         uses: $/.github/actions/setup
         with:
           turbo-cache: lint
       - name: Lint the packages that the change touches
         run: pnpm turbo run lint lint:root --continue $AFFECTED | node scripts/github-annotations.ts
+      - name: Check the peer dependencies of the lockfile
+        run: pnpm peers check --lockfile-only
 
   typecheck:
     name: Types (tsc)
@@ -59,6 +62,8 @@ jobs:
       - &checkout
         name: Check out the code
         uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - &setup
         name: Install Node, pnpm and the dependencies
         uses: $/.github/actions/setup
@@ -80,7 +85,7 @@ jobs:
       - name: Audit the change for weakened tests, rules and suppressions
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
-        run: pnpm exec fallow audit --base "$BASE"
+        run: pnpm exec fallow audit --base "$BASE" --fail-on-weakening=test-weakened,threshold-lowered,suppression-added,security-check-removed,trusted-file-edited
 
   boundaries:
     name: Package boundaries (turbo)
@@ -145,7 +150,7 @@ jobs:
     runs-on: *runner
     timeout-minutes: 15
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --user 1001
     strategy:
       fail-fast: false

@@ -1,5 +1,5 @@
 diff --git a/dist/esm/harness.d.ts b/dist/esm/harness.d.ts
-index 772edee..dcd087c 100644
+index 772edee..6a095a3 100644
 --- a/dist/esm/harness.d.ts
 +++ b/dist/esm/harness.d.ts
 @@ -3,6 +3,22 @@ import { AnyHarness, HarnessHost, HarnessUser } from '@tanstack/ai-harness';
@@ -25,7 +25,7 @@ index 772edee..dcd087c 100644
  export { mcp } from './harness-plugin.js';
  export type { McpServerConfig, McpServerStatus } from './harness-plugin.js';
  /** Options for {@link createHarnessMcpServer}. */
-@@ -23,8 +39,33 @@ export interface HarnessMcpServerOptions<U extends HarnessUser = HarnessUser> {
+@@ -23,8 +39,31 @@ export interface HarnessMcpServerOptions<U extends HarnessUser = HarnessUser> {
       * every thread to everyone by mistake.
       */
      openAccess?: OpenAccess<U>;
@@ -52,8 +52,6 @@ index 772edee..dcd087c 100644
 +     * request of the call, and the instructions that match them.
 +     */
 +    scope?: (caller: HarnessMcpCaller<U>) => MCPServerScope | undefined;
-+    /** How the tools of this server fit together, sent as its `instructions`. */
-+    instructions?: string;
 +    /** MCP extensions this server serves, as `createMCPServer` takes them. */
 +    extensions?: MCPServerOptions['extensions'];
 +    /** Runs on every SDK `McpServer` this server builds, as `createMCPServer` takes it. */
@@ -62,7 +60,7 @@ index 772edee..dcd087c 100644
       * What happens when a turn stops for a tool call that needs approval.
       * - `'ask'` (default): ask the user in the MCP client (elicitation). A
 diff --git a/dist/esm/harness.js b/dist/esm/harness.js
-index 37699dc..bd83635 100644
+index 37699dc..5871179 100644
 --- a/dist/esm/harness.js
 +++ b/dist/esm/harness.js
 @@ -16,6 +16,8 @@ var MEDIA_URI_PREFIX = "harness-media://";
@@ -365,11 +363,10 @@ index 37699dc..bd83635 100644
  			type: "object",
  			properties: { records: {
  				type: "array",
-@@ -512,29 +558,50 @@ async function createHarnessMcpServer(options) {
+@@ -512,29 +558,49 @@ async function createHarnessMcpServer(options) {
  		name: options.name ?? harness.name,
  		version: options.version ?? "1.0.0",
  		sessions: "memory",
-+		...options.instructions === void 0 ? {} : { instructions: options.instructions },
 +		...options.extensions === void 0 ? {} : { extensions: options.extensions },
 +		...options.setup === void 0 ? {} : { setup: options.setup },
  		resources: [mediaResource],
@@ -425,7 +422,7 @@ index 37699dc..bd83635 100644
  		if (isServedOverStdio(served)) throw new Error("createHarnessMcpServer: a host with access reads the user of each HTTP request, so it cannot serve over stdio. For one local user, use a host without access and openAccess: { user }.");
  		const user = (await users.of(request))?.user;
  		if (user === void 0) return bearerAuthChallengeResponse(new OAuthError(OAuthErrorCode.InvalidToken, "The request has no user."));
-@@ -545,7 +612,8 @@ async function createHarnessMcpServer(options) {
+@@ -545,7 +611,8 @@ async function createHarnessMcpServer(options) {
  			authInfo: authInfoOf(user),
  			context: {
  				...handleOptions?.context,
@@ -435,7 +432,7 @@ index 37699dc..bd83635 100644
  			}
  		});
  	};
-@@ -848,8 +916,11 @@ function turnText(value) {
+@@ -848,8 +915,11 @@ function turnText(value) {
  * later one gets a number: `command_connect_notion_2`. Each tool of such a
  * clash names its original name in the description.
  */
@@ -449,7 +446,7 @@ index 37699dc..bd83635 100644
  	const sorted = [...items].sort(byName);
  	const safeNames = sorted.map((item) => safeName(item.name));
  	const used = /* @__PURE__ */ new Set();
-@@ -870,16 +941,35 @@ function byName(left, right) {
+@@ -870,16 +940,35 @@ function byName(left, right) {
  	if (left.name === right.name) return 0;
  	return left.name < right.name ? -1 : 1;
  }
@@ -488,7 +485,7 @@ index 37699dc..bd83635 100644
  }
  function inputOf(args) {
  	if (!isRecord(args)) return void 0;
-@@ -892,11 +982,18 @@ function textArg(args, key) {
+@@ -892,11 +981,18 @@ function textArg(args, key) {
  	return value;
  }
  function decisionsOf(args) {
@@ -509,7 +506,7 @@ index 37699dc..bd83635 100644
  	if (!isRecord(value) || !isOptionalString(value.name)) return false;
  	if (typeof value.path === "string") return true;
 diff --git a/dist/esm/server/create-server.d.ts b/dist/esm/server/create-server.d.ts
-index a1152a4..1b576b0 100644
+index a1152a4..f099a39 100644
 --- a/dist/esm/server/create-server.d.ts
 +++ b/dist/esm/server/create-server.d.ts
 @@ -1,5 +1,5 @@
@@ -531,20 +528,15 @@ index a1152a4..1b576b0 100644
  export type MCPServerOptions = {
      name: string;
      version: string;
-@@ -34,6 +39,24 @@ export type MCPServerOptions = {
+@@ -34,6 +39,19 @@ export type MCPServerOptions = {
      resources?: ReadonlyArray<McpResource>;
      prompts?: ReadonlyArray<McpPrompt>;
      taskStore?: TaskStore;
 +    /**
-+     * How the tools of this server fit together, for the model of the client.
-+     * The server sends it as its `instructions`.
-+     */
-+    instructions?: string;
-+    /**
 +     * What one client sees, read for each server this builds from the
 +     * `context` of `server.handle`. `tools` keeps a tool, a tool of `setup`
 +     * included: a tool it refuses is neither listed nor callable.
-+     * `instructions` replaces the `instructions` of the server.
++     * `instructions` tells the model of the client how its tools fit together.
 +     */
 +    scope?: (context: Record<string, unknown> | undefined) => MCPServerScope | undefined;
 +    /**
@@ -557,29 +549,28 @@ index a1152a4..1b576b0 100644
       * Bearer-token auth, in the shape the MCP SDK uses.
       * `verifier` is an `OAuthTokenVerifier`. See `jwtVerifier` and
 diff --git a/dist/esm/server/create-server.js b/dist/esm/server/create-server.js
-index bfb7b63..46149ad 100644
+index bfb7b63..525f43c 100644
 --- a/dist/esm/server/create-server.js
 +++ b/dist/esm/server/create-server.js
-@@ -219,10 +219,17 @@ function outputSchemaOf(schema) {
+@@ -219,10 +219,16 @@ function outputSchemaOf(schema) {
  	}
  }
  function buildMcpServer(input) {
 +	const scope = input.options.scope?.(input.appContext());
-+	const instructions = scope?.instructions ?? input.options.instructions;
  	const server = new McpServer({
  		name: input.options.name,
  		version: input.options.version
 -	}, serverOptions(input.era, input.hasTaskTool));
 +	}, {
 +		...serverOptions(input.era, input.hasTaskTool),
-+		...instructions === void 0 ? {} : { instructions },
++		...scope?.instructions === void 0 ? {} : { instructions: scope.instructions },
 +		...input.options.extensions === void 0 ? {} : { extensions: input.options.extensions }
 +	});
 +	if (scope?.tools !== void 0) scopeTools(server, scope.tools);
  	if (input.options.onerror !== void 0) server.server.onerror = input.options.onerror;
  	for (const compiled of input.schemas.tools) registerServerTool(server, compiled, input);
  	for (const resource of input.resources) registerServerResource(server, resource, input.appContext);
-@@ -231,6 +238,18 @@ function buildMcpServer(input) {
+@@ -231,6 +237,18 @@ function buildMcpServer(input) {
  	if (input.options.setup?.(server, input.appContext()) instanceof Promise) throw new TypeError("createMCPServer: setup must be synchronous");
  	return server;
  }

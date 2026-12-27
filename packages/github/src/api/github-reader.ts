@@ -1,5 +1,6 @@
 import type { Maybe, PullRequest, Repository } from '@octokit/graphql-schema'
 import { splitRepository, type GithubOctokit } from './github-octokit.ts'
+import { pullRequestRefOf } from './pull-request-ref.ts'
 import type { PullRequestHeadRef } from './watch-query.ts'
 
 const REVIEW_THREAD_QUERY = `query ReviewThread($id: ID!) {
@@ -17,12 +18,6 @@ type ReviewThreadData = {
     }
   }>
 }
-
-const PULL_REQUEST_LINK = new URLPattern({
-  protocol: 'https',
-  hostname: 'github.com',
-  pathname: '/:owner/:repo/pull/:number'
-})
 
 export function createGithubReader(octokit: GithubOctokit) {
   const openPullRequestOf = async ({
@@ -61,20 +56,16 @@ export function createGithubReader(octokit: GithubOctokit) {
   }
 
   const readMergedChange = async (pullRequestUrl: string) => {
-    const link = PULL_REQUEST_LINK.exec(pullRequestUrl)?.pathname.groups
+    const ref = pullRequestRefOf(pullRequestUrl)
 
-    if (
-      link?.owner === undefined ||
-      link.repo === undefined ||
-      link.number === undefined
-    ) {
+    if (ref === undefined) {
       throw new Error(`${pullRequestUrl} names no GitHub pull request.`)
     }
 
-    const { owner, repo } = link
+    const { owner, repo, number } = ref
     const { data: pullRequest } = await octokit.request(
       'GET /repos/{owner}/{repo}/pulls/{pull_number}',
-      { owner, repo, pull_number: Number(link.number) }
+      { owner, repo, pull_number: number }
     )
 
     if (!pullRequest.merged || pullRequest.merge_commit_sha === null) {

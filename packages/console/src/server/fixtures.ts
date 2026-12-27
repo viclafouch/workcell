@@ -256,6 +256,19 @@ export const FIXTURE_DIFF = `diff --git a/src/auth/redirect.ts b/src/auth/redire
 +
 +  return requested
  }
+diff --git a/docs/sign-in.md b/docs/login.md
+similarity index 100%
+rename from docs/sign-in.md
+rename to docs/login.md
+diff --git "a/docs/caf\\303\\251.md" "b/docs/caf\\303\\251.md"
+deleted file mode 100644
+--- "a/docs/caf\\303\\251.md"
++++ /dev/null
+@@ -1 +0,0 @@
+-The old menu.
+diff --git a/public/logo.png b/public/logo.png
+index 1111111..2222222 100644
+Binary files a/public/logo.png and b/public/logo.png differ
 `
 
 const READY_LABEL = { name: 'agent-ready', color: '#5e6ad2' }

@@ -60,7 +60,7 @@ export async function openWorkcell({
     secretValues
   })
   const tracer = workcellTracer(observability)
-  const { host, metadata } = createWorkcellHost({
+  const { host, metadata, personOf } = createWorkcellHost({
     senders,
     mcp,
     secrets,
@@ -165,6 +165,7 @@ export async function openWorkcell({
       mcp,
       orchestrator,
       host,
+      personOf,
       isStarter,
       workers,
       viewWorkers

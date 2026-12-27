@@ -27,7 +27,6 @@ import {
   type FakeResponse,
   type FakeResponseStep
 } from '@tanstack/ai/testing'
-import { budgetEndOfChunk } from '#/budget/budget.ts'
 import type { BudgetLimits } from '#/budget/limits.ts'
 import { createModelPricing } from '#/budget/pricing.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
@@ -154,6 +153,32 @@ export class ProviderCostFake extends FakeTextAdapter<string> {
       chunk.usage !== undefined &&
       !Array.isArray(chunk.usage)
         ? { ...chunk, usage: { ...chunk.usage, cost: PROVIDER_COST_USD } }
+        : chunk
+    }
+  }
+}
+
+const LONG_PROMPT_USAGE: TokenUsage = {
+  promptTokens: 200_000,
+  completionTokens: 0,
+  totalTokens: 200_000
+}
+
+export const LONG_PROMPT_USD = 1
+
+export const LONG_PROMPT_PRICING = createModelPricing({
+  'fake-model': {
+    input: 1,
+    output: 1,
+    longPrompt: { overTokens: 100_000, input: 5, output: 5 }
+  }
+})
+
+export class LongPromptFake extends FakeTextAdapter<string> {
+  override async *chatStream(options: TextOptions) {
+    for await (const chunk of super.chatStream(options)) {
+      yield chunk.type === EventType.RUN_FINISHED
+        ? { ...chunk, usage: LONG_PROMPT_USAGE }
         : chunk
     }
   }
@@ -472,12 +497,6 @@ export function toolResultsOf(events: readonly StreamChunk[]) {
         ? event.content
         : JSON.stringify(event.content)
     ]
-  })
-}
-
-export function budgetEndsOf(events: readonly StreamChunk[]) {
-  return events.flatMap((event) => {
-    return budgetEndOfChunk(event) ?? []
   })
 }
 

@@ -4,7 +4,6 @@ import { createMigratedDatabase } from '@workcell/postgres/testing'
 import type { WorkerObservability } from '#/telemetry/worker-telemetry.ts'
 import { TEST_STARTER } from '#/testing/test-doubles.ts'
 import {
-  budgetEndsOf,
   COMPACTION_MODEL,
   COMPACTION_PRICING,
   LOGIN_TASK,
@@ -17,6 +16,7 @@ import {
   spanCost,
   spanTokens,
   SPENT_AFTER_A_LONG_SUMMARY,
+  textOf,
   TICKET_START,
   TOKENS_PER_PRICE_UNIT
 } from './worker-fixtures.ts'
@@ -180,10 +180,39 @@ describe('the compaction of a worker', () => {
 
     expect(compactionModel.state.callCount).toBe(2)
     expect(agent.model.state.callCount).toBe(2)
-    expect(budgetEndsOf(next.events)).toStrictEqual([
-      expect.stringContaining(
-        `${ORCHESTRATOR_NAME} used its budget for this conversation`
-      )
-    ])
+    expect(textOf(next.events)).toContain(
+      `${ORCHESTRATOR_NAME} used its budget for this conversation`
+    )
+  })
+
+  it('pays for no summary once the budget of the orchestrator is used, however long the next messages are', async () => {
+    const url = await createMigratedDatabase()
+    const compactionModel = summaryModel()
+    await using agent = await openWorkers(
+      url,
+      routedResponses([{ text: 'Read.' }]),
+      {
+        compactionModel,
+        pricing: COMPACTION_PRICING,
+        orchestratorLimits: SPENT_AFTER_A_LONG_SUMMARY
+      }
+    )
+
+    await askOrchestrator(agent, { message: LONG_READ })
+    const summariesAtTheEnd = compactionModel.state.callCount
+    await askOrchestrator(agent, {
+      inputId: 'slack:CTEST:1.0002',
+      message: LONG_READ
+    })
+    const last = await askOrchestrator(agent, {
+      inputId: 'slack:CTEST:1.0003',
+      message: LONG_READ
+    })
+
+    expect(summariesAtTheEnd).toBe(1)
+    expect(compactionModel.state.callCount).toBe(summariesAtTheEnd)
+    expect(textOf(last.events)).toContain(
+      `${ORCHESTRATOR_NAME} used its budget for this conversation`
+    )
   })
 })
