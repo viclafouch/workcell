@@ -89,6 +89,20 @@ async function trialResultOf(
   } satisfies SimpleHarnessResult<TrialOutput>
 }
 
+async function abortOf(signal: AbortSignal | undefined) {
+  const { promise, resolve } = Promise.withResolvers<null>()
+
+  if (signal?.aborted === true) {
+    resolve(null)
+  }
+
+  signal?.addEventListener('abort', () => {
+    resolve(null)
+  })
+
+  return promise
+}
+
 export function workerHarness({
   name,
   starter,
@@ -97,7 +111,7 @@ export function workerHarness({
 }: WorkerHarnessParams) {
   return createHarness<EvalCase, TrialOutput>({
     name,
-    run: async ({ input, setArtifact }) => {
+    run: async ({ input, signal, setArtifact }) => {
       setArtifact(CASE_ARTIFACT, input.name)
       const startedAt = performance.now()
       const sandbox = trialSandbox(sandboxAt(input), input)
@@ -116,7 +130,12 @@ export function workerHarness({
         setArtifact('threadId', threadId)
 
         try {
-          await firstTurn
+          await Promise.race([firstTurn, abortOf(signal)])
+
+          if (signal?.aborted === true) {
+            await workcell.workers.stopWorker({ threadId, user: starter })
+            signal.throwIfAborted()
+          }
 
           return {
             ...(await trialResultOf(workcell, sandbox, {
