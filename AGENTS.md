@@ -51,7 +51,7 @@ A behaviour that can break in silence gets a test, with its host restart path: a
 
 ## Taste
 
-Write code with zero comments: the names carry the intent. A tool config is the exception: each rule, override and ignored path that differs from the shared config says why in one comment above it. Write the small version: the type carries what it already proves, and a single call stays a direct call.
+Write the small version: the type carries what it already proves, and a single call stays a direct call.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

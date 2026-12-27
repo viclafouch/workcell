@@ -13,7 +13,7 @@ A reply in that thread reaches it too, also while it works, and so does a direct
 ## What the orchestrator answers
 
 - **The code**: it reads the code your team connected, as it is on the main line, and names the files it read. It never builds the code, so it says so when the answer sits in a file that only a build makes.
-- **The tickets**: when your team connected Linear, it reads the tickets, and writes nothing there.
+- **The tickets**: when your team connected Linear, it reads the tickets, and creates one when a person allowed to hand work over asks for it.
 - **The review pages**: when your team connected GitHub, it reads a review page, a file on another line of work, and who last changed a file and why. It writes nothing on GitHub.
 - **The work**: it tells which worker works on what, right now.
 - **New work**: it starts a worker on a task that needs one, such as a ticket to take to a pull request.
@@ -105,6 +105,6 @@ The buttons show only for the people on the allowed list. An approval waits for 
 - Answer a thread it did not join, unless you mention it.
 - Answer in a channel shared with another company.
 - Approve a review page by itself: a person clicks, and a page that changed since the brief stays as it is.
-- Change a file in the code it reads, or write in Linear or on GitHub when it answers a question.
+- Change a file in the code it reads, or write on GitHub.
 
 Next: hand a small task to the orchestrator, then open the thread of its worker and read its plan.

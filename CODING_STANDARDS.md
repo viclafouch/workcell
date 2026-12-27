@@ -7,18 +7,18 @@ The `code-review` skill checks these judgement calls on each diff. oxlint checks
 - A module takes its logger as a parameter. The distribution makes the one root logger with `createLogger()` of `packages/host/src/logger.ts`, and passes a child of it.
 - A child logger names its module, and the thread id and the worker name when it has them: `child({ module: 'agents', threadId, name })`.
 - A secret never enters a log line, even with redaction on. Redaction is the safety net.
-- The logger redacts each key of `SECRET_KEYS` in `packages/host/src/logger.ts`, and each key that the distribution passes as `secretKeys`. A secret that Workcell carries under a new key adds that key to `SECRET_KEYS`.
+- A secret that Workcell carries under a new key adds that key to the ones the logger redacts.
 - A TanStack activity gets its logs through `toTanStackLogger(log)` of `packages/core/src/host/tanstack-logger.ts`.
 
 ## Secrets
 
-- A module takes a secret as a parameter, from the object that `loadSecrets()` returns. It never reads a secret from `process.env` or the Keychain.
+- A module takes a secret as a parameter, from the object that `loadSecrets()` returns.
 - A package that needs a secret exports its names, such as `SLACK_SECRET_NAMES`. The distribution adds them to the names it gives `loadSecrets()`.
 - An error names the secret, never its value.
 
 ## Boundaries
 
-- A call that only macOS has stays in the Keychain store, the launch agent and the keep-awake service of `@workcell/host`. A host on another system then swaps one place.
+- A call that only macOS has stays in `@workcell/host`. A host on another system then swaps one place.
 - A vendor feature sits behind one of our interfaces. A call site never imports the vendor SDK directly.
 - The data of a service takes the type its official SDK exports, Chat SDK included. Workcell writes no type or schema for a shape that one of them already carries, and a custom query picks its fields from those types.
 - A vendor type stays in the package of its integration. The core and the other packages see the neutral types of Workcell, so a second tracker or chat plugs in behind the same interface.
