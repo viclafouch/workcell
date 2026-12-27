@@ -17,7 +17,7 @@ export default defineConfig({
   outputDir: './e2e/.results',
   timeout: 30_000,
   forbidOnly: IS_CI,
-  reporter: IS_CI ? [['list'], ['github']] : [['list']],
+  reporter: IS_CI ? [['list'], ['github']] : [['failures']],
   use: {
     baseURL: E2E_URL,
     trace: 'retain-on-failure',
