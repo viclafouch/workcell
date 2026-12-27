@@ -4,7 +4,7 @@ import type { FakeResponseStep } from '@tanstack/ai/testing'
 import { TEST_STARTER } from '@workcell/core/testing'
 import { createMigratedDatabase } from '@workcell/postgres/testing'
 import { verifierScript } from '#/cases/eval-case.ts'
-import { workerHarness } from '#/trial/worker-harness.ts'
+import { type TrialWorkcell, workerHarness } from '#/trial/worker-harness.ts'
 import {
   createOrigin,
   greetingCase,
@@ -154,29 +154,47 @@ describe('a trial of the eval set', () => {
     }
   )
 
-  const endlessHarness = harnessAnswering([bash('sleep 60'), REPORT])
+  describe('a trial that outlives its test', () => {
+    const timeout = new AbortController()
+    const stopWorker = vi.fn<TrialWorkcell['workers']['stopWorker']>()
+    const harness = workerHarness({
+      name: 'fake-model',
+      starter: TEST_STARTER,
+      sandboxAt: () => {
+        return testbed.sandboxAt(origin.url)
+      },
+      openWorkcell: async (trial) => {
+        const open = testbed.openTrialWorkcell([bash('sleep 60'), REPORT])
+        const workcell = await open(trial)
+        const { startWorker, stopWorker: stop } = workcell.workers
+        stopWorker.mockImplementation(stop)
 
-  describeEval(
-    'a trial that outlives its test',
-    { harness: endlessHarness },
-    (it) => {
+        return {
+          ...workcell,
+          workers: {
+            ...workcell.workers,
+            stopWorker,
+            startWorker: async (params) => {
+              timeout.abort()
+
+              return startWorker(params)
+            }
+          }
+        }
+      }
+    })
+
+    describeEval('aborted while its worker starts', { harness }, (it) => {
       it('stops its worker', async () => {
-        const timeout = new AbortController()
-        const stopOnceStarted = vi
-          .fn<() => void>()
-          .mockImplementationOnce(() => {})
-          .mockImplementationOnce(() => {
-            timeout.abort()
-          })
-
         await expect(
-          endlessHarness.run(greetingCase(origin.baseCommit, SAY_HI_VERIFIER), {
+          harness.run(greetingCase(origin.baseCommit, SAY_HI_VERIFIER), {
             signal: timeout.signal,
             artifacts: {},
-            setArtifact: stopOnceStarted
+            setArtifact: () => {}
           })
         ).rejects.toMatchObject({ name: 'InfrastructureError' })
+        expect(stopWorker).toHaveBeenCalledTimes(1)
       })
-    }
-  )
+    })
+  })
 })
