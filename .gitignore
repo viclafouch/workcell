@@ -19,9 +19,6 @@ CLAUDE.local.md
 
 lefthook-local.yml
 
-# Pull request evidence
 /.artifacts
-packages/console/e2e/evidence.spec.ts
-packages/console/e2e/evidence.mobile.spec.ts
 
 .fallow
