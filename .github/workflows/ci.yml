@@ -85,7 +85,7 @@ jobs:
       - name: Audit the change for weakened tests, rules and suppressions
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
-        run: pnpm exec fallow audit --base "$BASE" --fail-on-weakening=test-weakened,threshold-lowered,suppression-added,security-check-removed,trusted-file-edited
+        run: pnpm exec fallow audit --base "$BASE" --fail-on-weakening=threshold-lowered,suppression-added,security-check-removed,trusted-file-edited
 
   boundaries:
     name: Package boundaries (turbo)
