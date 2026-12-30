@@ -90,7 +90,7 @@ Show these, in order:
 3. the verdicts
 4. the drafts: the issue of the run, the issue updates, the new issues and the upstream threads
 
-Every write on GitHub goes out under the user's account, so it waits for the user's go. On the go, create the issue of the run and move the work onto the branch it links. Open the pull request with the `create-pull-request` skill, then post the rest. The body of the pull request ends with a folded block, `<details><summary>TanStack audit</summary>`, which the next run reads in step 1:
+Every write on GitHub goes out under the user's account, so it waits for the user's go. On the go, create the issue of the run and move the work onto the branch it links. Open the pull request, then post the rest. The body of the pull request ends with a folded block, `<details><summary>TanStack audit</summary>`, which the next run reads in step 1:
 
 - the pins that moved, and the new packages
 - the digest
